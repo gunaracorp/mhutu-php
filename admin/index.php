@@ -1,0 +1,621 @@
+<?php
+/**
+ * ═══════════════════════════════════════════════════════════════
+ *  MHUTU — Panel Admin (Front Controller Admin)
+ * ═══════════════════════════════════════════════════════════════
+ * Dijalankan via .htaccess (/admin/*) atau bridge dari index.php
+ * (/index.php/admin/...). Semua POST dilindungi CSRF; semua aksi
+ * penting tercatat di audit trail tamper-evident.
+ */
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/app/bootstrap.php';
+
+if ((cfg()['installed'] ?? false) !== true) {
+    header('Location: /install.php');
+    exit;
+}
+
+function admin_path(): string
+{
+    $p = $_SERVER['MHUTU_ADMIN_PATH']
+        ?? parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH)
+        ?? '/';
+    $p = '/' . trim((string)$p, '/');
+    // buang prefix /index.php (mode force_no_rewrite)
+    $p = preg_replace('~^/index\.php/admin~', '/admin', $p) ?? $p;
+    $p = preg_replace('~^/admin~', '', $p) ?? $p;
+    return '/' . trim($p, '/');
+}
+
+function admin_url(string $p = '/'): string
+{
+    return '/admin' . ($p === '/' ? '' : $p);
+}
+
+function admin_render(string $view, array $vars = []): void
+{
+    extract($vars, EXTR_SKIP);
+    ob_start();
+    require __DIR__ . '/views/' . $view . '.php';
+    $content = ob_get_clean();
+    require __DIR__ . '/layout.php';
+}
+
+function pg(): int
+{
+    return max(1, (int)($_GET['p'] ?? 1));
+}
+
+/* Path & route */
+$route = admin_path();
+
+/* ---------- Login / Logout ---------- */
+if ($route === '/login' || $route === '') {
+    if (admin_logged_in() && $route === '') {
+        header('Location: ' . admin_url('/'));
+        exit;
+    }
+    if ($route === '') {
+        header('Location: ' . admin_url('/login'));
+        exit;
+    }
+    $error = null;
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        csrf_guard();
+        login_throttle();
+        $email = trim((string)($_POST['email'] ?? ''));
+        $pass = (string)($_POST['pass'] ?? '');
+        $st = db()->prepare("SELECT * FROM users WHERE email=? LIMIT 1");
+        $st->execute([$email]);
+        $u = $st->fetch();
+        if ($u && $u['passwordHash'] && password_verify($pass, (string)$u['passwordHash'])) {
+            session_regenerate_id(true);
+            $_SESSION['admin_id'] = (int)$u['id'];
+            $_SESSION['admin_name'] = $u['name'];
+            $_SESSION['admin_role'] = $u['role'];
+            $_SESSION['admin_last_seen'] = time();
+            $_SESSION['correlation_id'] = public_id();
+            audit('LOGIN', 'User', (int)$u['id'], 'Login panel admin (' . $u['role'] . ')');
+            $after = $_SESSION['admin_after'] ?? admin_url('/');
+            unset($_SESSION['admin_after']);
+            header('Location: ' . $after);
+            exit;
+        }
+        login_fail_hit();
+        $error = 'Email atau kata sandi salah.';
+        audit('LOGIN_GAGAL', 'User', null, 'Percobaan login gagal: ' . $email);
+    }
+    admin_render('login.php', ['error' => $error, 'expired' => isset($_GET['expired'])]);
+    exit;
+}
+
+if ($route === '/logout') {
+    admin_logout();
+    header('Location: ' . admin_url('/login'));
+    exit;
+}
+
+/* ---------- Wajib login untuk sisanya ---------- */
+admin_require();
+$me = ['name' => $_SESSION['admin_name'], 'role' => $_SESSION['admin_role']];
+
+/* ═══════════ DASHBOARD ═══════════ */
+if ($route === '/' || $route === '') {
+    admin_render('dashboard.php', [
+        'stats' => admin_stats(),
+        'trend' => admin_trend_14(),
+        'auditBaru' => recent_audit(8),
+        'chain' => audit_verify_chain(),
+        'title' => 'Dashboard',
+    ]);
+    exit;
+}
+
+/* ═══════════ JAMAAH ═══════════ */
+if ($route === '/jamaah') {
+    $f = ['q' => trim((string)($_GET['q'] ?? '')), 'status' => (string)($_GET['status'] ?? '')];
+    admin_render('jamaah-list.php', ['data' => pilgrims_admin($f, pg()), 'f' => $f, 'title' => 'Jamaah']);
+    exit;
+}
+
+if ($route === '/jamaah/new' || str_starts_with($route, '/jamaah/edit/')) {
+    $id = str_starts_with($route, '/jamaah/edit/') ? (int)substr($route, 14) : 0;
+    $row = $id ? pilgrim_by_id($id) : null;
+    if ($id && !$row) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Tidak ditemukan']);
+        exit;
+    }
+    admin_render('jamaah-form.php', ['row' => $row, 'title' => $id ? 'Ubah Jamaah' : 'Jamaah Baru']);
+    exit;
+}
+
+if ($route === '/jamaah/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $id = (int)($_POST['id'] ?? 0);
+    $d = [
+        'fullName' => trim((string)($_POST['fullName'] ?? '')),
+        'gender' => (string)($_POST['gender'] ?? ''),
+        'birthDate' => ($_POST['birthDate'] ?? '') ?: null,
+        'phone' => trim((string)($_POST['phone'] ?? '')),
+        'email' => trim((string)($_POST['email'] ?? '')),
+        'passportMasked' => trim((string)($_POST['passportMasked'] ?? '')),
+        'passportExpiry' => ($_POST['passportExpiry'] ?? '') ?: null,
+        'emergencyContact' => trim((string)($_POST['emergencyContact'] ?? '')),
+        'recordStatus' => (string)($_POST['recordStatus'] ?? 'aktif'),
+    ];
+    if ($d['fullName'] === '') {
+        header('Location: ' . admin_url('/jamaah'));
+        exit;
+    }
+    if ($id) {
+        $set = implode(', ', array_map(static fn($k) => "`$k`=?", array_keys($d)));
+        db()->prepare("UPDATE pilgrims SET $set, updatedAt=? WHERE id=?")->execute([...array_values($d), date('Y-m-d H:i:s'), $id]);
+        audit('JAMAAH_UPDATE', 'Pilgrim', $id, $d['fullName']);
+    } else {
+        db()->prepare(
+            "INSERT INTO pilgrims (publicId, tenantId, fullName, preferredName, gender, birthDate, phone, email, passportMasked, passportExpiry, emergencyContact, recordStatus, createdAt, updatedAt)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        )->execute([public_id(), 1, $d['fullName'], null, $d['gender'], $d['birthDate'], $d['phone'], $d['email'], $d['passportMasked'], $d['passportExpiry'], $d['emergencyContact'], $d['recordStatus'], date('Y-m-d H:i:s'), date('Y-m-d H:i:s')]);
+        $id = (int)db()->query('SELECT MAX(id) AS i FROM pilgrims')->fetch()['i'];
+        audit('JAMAAH_CREATE', 'Pilgrim', $id, $d['fullName']);
+    }
+    header('Location: ' . admin_url('/jamaah'));
+    exit;
+}
+
+if (str_starts_with($route, '/jamaah/')) {
+    $id = (int)substr($route, 8);
+    $row = pilgrim_by_id($id);
+    if (!$row) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Tidak ditemukan']);
+        exit;
+    }
+    admin_render('jamaah-detail.php', ['row' => $row, 'docs' => pilgrim_documents($id), 'bookings' => pilgrim_bookings($id), 'title' => 'Detail Jamaah']);
+    exit;
+}
+
+/* ═══════════ PAKET ═══════════ */
+if ($route === '/paket') {
+    $rows = db()->query("SELECT * FROM packages ORDER BY id ASC")->fetchAll();
+    admin_render('paket-list.php', ['rows' => $rows, 'title' => 'Paket']);
+    exit;
+}
+
+if ($route === '/paket/new' || str_starts_with($route, '/paket/edit/')) {
+    $id = str_starts_with($route, '/paket/edit/') ? (int)substr($route, 12) : 0;
+    $row = $id ? db()->query("SELECT * FROM packages WHERE id=" . $id)->fetch() : null;
+    admin_render('paket-form.php', ['row' => $row, 'title' => $id ? 'Ubah Paket' : 'Paket Baru']);
+    exit;
+}
+
+if ($route === '/paket/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $id = (int)($_POST['id'] ?? 0);
+    $name = trim((string)($_POST['name'] ?? ''));
+    if ($name === '') {
+        header('Location: ' . admin_url('/paket'));
+        exit;
+    }
+    $slug = trim((string)($_POST['slug'] ?? '')) ?: slugify($name . '-' . random_int(100, 999));
+    $d = [
+        'code' => trim((string)($_POST['code'] ?? 'PKG-' . random_int(100, 999))),
+        'slug' => $slug, 'name' => $name,
+        'name_en' => trim((string)($_POST['name_en'] ?? '')), 'name_ar' => trim((string)($_POST['name_ar'] ?? '')),
+        'type' => (string)($_POST['type'] ?? 'umrah'),
+        'description' => trim((string)($_POST['description'] ?? '')),
+        'durationDays' => (int)($_POST['durationDays'] ?? 9),
+        'publishedPriceAmount' => (int)round((float)str_replace(['.', ','], '', (string)($_POST['price'] ?? '0'))),
+        'hotelMakkah' => trim((string)($_POST['hotelMakkah'] ?? '')),
+        'hotelMadinah' => trim((string)($_POST['hotelMadinah'] ?? '')),
+        'airline' => trim((string)($_POST['airline'] ?? '')),
+        'status' => (string)($_POST['status'] ?? 'draft'),
+    ];
+    $now = date('Y-m-d H:i:s');
+    if ($id) {
+        db()->prepare(
+            "UPDATE packages SET code=?, slug=?, name=?, name_en=?, name_ar=?, type=?, description=?, durationDays=?, publishedPriceAmount=?, hotelMakkah=?, hotelMadinah=?, airline=?, status=?, updatedAt=? WHERE id=?"
+        )->execute([$d['code'], $d['slug'], $d['name'], $d['name_en'], $d['name_ar'], $d['type'], $d['description'], $d['durationDays'], $d['publishedPriceAmount'], $d['hotelMakkah'], $d['hotelMadinah'], $d['airline'], $d['status'], $now, $id]);
+        audit('PAKET_UPDATE', 'Package', $id, $d['name']);
+    } else {
+        db()->prepare(
+            "INSERT INTO packages (publicId, tenantId, code, slug, name, name_en, name_ar, type, description, description_en, description_ar, durationDays, baseCurrency, publishedPriceAmount, hotelMakkah, hotelMadinah, airline, status, createdAt, updatedAt)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        )->execute([public_id(), 1, $d['code'], $d['slug'], $d['name'], $d['name_en'], $d['name_ar'], $d['type'], $d['description'], $d['description'], $d['description'], $d['durationDays'], 'IDR', $d['publishedPriceAmount'], $d['hotelMakkah'], $d['hotelMadinah'], $d['airline'], $d['status'], $now, $now]);
+        $id = (int)db()->query('SELECT MAX(id) i FROM packages')->fetch()['i'];
+        audit('PAKET_CREATE', 'Package', $id, $d['name']);
+    }
+    header('Location: ' . admin_url('/paket'));
+    exit;
+}
+
+/* ═══════════ KEBERANGKATAN ═══════════ */
+if ($route === '/keberangkatan') {
+    admin_render('keberangkatan-list.php', ['rows' => departures_for_admin([], pg()), 'title' => 'Keberangkatan']);
+    exit;
+}
+
+if ($route === '/keberangkatan/new' || str_starts_with($route, '/keberangkatan/edit/')) {
+    $id = str_starts_with($route, '/keberangkatan/edit/') ? (int)substr($route, 21) : 0;
+    $row = $id ? db()->query("SELECT * FROM departures WHERE id=" . $id)->fetch() : null;
+    $pkgs = db()->query("SELECT id, code, name FROM packages ORDER BY id ASC")->fetchAll();
+    admin_render('keberangkatan-form.php', ['row' => $row, 'pkgs' => $pkgs, 'title' => $id ? 'Ubah Keberangkatan' : 'Keberangkatan Baru']);
+    exit;
+}
+
+if ($route === '/keberangkatan/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $id = (int)($_POST['id'] ?? 0);
+    $now = date('Y-m-d H:i:s');
+    $d = [
+        'packageId' => (int)($_POST['packageId'] ?? 0),
+        'code' => trim((string)($_POST['code'] ?? 'DEP-' . random_int(100, 999))),
+        'departureDate' => (string)($_POST['departureDate'] ?? date('Y-m-d 08:00:00')),
+        'returnDate' => ($_POST['returnDate'] ?? '') ?: null,
+        'capacity' => (int)($_POST['capacity'] ?? 30),
+        'reserved' => (int)($_POST['reserved'] ?? 0),
+        'status' => (string)($_POST['status'] ?? 'open'),
+    ];
+    if ($id) {
+        db()->prepare("UPDATE departures SET packageId=?, code=?, departureDate=?, returnDate=?, capacity=?, reserved=?, status=?, updatedAt=? WHERE id=?")
+            ->execute([$d['packageId'], $d['code'], $d['departureDate'], $d['returnDate'], $d['capacity'], $d['reserved'], $d['status'], $now, $id]);
+        audit('KLOTER_UPDATE', 'Departure', $id, $d['code']);
+    } else {
+        db()->prepare(
+            "INSERT INTO departures (publicId, tenantId, packageId, code, departureDate, returnDate, capacity, reserved, status, salesCutoffAt, createdAt, updatedAt)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
+        )->execute([public_id(), 1, $d['packageId'], $d['code'], $d['departureDate'], $d['returnDate'], $d['capacity'], $d['reserved'], $d['status'], date('Y-m-d 23:59:00', strtotime($d['departureDate'] . ' -14 days')), $now, $now]);
+        $id = (int)db()->query('SELECT MAX(id) i FROM departures')->fetch()['i'];
+        audit('KLOTER_CREATE', 'Departure', $id, $d['code']);
+    }
+    header('Location: ' . admin_url('/keberangkatan'));
+    exit;
+}
+
+/* ═══════════ BOOKING ═══════════ */
+if ($route === '/booking') {
+    $f = ['q' => trim((string)($_GET['q'] ?? '')), 'status' => (string)($_GET['status'] ?? '')];
+    admin_render('booking-list.php', ['data' => bookings_admin($f, pg()), 'f' => $f, 'title' => 'Booking']);
+    exit;
+}
+
+if ($route === '/booking/new' || str_starts_with($route, '/booking/edit/')) {
+    $id = str_starts_with($route, '/booking/edit/') ? (int)substr($route, 14) : 0;
+    $row = $id ? booking_by_id($id) : null;
+    $deps = db()->query(
+        "SELECT d.id, d.code, p.name AS pkgName, p.publishedPriceAmount
+         FROM departures d JOIN packages p ON p.id=d.packageId
+         WHERE d.status IN ('open','draft') ORDER BY d.departureDate ASC"
+    )->fetchAll();
+    $pilgrims = db()->query("SELECT id, fullName, phone FROM pilgrims WHERE recordStatus='aktif' ORDER BY fullName ASC")->fetchAll();
+    $agents = db()->query("SELECT id, code, displayName, commissionMode, commissionRateBps, commissionFixedAmount FROM agents WHERE status='aktif' ORDER BY displayName ASC")->fetchAll();
+    $selected = $id ? array_map(static fn($r) => (int)$r['pilgrimId'], booking_pilgrims($id)) : [];
+    admin_render('booking-form.php', ['row' => $row, 'deps' => $deps, 'pilgrims' => $pilgrims, 'agents' => $agents, 'selected' => $selected, 'title' => $id ? 'Ubah Booking' : 'Booking Baru']);
+    exit;
+}
+
+if ($route === '/booking/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $id = (int)($_POST['id'] ?? 0);
+    $now = date('Y-m-d H:i:s');
+    $depId = (int)($_POST['departureId'] ?? 0);
+    $pkg = db()->query("SELECT p.publishedPriceAmount AS price FROM departures d JOIN packages p ON p.id=d.packageId WHERE d.id=" . $depId)->fetch();
+    $price = (int)($pkg['price'] ?? 0);
+    $pilgrimIds = array_map('intval', (array)($_POST['pilgrims'] ?? []));
+    $agentId = ($_POST['agentId'] ?? '') !== '' ? (int)$_POST['agentId'] : null;
+    $gross = $price * max(1, count($pilgrimIds));
+    $disc = (int)round((float)str_replace(['.', ','], '', (string)($_POST['discount'] ?? '0')));
+    if ($id) {
+        $status = (string)($_POST['status'] ?? 'draft');
+        db()->prepare("UPDATE bookings SET departureId=?, agentId=?, status=?, grossAmount=?, discountAmount=?, netAmount=?, updatedAt=? WHERE id=?")
+            ->execute([$depId, $agentId, $status, $gross, $disc, $gross - $disc, $now, $id]);
+        db()->prepare("DELETE FROM booking_pilgrims WHERE bookingId=?")->execute([$id]);
+        audit('BOOKING_UPDATE', 'Booking', $id, 'Status: ' . $status . ' — ' . money($gross - $disc));
+    } else {
+        $code = booking_next_code();
+        db()->prepare(
+            "INSERT INTO bookings (publicId, tenantId, code, departureId, agentId, leadId, status, currency, grossAmount, discountAmount, netAmount, createdByUserId, confirmedAt, createdAt, updatedAt)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        )->execute([public_id(), 1, $code, $depId, $agentId, null, (string)($_POST['status'] ?? 'draft'), 'IDR', $gross, $disc, $gross - $disc, null, null, $now, $now]);
+        $id = (int)db()->query("SELECT id i FROM bookings WHERE code='" . $code . "'")->fetch()['i'];
+        audit('BOOKING_CREATE', 'Booking', $id, $code . ' — ' . count($pilgrimIds) . ' jamaah — ' . money($gross - $disc));
+    }
+    $st = db()->prepare("INSERT INTO booking_pilgrims (bookingId, pilgrimId, passengerType, priceAmount, status) VALUES (?,?,?,?, 'ikut')");
+    foreach ($pilgrimIds as $pid) {
+        $st->execute([$id, $pid, 'dewasa', $price]);
+    }
+    header('Location: ' . admin_url('/booking/' . $id));
+    exit;
+}
+
+if (str_starts_with($route, '/booking/')) {
+    $id = (int)substr($route, 9);
+    $row = booking_by_id($id);
+    if (!$row) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Tidak ditemukan']);
+        exit;
+    }
+    admin_render('booking-detail.php', [
+        'row' => $row,
+        'jamaah' => booking_pilgrims($id),
+        'invoices' => db()->query("SELECT * FROM invoices WHERE bookingId=" . $id)->fetchAll(),
+        'receipts' => db()->query("SELECT * FROM receipts WHERE bookingId=" . $id)->fetchAll(),
+        'commissions' => db()->query("SELECT * FROM commissions WHERE bookingId=" . $id)->fetchAll(),
+        'title' => 'Booking ' . $row['code'],
+    ]);
+    exit;
+}
+
+/* ═══════════ INVOICE ═══════════ */
+if ($route === '/invoice') {
+    $f = ['q' => trim((string)($_GET['q'] ?? '')), 'status' => (string)($_GET['status'] ?? '')];
+    admin_render('invoice-list.php', ['data' => invoices_admin($f, pg()), 'f' => $f, 'title' => 'Tagihan (Invoice)']);
+    exit;
+}
+
+if ($route === '/invoice/new' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $bookings = db()->query("SELECT id, code, netAmount FROM bookings WHERE status IN ('draft','pending_payment') ORDER BY id DESC")->fetchAll();
+    admin_render('invoice-form.php', ['bookings' => $bookings, 'title' => 'Terbitkan Invoice']);
+    exit;
+}
+
+if ($route === '/invoice/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $bookingId = (int)($_POST['bookingId'] ?? 0);
+    $b = db()->query("SELECT code, netAmount FROM bookings WHERE id=" . $bookingId)->fetch();
+    if (!$b) {
+        header('Location: ' . admin_url('/invoice'));
+        exit;
+    }
+    $now = date('Y-m-d H:i:s');
+    $number = next_number('INV');
+    db()->prepare(
+        "INSERT INTO invoices (publicId, tenantId, bookingId, number, status, currency, subtotalAmount, taxAmount, discountAmount, totalAmount, dueAt, issuedAt, createdAt, updatedAt)
+         VALUES (?,?,?,?, 'issued', 'IDR',?,?,?,?,?,?,?,?)"
+    )->execute([public_id(), 1, $bookingId, $number, (int)$b['netAmount'], 0, 0, (int)$b['netAmount'], date('Y-m-d 23:59:00', strtotime('+7 days')), $now, $now, $now]);
+    $invId = (int)db()->query("SELECT id i FROM invoices WHERE number='" . $number . "'")->fetch()['i'];
+    db()->prepare("INSERT INTO invoice_lines (invoiceId, lineNo, description, quantity, unitPriceAmount, lineTotalAmount) VALUES (?,?,?,?,?,?)")
+        ->execute([$invId, 1, 'Tagihan paket perjalanan — booking ' . $b['code'], 1, (int)$b['netAmount'], (int)$b['netAmount']]);
+    db()->prepare("UPDATE bookings SET status='pending_payment', updatedAt=? WHERE id=? AND status='draft'")->execute([$now, $bookingId]);
+    audit('INVOICE_ISSUE', 'Invoice', $invId, $number . ' — booking ' . $b['code'] . ' — ' . money((int)$b['netAmount']));
+    header('Location: ' . admin_url('/invoice/' . $invId));
+    exit;
+}
+
+if (str_starts_with($route, '/invoice/')) {
+    $id = (int)substr($route, 9);
+    $inv = invoice_by_id($id);
+    if (!$inv) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Tidak ditemukan']);
+        exit;
+    }
+    admin_render('invoice-print.php', [
+        'inv' => $inv,
+        'lines' => invoice_lines($id),
+        'paid' => (int)db()->query("SELECT COALESCE(SUM(amount),0) s FROM allocations WHERE invoiceId=" . $id)->fetch()['s'],
+        'title' => $inv['number'],
+    ]);
+    exit;
+}
+
+/* ═══════════ PEMBAYARAN (RECEIPTS) ═══════════ */
+if ($route === '/pembayaran') {
+    $f = ['status' => (string)($_GET['status'] ?? '')];
+    admin_render('pembayaran-list.php', ['data' => receipts_admin($f, pg()), 'f' => $f, 'title' => 'Pembayaran']);
+    exit;
+}
+
+if ($route === '/pembayaran/new') {
+    $bookings = db()->query(
+        "SELECT DISTINCT b.id, b.code, b.netAmount,
+                b.netAmount - COALESCE((SELECT SUM(r.amount) FROM receipts r WHERE r.bookingId=b.id AND r.verificationStatus != 'reversed'),0) AS sisa
+         FROM bookings b WHERE b.status IN ('pending_payment','confirmed') ORDER BY b.id DESC"
+    )->fetchAll();
+    admin_render('pembayaran-form.php', ['bookings' => $bookings, 'title' => 'Catat Pembayaran']);
+    exit;
+}
+
+if ($route === '/pembayaran/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $bookingId = (int)($_POST['bookingId'] ?? 0);
+    $amount = (int)round((float)str_replace(['.', ','], '', (string)($_POST['amount'] ?? '0')));
+    $invoiceId = ($_POST['invoiceId'] ?? '') !== '' ? (int)$_POST['invoiceId'] : null;
+    $now = date('Y-m-d H:i:s');
+    $number = next_number('RCP');
+    db()->prepare(
+        "INSERT INTO receipts (publicId, tenantId, bookingId, invoiceId, number, channel, providerRef, amount, currency, receivedAt, verificationStatus, verifiedAt, note)
+         VALUES (?,?,?,?,?,?,?,?, 'IDR', ?, 'reconciled', ?, ?)"
+    )->execute([public_id(), 1, $bookingId, $invoiceId, $number, (string)($_POST['channel'] ?? 'transfer_bca'), trim((string)($_POST['providerRef'] ?? '')), $amount, $now, $now, trim((string)($_POST['note'] ?? ''))]);
+    $rcpId = (int)db()->query("SELECT id i FROM receipts WHERE number='" . $number . "'")->fetch()['i'];
+    receipt_allocate($rcpId);
+    audit('RECEIPT_CREATE', 'Receipt', $rcpId, $number . ' — ' . money($amount) . ' — booking #' . $bookingId);
+    header('Location: ' . admin_url('/pembayaran'));
+    exit;
+}
+
+/* ═══════════ JURNAL (DOUBLE-ENTRY) ═══════════ */
+if ($route === '/jurnal') {
+    $f = ['q' => trim((string)($_GET['q'] ?? ''))];
+    admin_render('jurnal-list.php', ['data' => journal_entries_admin($f, pg()), 'f' => $f, 'title' => 'Jurnal Umum']);
+    exit;
+}
+
+if ($route === '/jurnal/new') {
+    admin_render('jurnal-form.php', ['accounts' => accounts_all(), 'error' => null, 'old' => [], 'title' => 'Posting Jurnal']);
+    exit;
+}
+
+if ($route === '/jurnal/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $memo = trim((string)($_POST['memo'] ?? ''));
+    $lines = [];
+    $accs = (array)($_POST['accountCode'] ?? []);
+    $debs = (array)($_POST['debit'] ?? []);
+    $crs = (array)($_POST['credit'] ?? []);
+    foreach ($accs as $i => $code) {
+        $lines[] = ['accountCode' => (string)$code, 'debit' => (string)($debs[$i] ?? '0'), 'credit' => (string)($crs[$i] ?? '0')];
+    }
+    $res = journal_post($memo, $lines);
+    if (is_string($res)) {
+        admin_render('jurnal-form.php', ['accounts' => accounts_all(), 'error' => $res, 'old' => $_POST, 'title' => 'Posting Jurnal']);
+        exit;
+    }
+    header('Location: ' . admin_url('/jurnal'));
+    exit;
+}
+
+/* ═══════════ AGEN ═══════════ */
+if ($route === '/agen') {
+    $f = ['q' => trim((string)($_GET['q'] ?? ''))];
+    admin_render('agen-list.php', ['data' => agents_admin($f, pg()), 'f' => $f, 'title' => 'Agen & Mitra']);
+    exit;
+}
+
+if ($route === '/agen/new' || str_starts_with($route, '/agen/edit/')) {
+    $id = str_starts_with($route, '/agen/edit/') ? (int)substr($route, 11) : 0;
+    $row = $id ? agent_by_id($id) : null;
+    admin_render('agen-form.php', ['row' => $row, 'title' => $id ? 'Ubah Agen' : 'Agen Baru']);
+    exit;
+}
+
+if ($route === '/agen/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $id = (int)($_POST['id'] ?? 0);
+    $now = date('Y-m-d H:i:s');
+    $d = [
+        'code' => trim((string)($_POST['code'] ?? 'AG-' . random_int(100, 999))),
+        'displayName' => trim((string)($_POST['displayName'] ?? '')),
+        'phone' => trim((string)($_POST['phone'] ?? '')),
+        'commissionMode' => (string)($_POST['commissionMode'] ?? 'rate_bps'),
+        'commissionRateBps' => (int)($_POST['commissionRateBps'] ?? 0),
+        'commissionFixedAmount' => (int)round((float)str_replace(['.', ','], '', (string)($_POST['commissionFixedAmount'] ?? '0'))),
+        'annualTargetAmount' => (int)round((float)str_replace(['.', ','], '', (string)($_POST['annualTargetAmount'] ?? '0'))),
+        'taxBps' => (int)($_POST['taxBps'] ?? 200),
+        'status' => (string)($_POST['status'] ?? 'aktif'),
+        'npwp' => trim((string)($_POST['npwp'] ?? '')),
+    ];
+    if ($id) {
+        db()->prepare("UPDATE agents SET code=?, displayName=?, phone=?, commissionMode=?, commissionRateBps=?, commissionFixedAmount=?, annualTargetAmount=?, taxBps=?, status=?, npwp=?, updatedAt=? WHERE id=?")
+            ->execute([$d['code'], $d['displayName'], $d['phone'], $d['commissionMode'], $d['commissionRateBps'], $d['commissionFixedAmount'], $d['annualTargetAmount'], $d['taxBps'], $d['status'], $d['npwp'], $now, $id]);
+        audit('AGEN_UPDATE', 'Agent', $id, $d['displayName']);
+    } else {
+        db()->prepare(
+            "INSERT INTO agents (publicId, tenantId, code, displayName, phone, commissionMode, commissionRateBps, commissionFixedAmount, annualTargetAmount, taxBps, status, npwp, createdAt, updatedAt)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        )->execute([public_id(), 1, $d['code'], $d['displayName'], $d['phone'], $d['commissionMode'], $d['commissionRateBps'], $d['commissionFixedAmount'], $d['annualTargetAmount'], $d['taxBps'], $d['status'], $d['npwp'], $now, $now]);
+        $id = (int)db()->query('SELECT MAX(id) i FROM agents')->fetch()['i'];
+        audit('AGEN_CREATE', 'Agent', $id, $d['displayName']);
+    }
+    header('Location: ' . admin_url('/agen'));
+    exit;
+}
+
+/* ═══════════ KOMISI ═══════════ */
+if ($route === '/komisi') {
+    $f = ['status' => (string)($_GET['status'] ?? '')];
+    admin_render('komisi-list.php', ['data' => commissions_admin($f, pg()), 'f' => $f, 'title' => 'Komisi Agen']);
+    exit;
+}
+
+if ($route === '/komisi/pay' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $id = (int)($_POST['id'] ?? 0);
+    db()->prepare("UPDATE commissions SET status='paid', paidAt=?, updatedAt=? WHERE id=? AND status='accrued'")->execute([date('Y-m-d H:i:s'), date('Y-m-d H:i:s'), $id]);
+    audit('KOMISI_PAID', 'Commission', $id, 'Komisi ditandai dibayar');
+    header('Location: ' . admin_url('/komisi'));
+    exit;
+}
+
+/* ═══════════ AUDIT TRAIL ═══════════ */
+if ($route === '/audit') {
+    admin_render('audit.php', ['data' => audit_events_admin(pg()), 'chain' => audit_verify_chain(), 'title' => 'Audit Trail']);
+    exit;
+}
+
+/* ═══════════ PENGGUNA ═══════════ */
+if ($route === '/pengguna') {
+    $rows = db()->query("SELECT id, publicId, name, email, role, mfaEnabled, passwordUpdatedAt, createdAt FROM users ORDER BY id ASC")->fetchAll();
+    admin_render('pengguna-list.php', ['rows' => $rows, 'title' => 'Pengguna']);
+    exit;
+}
+
+if ($route === '/pengguna/new' || str_starts_with($route, '/pengguna/edit/')) {
+    $id = str_starts_with($route, '/pengguna/edit/') ? (int)substr($route, 15) : 0;
+    $row = $id ? db()->query("SELECT id, name, email, role FROM users WHERE id=" . $id)->fetch() : null;
+    admin_render('pengguna-form.php', ['row' => $row, 'title' => $id ? 'Ubah Pengguna' : 'Pengguna Baru']);
+    exit;
+}
+
+if ($route === '/pengguna/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $id = (int)($_POST['id'] ?? 0);
+    $now = date('Y-m-d H:i:s');
+    $name = trim((string)($_POST['name'] ?? ''));
+    $email = trim((string)($_POST['email'] ?? ''));
+    $role = (string)($_POST['role'] ?? 'SALES');
+    $pass = (string)($_POST['pass'] ?? '');
+    if ($id) {
+        if ($pass !== '') {
+            db()->prepare("UPDATE users SET name=?, email=?, role=?, passwordHash=?, passwordAlgo='bcrypt', passwordUpdatedAt=?, mustChangePassword=0, updatedAt=? WHERE id=?")
+                ->execute([$name, $email, $role, password_hash($pass, PASSWORD_DEFAULT), $now, $now, $id]);
+        } else {
+            db()->prepare("UPDATE users SET name=?, email=?, role=?, updatedAt=? WHERE id=?")->execute([$name, $email, $role, $now, $id]);
+        }
+        audit('USER_UPDATE', 'User', $id, $email . ' (' . $role . ')' . ($pass !== '' ? ' — reset sandi' : ''));
+    } else {
+        if ($pass === '') {
+            $pass = 'MHUTU-' . bin2hex(random_bytes(5));
+        }
+        db()->prepare(
+            "INSERT INTO users (publicId, name, email, role, tenantId, passwordHash, passwordSalt, passwordAlgo, passwordUpdatedAt, mustChangePassword, mfaSecretEncrypted, mfaEnabled, mfaConfirmedAt, mfaLastStepUsed, mfaLastCodeUsed, createdAt, updatedAt)
+             VALUES (?,?,?,?,1,?,NULL,'bcrypt',?,0,NULL,0,NULL,NULL,NULL,?,?)"
+        )->execute([public_id(), $name, $email, $role, password_hash($pass, PASSWORD_DEFAULT), $now, $now, $now]);
+        $id = (int)db()->query('SELECT MAX(id) i FROM users')->fetch()['i'];
+        audit('USER_CREATE', 'User', $id, $email . ' (' . $role . ')');
+    }
+    header('Location: ' . admin_url('/pengguna'));
+    exit;
+}
+
+/* ═══════════ PENGATURAN ═══════════ */
+if ($route === '/pengaturan') {
+    $saved = false;
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        csrf_guard();
+        $allowed = [
+            'site_name', 'site_long', 'tagline_id', 'tagline_en', 'tagline_ar', 'phone', 'wa_number', 'email', 'address',
+            'instagram', 'facebook', 'tiktok', 'youtube', 'ga4_id', 'gsc_verification', 'api_key',
+            'stat_pilgrims', 'stat_agents', 'stat_packages', 'default_lang', 'maintenance', 'audit_chain_on', 'portal_public_on',
+        ];
+        foreach ($allowed as $k) {
+            if (isset($_POST[$k])) {
+                save_setting($k, trim((string)$_POST[$k]));
+            }
+        }
+        audit('SETTINGS_SAVE', 'Tenant', 1, 'Pengaturan diperbarui');
+        $saved = true;
+    }
+    admin_render('pengaturan.php', ['saved' => $saved, 'title' => 'Pengaturan']);
+    exit;
+}
+
+/* ═══════════ LAPORAN ═══════════ */
+if ($route === '/laporan') {
+    admin_render('laporan.php', ['fin' => finance_summary(), 'stats' => admin_stats(), 'title' => 'Laporan']);
+    exit;
+}
+
+/* ═══════════ LOGS ═══════════ */
+if ($route === '/logs') {
+    admin_render('logs.php', ['logs' => app_logs_tail(120), 'title' => 'Log Sistem']);
+    exit;
+}
+
+/* ---------- 404 admin ---------- */
+http_response_code(404);
+admin_render('403.php', ['title' => 'Halaman admin tidak ditemukan']);

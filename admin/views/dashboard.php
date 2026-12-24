@@ -1,0 +1,71 @@
+<?php /** MHUTU Admin — Dashboard */ $s = $stats ?? []; ?>
+<div class="cards">
+  <div class="kpi gold"><div class="kpi-l">Jamaah Aktif</div><div class="kpi-n"><?= (int)($s['pilgrims'] ?? 0) ?></div><div class="kpi-s">tercatat di sistem</div></div>
+  <div class="kpi blue"><div class="kpi-l">Booking Konfirmasi</div><div class="kpi-n"><?= (int)($s['bookings'] ?? 0) ?></div><div class="kpi-s">kloter aktif: <?= (int)($s['kloter_open'] ?? 0) ?></div></div>
+  <div class="kpi gold"><div class="kpi-l">Penjualan (Net)</div><div class="kpi-n"><?= e(money((int)($s['penjualan'] ?? 0))) ?></div><div class="kpi-s">status confirmed+completed</div></div>
+  <div class="kpi green"><div class="kpi-l">Dana Terkumpul</div><div class="kpi-n"><?= e(money((int)($s['terkumpul'] ?? 0))) ?></div><div class="kpi-s">pembayaran terekonsiliasi</div></div>
+  <div class="kpi red"><div class="kpi-l">Komisi Terakrual</div><div class="kpi-n"><?= e(money((int)($s['komisi_accrued'] ?? 0))) ?></div><div class="kpi-s">agen aktif: <?= (int)($s['agents'] ?? 0) ?></div></div>
+  <div class="kpi"><div class="kpi-l">Invoice Lunas</div><div class="kpi-n"><?= (int)($s['invoice_lunas'] ?? 0) ?>/<?= (int)($s['invoice_total'] ?? 0) ?></div><div class="kpi-s">event audit: <?= (int)($s['audit_events'] ?? 0) ?></div></div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Tren Booking 14 Hari <span class="step-tag">grafik otomatis</span></h2>
+    <?php $trend = $trend ?? [];
+    $max = 1;
+    foreach ($trend as $r) { $max = max($max, (int)$r['total']); }
+    if ($trend === []): ?>
+      <p class="hint">Belum ada booking 14 hari terakhir. Buat booking pertama untuk melihat grafik.</p>
+    <?php else: ?>
+      <svg class="chart-svg" viewBox="0 0 560 160" preserveAspectRatio="none" role="img" aria-label="Tren booking">
+        <defs>
+          <linearGradient id="gbar" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#e8c96a"/><stop offset="1" stop-color="#c9a227"/>
+          </linearGradient>
+        </defs>
+        <?php $bw = 560 / max(1, count($trend)) - 8; $i = 0;
+        foreach ($trend as $r): $h = (int)round((int)$r['total'] / $max * 120); $x = $i * (560 / max(1, count($trend))) + 4; $y = 140 - $h; ?>
+          <rect class="chart-bar" x="<?= $x ?>" y="<?= $y ?>" width="<?= max(8, $bw) ?>" height="<?= max(2, $h) ?>" rx="4">
+            <title><?= e($r['d']) ?> — <?= e(money((int)$r['total'])) ?></title>
+            <animate attributeName="height" from="0" to="<?= max(2, $h) ?>" dur=".6s" fill="freeze"/>
+            <animate attributeName="y" from="140" to="<?= $y ?>" dur=".6s" fill="freeze"/>
+          </rect>
+        <?php $i++; endforeach; ?>
+        <line x1="0" y1="140.5" x2="560" y2="140.5" stroke="#e8e2d2" stroke-width="1.5"/>
+      </svg>
+      <p class="hint">Nilai booking per hari (Rp). Arahkan kursor ke batang untuk detail.</p>
+    <?php endif; ?>
+  </div>
+
+  <div class="panel">
+    <h2>Integritas Audit Trail</h2>
+    <?php $chain = $chain ?? ['ok' => true, 'checked' => 0, 'total' => 0]; ?>
+    <?php if ($chain['ok']): ?>
+      <span class="chain-ok"><?= icon_svg('shield', 'ic-mini') ?> RANTAI HASH UTUH — <?= (int)$chain['checked'] ?>/<?= (int)$chain['total'] ?> event terverifikasi</span>
+    <?php else: ?>
+      <span class="chain-bad"><?= icon_svg('lock', 'ic-mini') ?> RANTAI HASH TERPUTUS di event #<?= (int)$chain['broken_at'] ?> — segera investigasi!</span>
+    <?php endif; ?>
+    <p class="hint" style="margin-top:12px">Setiap aksi admin di-hash SHA-256 berantai (baris n+1 berisi hash baris n). Mengubah catatan lama akan memutus rantai dan langsung terdeteksi — bukti audit siap untuk auditor eksternal.</p>
+    <a class="btn btn-ghost btn-sm" href="<?= e(admin_url('/audit')) ?>" style="margin-top:14px">Buka Audit Trail</a>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Aktivitas Terbaru</h2>
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <tr><th>Waktu</th><th>Aktor</th><th>Peran</th><th>Aksi</th><th>Objek</th><th>Ringkasan</th></tr>
+      <?php foreach (($auditBaru ?? []) as $a): ?>
+        <tr>
+          <td class="mono"><?= e($a['occurredAt']) ?></td>
+          <td><?= e($a['actorName']) ?></td>
+          <td><span class="chip gray"><?= e($a['actorRole']) ?></span></td>
+          <td><span class="chip gold"><?= e($a['actionCode']) ?></span></td>
+          <td><?= e($a['subjectType']) ?>#<?= e($a['subjectId'] ?? '-') ?></td>
+          <td><?= e($a['summary']) ?></td>
+        </tr>
+      <?php endforeach; ?>
+      <?php if (empty($auditBaru)): ?><tr><td colspan="6" class="hint">Belum ada aktivitas.</td></tr><?php endif; ?>
+    </table>
+  </div>
+</div>
