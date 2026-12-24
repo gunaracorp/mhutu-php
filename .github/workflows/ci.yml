@@ -53,13 +53,22 @@ jobs:
             install_schema(); migrations_run();
             $s = seed_data();
             echo "SEED OK — inserted: " . $s["inserted"] . "\n";
+            // jalankan seed kedua kali — HARUS idempoten (nol duplikasi)
+            $s2 = seed_data();
+            echo "SEED ULANG — inserted: " . $s2["inserted"] . " (harus 0)\n";
             $pkg = packages_public();
             echo "PAKET PUBLIK: " . count($pkg) . "\n";
             $st = admin_stats();
             echo "STATS OK — jamaah: " . ($st["pilgrims"] ?? 0) . ", kloter: " . ($st["kloter_open"] ?? 0) . "\n";
+            $set = db()->query("SELECT COUNT(*) c FROM settings")->fetch()["c"];
+            echo "SETTINGS: " . $set . " baris\n";
             $chain = audit_verify_chain();
             echo "AUDIT CHAIN: " . ($chain["ok"] ? "UTUH" : "PUTUS") . " (" . $chain["checked"] . " event)\n";
-            if (!($chain["ok"])) exit(1);
+            if (count($pkg) !== 4) { echo "GAGAL: paket harus tepat 4\n"; exit(1); }
+            if (($st["pilgrims"] ?? 0) !== 6) { echo "GAGAL: jamaah harus tepat 6\n"; exit(1); }
+            if ($s2["inserted"] !== 0) { echo "GAGAL: seed tidak idempoten\n"; exit(1); }
+            if (!$chain["ok"]) { echo "GAGAL: rantai audit putus\n"; exit(1); }
+            echo "SEMUA ASESI LOLOS\n";
           ' 2>&1
           rm -f config.php
 

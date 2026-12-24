@@ -185,6 +185,11 @@ function install_schema(): void
                 continue;
             }
             $cols[] = ddl_column($line, $driver);
+            // flag UNI pada kolom = unique satu kolom (publicId, slug, email, code, key…)
+            $parts = preg_split('/\s+/', $line) ?: [];
+            if (in_array('UNI', $parts, true) && $parts[0] !== 'id') {
+                $uniq[] = [$parts[0]];
+            }
         }
 
         $constraints = [];
@@ -253,6 +258,8 @@ function seed_data(): array
     $stats = ['errors' => [], 'missing' => [], 'inserted' => 0];
     $now = date('Y-m-d H:i:s');
     $y = date('Y');
+    // penjaga idempoten untuk kelompok tanpa kolom unique
+    $empty = static fn(string $t): bool => (int)db()->query("SELECT COUNT(*) AS c FROM `" . $t . "`")->fetch()['c'] === 0;
 
     try {
         // ── Tenant utama ──
@@ -330,22 +337,24 @@ function seed_data(): array
             }
         }
 
-        // ── Readiness check kloter 1 ──
-        $checks = [
-            ['VISA', 'Visa & Nusuk terbit', 'ready', 1],
-            ['TICKET', 'Tiket pesawat diterbitkan', 'ready', 1],
-            ['HOTEL', 'Voucher hotel terkonfirmasi', 'at_risk', 0],
-            ['KIT', 'Kit perlengkapan lengkap', 'ready', 0],
-            ['MANASIK', 'Manasik bersama telah dilaksanakan', 'ready', 1],
-            ['BUS', 'Bus & koordinator lapangan', 'blocked', 0],
-        ];
-        foreach ($checks as [$code, $label, $status, $hard]) {
-            if (insert_ignore('readiness_checks', [
-                'departureId' => 1, 'checkCode' => $code, 'label' => $label,
-                'status' => $status, 'isHardBlocker' => $hard, 'ownerRole' => 'OPERASIONAL',
-                'notes' => null, 'updatedAt' => $now,
-            ])) {
-                $stats['inserted']++;
+        // ── Readiness check kloter 1 (hanya bila tabel masih kosong) ──
+        if ($empty('readiness_checks')) {
+            $checks = [
+                ['VISA', 'Visa & Nusuk terbit', 'ready', 1],
+                ['TICKET', 'Tiket pesawat diterbitkan', 'ready', 1],
+                ['HOTEL', 'Voucher hotel terkonfirmasi', 'at_risk', 0],
+                ['KIT', 'Kit perlengkapan lengkap', 'ready', 0],
+                ['MANASIK', 'Manasik bersama telah dilaksanakan', 'ready', 1],
+                ['BUS', 'Bus & koordinator lapangan', 'blocked', 0],
+            ];
+            foreach ($checks as [$code, $label, $status, $hard]) {
+                if (insert_ignore('readiness_checks', [
+                    'departureId' => 1, 'checkCode' => $code, 'label' => $label,
+                    'status' => $status, 'isHardBlocker' => $hard, 'ownerRole' => 'OPERASIONAL',
+                    'notes' => null, 'updatedAt' => $now,
+                ])) {
+                    $stats['inserted']++;
+                }
             }
         }
 
@@ -366,10 +375,14 @@ function seed_data(): array
                 $stats['inserted']++;
             }
         }
-        insert_ignore('commission_tiers', ['tenantId' => 1, 'agentId' => null, 'name' => 'Silver', 'minBasisAmount' => 0, 'rateBps' => 200, 'active' => 1]);
-        insert_ignore('commission_tiers', ['tenantId' => 1, 'agentId' => null, 'name' => 'Gold', 'minBasisAmount' => 1000000000, 'rateBps' => 250, 'active' => 1]);
-        insert_ignore('commission_tiers', ['tenantId' => 1, 'agentId' => null, 'name' => 'Platinum', 'minBasisAmount' => 2500000000, 'rateBps' => 300, 'active' => 1]);
         insert_ignore('commission_structures', ['publicId' => 'cstr_1', 'tenantId' => 1, 'agentId' => 2, 'uplineAgentId' => 1, 'level' => 1, 'bps' => 50, 'active' => 1, 'note' => null, 'createdAt' => $now]);
+
+        // Tingkat komisi bawaan (hanya bila tabel masih kosong)
+        if ($empty('commission_tiers')) {
+            insert_ignore('commission_tiers', ['tenantId' => 1, 'agentId' => null, 'name' => 'Silver', 'minBasisAmount' => 0, 'rateBps' => 200, 'active' => 1]);
+            insert_ignore('commission_tiers', ['tenantId' => 1, 'agentId' => null, 'name' => 'Gold', 'minBasisAmount' => 1000000000, 'rateBps' => 250, 'active' => 1]);
+            insert_ignore('commission_tiers', ['tenantId' => 1, 'agentId' => null, 'name' => 'Platinum', 'minBasisAmount' => 2500000000, 'rateBps' => 300, 'active' => 1]);
+        }
 
         // ── Jamaah contoh ──
         $pilgrims = [
@@ -419,15 +432,19 @@ function seed_data(): array
             $price = (int)($pkg['price'] ?? 28500000);
             $gross = $price * count($pilgrimIds);
             $disc = $agentId !== null ? (int)round($gross * 0.03) : 0;
-            if (insert_ignore('bookings', [
+            $newBooking = insert_ignore('bookings', [
                 'publicId' => 'bk_seed_' . $bi, 'tenantId' => 1, 'code' => $code, 'departureId' => $depId,
                 'agentId' => $agentId, 'leadId' => null, 'status' => $status, 'currency' => 'IDR',
                 'grossAmount' => $gross, 'discountAmount' => $disc, 'netAmount' => $gross - $disc,
                 'createdByUserId' => null,
                 'confirmedAt' => in_array($status, ['confirmed', 'completed']) ? $now : null,
                 'createdAt' => $now, 'updatedAt' => $now,
-            ])) {
+            ]);
+            if ($newBooking) {
                 $stats['inserted']++;
+            }
+            if (!$newBooking) {
+                continue; // booking sudah ada dari seed sebelumnya — lewati baris anaknya
             }
             $brow = db()->query("SELECT id, netAmount FROM bookings WHERE code='" . $code . "'")->fetch();
             if (!$brow) {
@@ -486,45 +503,49 @@ function seed_data(): array
             }
         }
 
-        // ── Jurnal pembuka (double-entry seimbang) ──
+        // ── Jurnal pembuka (double-entry seimbang) — baris anak hanya bila entri baru ──
         $je = 'JRN-' . $y . '-0001';
-        insert_ignore('journal_entries', [
+        $newEntry = insert_ignore('journal_entries', [
             'publicId' => 'jrn_seed_1', 'tenantId' => 1, 'number' => $je, 'entryDate' => $now,
             'memo' => 'Saldo pembuka awal tahun (seed demo)', 'source' => 'OPENING',
             'refType' => null, 'refId' => null, 'status' => 'posted', 'createdAt' => $now,
         ]);
-        $jid = (int)db()->query("SELECT id FROM journal_entries WHERE number='" . $je . "'")->fetch()['id'];
-        $opening = [
-            ['1-1100', 'Kas', 50000000, 0],
-            ['1-1200', 'Bank BCA Operasional', 750000000, 0],
-            ['1-1400', 'Uang Muka Penyelenggaraan (Makkah)', 1200000000, 0],
-            ['2-3100', 'Modal Pemilik', 0, 2000000000],
-        ];
-        foreach ($opening as [$acode, $aname, $d, $c]) {
-            insert_ignore('journal_lines', ['entryId' => $jid, 'accountCode' => $acode, 'accountName' => $aname, 'debit' => $d, 'credit' => $c]);
+        if ($newEntry) {
+            $jid = (int)db()->query("SELECT id FROM journal_entries WHERE number='" . $je . "'")->fetch()['id'];
+            $opening = [
+                ['1-1100', 'Kas', 50000000, 0],
+                ['1-1200', 'Bank BCA Operasional', 750000000, 0],
+                ['1-1400', 'Uang Muka Penyelenggaraan (Makkah)', 1200000000, 0],
+                ['2-3100', 'Modal Pemilik', 0, 2000000000],
+            ];
+            foreach ($opening as [$acode, $aname, $d, $c]) {
+                insert_ignore('journal_lines', ['entryId' => $jid, 'accountCode' => $acode, 'accountName' => $aname, 'debit' => $d, 'credit' => $c]);
+            }
         }
 
-        // ── Chart of Accounts (COA standar haji & umrah) ──
-        $coa = [
-            ['1-1100', 'Kas', 'aset', 'D'], ['1-1200', 'Bank BCA Operasional', 'aset', 'D'],
-            ['1-1300', 'Piutang Jamaah', 'aset', 'D'], ['1-1400', 'Uang Muka Penyelenggaraan (Makkah)', 'aset', 'D'],
-            ['1-1500', 'Persediaan Perlengkapan', 'aset', 'D'], ['1-1600', 'Peralatan Kantor', 'aset', 'D'],
-            ['2-2100', 'Utang Supplier Makkah', 'kewajiban', 'K'], ['2-2200', 'Uang Muka Jamaah', 'kewajiban', 'K'],
-            ['2-2300', 'Utang Pajak PPh 23', 'kewajiban', 'K'], ['2-2400', 'Utang Komisi Agen', 'kewajiban', 'K'],
-            ['3-3100', 'Modal Pemilik', 'modal', 'K'], ['3-3200', 'Laba Ditahan', 'modal', 'K'],
-            ['4-4100', 'Pendapatan Paket Umrah', 'pendapatan', 'K'], ['4-4200', 'Pendapatan Haji Khusus', 'pendapatan', 'K'],
-            ['4-4300', 'Pendapatan Lain-lain', 'pendapatan', 'K'],
-            ['5-5100', 'HPP Tiket', 'hpp', 'D'], ['5-5200', 'HPP Hotel', 'hpp', 'D'],
-            ['5-5300', 'HPP Transportasi', 'hpp', 'D'], ['5-5400', 'HPP Perlengkapan', 'hpp', 'D'],
-            ['5-5500', 'HPP Handling & Visa', 'hpp', 'D'],
-            ['6-6100', 'Beban Gaji', 'beban', 'D'], ['6-6200', 'Beban Komisi Agen', 'beban', 'D'],
-            ['6-6300', 'Beban Sewa Kantor', 'beban', 'D'], ['6-6400', 'Beban Pemasaran', 'beban', 'D'],
-            ['6-6500', 'Beban Operasional', 'beban', 'D'], ['6-6600', 'Beban Pajak', 'beban', 'D'],
-            ['6-6700', 'Beban Penyusutan', 'beban', 'D'], ['6-6800', 'Beban Lain-lain', 'beban', 'D'],
-        ];
-        foreach ($coa as [$code, $name, $cat, $nb]) {
-            if (insert_ignore('accounts', ['tenantId' => 1, 'code' => $code, 'name' => $name, 'category' => $cat, 'normalBalance' => $nb, 'active' => 1])) {
-                $stats['inserted']++;
+        // ── Chart of Accounts (COA standar haji & umrah — hanya bila kosong) ──
+        if ($empty('accounts')) {
+            $coa = [
+                ['1-1100', 'Kas', 'aset', 'D'], ['1-1200', 'Bank BCA Operasional', 'aset', 'D'],
+                ['1-1300', 'Piutang Jamaah', 'aset', 'D'], ['1-1400', 'Uang Muka Penyelenggaraan (Makkah)', 'aset', 'D'],
+                ['1-1500', 'Persediaan Perlengkapan', 'aset', 'D'], ['1-1600', 'Peralatan Kantor', 'aset', 'D'],
+                ['2-2100', 'Utang Supplier Makkah', 'kewajiban', 'K'], ['2-2200', 'Uang Muka Jamaah', 'kewajiban', 'K'],
+                ['2-2300', 'Utang Pajak PPh 23', 'kewajiban', 'K'], ['2-2400', 'Utang Komisi Agen', 'kewajiban', 'K'],
+                ['3-3100', 'Modal Pemilik', 'modal', 'K'], ['3-3200', 'Laba Ditahan', 'modal', 'K'],
+                ['4-4100', 'Pendapatan Paket Umrah', 'pendapatan', 'K'], ['4-4200', 'Pendapatan Haji Khusus', 'pendapatan', 'K'],
+                ['4-4300', 'Pendapatan Lain-lain', 'pendapatan', 'K'],
+                ['5-5100', 'HPP Tiket', 'hpp', 'D'], ['5-5200', 'HPP Hotel', 'hpp', 'D'],
+                ['5-5300', 'HPP Transportasi', 'hpp', 'D'], ['5-5400', 'HPP Perlengkapan', 'hpp', 'D'],
+                ['5-5500', 'HPP Handling & Visa', 'hpp', 'D'],
+                ['6-6100', 'Beban Gaji', 'beban', 'D'], ['6-6200', 'Beban Komisi Agen', 'beban', 'D'],
+                ['6-6300', 'Beban Sewa Kantor', 'beban', 'D'], ['6-6400', 'Beban Pemasaran', 'beban', 'D'],
+                ['6-6500', 'Beban Operasional', 'beban', 'D'], ['6-6600', 'Beban Pajak', 'beban', 'D'],
+                ['6-6700', 'Beban Penyusutan', 'beban', 'D'], ['6-6800', 'Beban Lain-lain', 'beban', 'D'],
+            ];
+            foreach ($coa as [$code, $name, $cat, $nb]) {
+                if (insert_ignore('accounts', ['tenantId' => 1, 'code' => $code, 'name' => $name, 'category' => $cat, 'normalBalance' => $nb, 'active' => 1])) {
+                    $stats['inserted']++;
+                }
             }
         }
 
@@ -543,7 +564,9 @@ function seed_data(): array
                 $stats['inserted']++;
             }
         }
-        insert_ignore('warehouses', ['tenantId' => 1, 'code' => 'GDG-JKT', 'name' => 'Gudang Jakarta', 'active' => 1, 'createdAt' => $now]);
+        if ($empty('warehouses')) {
+            insert_ignore('warehouses', ['tenantId' => 1, 'code' => 'GDG-JKT', 'name' => 'Gudang Jakarta', 'active' => 1, 'createdAt' => $now]);
+        }
         $items = [
             ['KIT-UMRAH-STD', 'Kit Umrah Standar', 'kit', 250, 300000], ['KIT-HAJI-PRM', 'Kit Haji Premium', 'kit', 120, 750000],
             ['KOPER-32IN', 'Koper 32 inci', 'perlengkapan', 80, 650000], ['MUKENA-PRM', 'Mukena Premium', 'merch', 150, 285000],
@@ -551,18 +574,19 @@ function seed_data(): array
         $ii = 0;
         foreach ($items as [$sku, $name, $cat, $qty, $cost]) {
             $ii++;
-            if (insert_ignore('inventory_items', [
+            $newItem = insert_ignore('inventory_items', [
                 'tenantId' => 1, 'sku' => $sku, 'name' => $name, 'category' => $cat, 'unit' => 'pcs',
                 'qtyOnHand' => $qty, 'reorderPoint' => 10, 'unitCostAmount' => $cost,
                 'status' => 'aktif', 'createdAt' => $now, 'updatedAt' => $now,
-            ])) {
-                $stats['inserted']++;
-            }
-            insert_ignore('stock_movements', [
-                'tenantId' => 1, 'itemId' => $ii, 'kind' => 'PENYESUAIAN', 'qty' => $qty,
-                'balanceAfter' => $qty, 'warehouseId' => 1, 'refType' => null, 'refId' => null,
-                'note' => 'Stok awal seed', 'actorName' => 'seed', 'occurredAt' => $now,
             ]);
+            if ($newItem) {
+                $stats['inserted']++;
+                insert_ignore('stock_movements', [
+                    'tenantId' => 1, 'itemId' => $ii, 'kind' => 'PENYESUAIAN', 'qty' => $qty,
+                    'balanceAfter' => $qty, 'warehouseId' => 1, 'refType' => null, 'refId' => null,
+                    'note' => 'Stok awal seed', 'actorName' => 'seed', 'occurredAt' => $now,
+                ]);
+            }
         }
 
         // ── Karyawan & kepatuhan ──
@@ -585,14 +609,18 @@ function seed_data(): array
                 $stats['inserted']++;
             }
         }
-        insert_ignore('licenses', [
-            'tenantId' => 1, 'orgName' => 'MHUTU Travel (contoh)', 'licenseType' => 'PPIU',
-            'licenseNumber' => 'PPIU/U/2026/0001 (CONTOH)', 'issuedBy' => 'Kementerian Agama RI',
-            'issuedAt' => date('Y-01-01'), 'expiresAt' => date('Y') . '-12-31 23:59:59',
-            'status' => 'aktif', 'evidenceNote' => 'Data sintetis seed — ganti dengan data resmi Anda',
-        ]);
-        insert_ignore('compliance_items', ['tenantId' => 1, 'title' => 'Rekap SPT Masa PPh 23 komisi agen', 'category' => 'laporan', 'dueDate' => date('Y-m-10'), 'status' => 'terbuka', 'ownerRole' => 'FINANCE', 'updatedAt' => $now]);
-        insert_ignore('compliance_items', ['tenantId' => 1, 'title' => 'Audit keamanan data jamaah (pemetaan akses)', 'category' => 'privasi', 'dueDate' => date('Y-m-28'), 'status' => 'terbuka', 'ownerRole' => 'KEPATUHAN', 'updatedAt' => $now]);
+        if ($empty('licenses')) {
+            insert_ignore('licenses', [
+                'tenantId' => 1, 'orgName' => 'MHUTU Travel (contoh)', 'licenseType' => 'PPIU',
+                'licenseNumber' => 'PPIU/U/2026/0001 (CONTOH)', 'issuedBy' => 'Kementerian Agama RI',
+                'issuedAt' => date('Y-01-01'), 'expiresAt' => date('Y') . '-12-31 23:59:59',
+                'status' => 'aktif', 'evidenceNote' => 'Data sintetis seed — ganti dengan data resmi Anda',
+            ]);
+        }
+        if ($empty('compliance_items')) {
+            insert_ignore('compliance_items', ['tenantId' => 1, 'title' => 'Rekap SPT Masa PPh 23 komisi agen', 'category' => 'laporan', 'dueDate' => date('Y-m-10'), 'status' => 'terbuka', 'ownerRole' => 'FINANCE', 'updatedAt' => $now]);
+            insert_ignore('compliance_items', ['tenantId' => 1, 'title' => 'Audit keamanan data jamaah (pemetaan akses)', 'category' => 'privasi', 'dueDate' => date('Y-m-28'), 'status' => 'terbuka', 'ownerRole' => 'KEPATUHAN', 'updatedAt' => $now]);
+        }
         insert_ignore('policy_items', [
             'publicId' => 'pol_seed_1', 'tenantId' => 1, 'code' => 'POL-' . $y . '-001',
             'title' => 'Dokumen wajib jamaah umrah (contoh sintetis)', 'jurisdiction' => 'id',
