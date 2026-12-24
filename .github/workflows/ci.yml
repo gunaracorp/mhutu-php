@@ -6,16 +6,21 @@ on:
   pull_request:
     branches: [main, master]
 
+# Catatan teknis: repo ini dibuat dengan object format SHA-256 (fitur GitHub).
+# actions/checkout meng-init workspace SHA-1 lalu fetch → "mismatched algorithms".
+# Solusi: checkout manual via `git clone` — klien otomatis menegosiasikan
+# object format server (teruji). Jangan kembalikan ke actions/checkout.
+
 jobs:
   php-lint:
     name: Lint sintaks PHP 8.2
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # fetch-depth 0 = fetch berdasar nama ref (bukan SHA-in-want) —
-          # lebih tahan lag sinkronisasi backend pada repo yang baru dibuat
-          fetch-depth: 0
+      - name: Checkout (git clone langsung, auto-negosiasi SHA-256)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/gunaracorp/mhutu-php.git" .
+          git log --oneline -1
 
       - name: Pasang PHP 8.2
         uses: shivammathur/setup-php@v2
@@ -62,9 +67,12 @@ jobs:
     name: Validitas dokumentasi
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Checkout (git clone langsung, auto-negosiasi SHA-256)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/gunaracorp/mhutu-php.git" .
+          git log --oneline -1
+
       - name: Pastikan README & panduan ada
         run: |
           test -f README.md

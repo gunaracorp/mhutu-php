@@ -102,6 +102,7 @@ cPanel → **CRON Jobs** → tambah tiap 15 menit:
 | "Installer terkunci" | config.php sudah ada | Normal — hapus/ganti nama install.php |
 | Gambar/upload gagal | izin folder | File Manager → data/uploads → Permissions → 755 |
 | butuh cek log | File Manager → data/logs/app.log | atau Admin → Log Sistem |
+| Git cPanel: `mismatched algorithms: client sha1; server sha256` | Git hosting terlalu lama — repo ini memakai object format SHA-256 GitHub | Cek versi: `git --version` di Terminal cPanel — minimal **2.29** (ideal 2.39+). Bila lebih lama, minta hosting upgrade git, atau unduh ZIP repo → upload manual (Jalur B) |
 
 ---
 
