@@ -1,0 +1,114 @@
+# ROADMAP — 14 Batch MHUTU (Blueprint → PHP Murni)
+
+> Blueprint asli: repo `gunaracorp/mhutu` (Next.js 16 + Prisma, 81 model, 530 test).
+> Eksekusi: repo ini (`mhutu-php`, PHP 8.2 murni). Batch 0 selesai di v1.0.0.
+
+Legenda status: **DONE** · 🔄 berjalan · ⏳ terjadwal
+
+## Batch 0 — Fondasi & Porting Data (v1.0.0) — **DONE**
+- [x] Framework PHP murni: bootstrap, settings, i18n ID/EN/AR, error log JSONL
+- [x] 85 tabel dual-driver MySQL + SQLite (port penuh 81 model Prisma)
+- [x] Migration system formal + self-heal seeding
+- [x] Installer web 3 langkah + akun admin + health check
+- [x] Storefront animasi + portal jamaah + API publik
+- [x] Admin 15 modul: dashboard, jamaah, paket, kloter, booking, invoice,
+      pembayaran+rekonsiliasi, jurnal double-entry, agen, komisi, audit, pengguna,
+      pengaturan, laporan, log
+- [x] Audit trail tamper-evident (rantai hash SHA-256 + verifikator)
+- [x] Deployment cPanel Git (deploy/rollback 1-klik/autopull cron)
+- [x] CI lint PHP + smoke test SQLite di GitHub Actions
+
+## Batch 1 — Operasional Harian Dalam (2 minggu) 🔄
+- [ ] Checklist dokumen jamaah per kloter di UI (tabel document_items sudah ada)
+- [ ] Readiness board visual per keberangkatan (readiness_checks sudah ada)
+- [ ] Generator manifest v1 (manifest_versions + checksum SHA-256)
+- [ ] Export CSV jamaah per kloter (untuk bandara/hotel)
+
+## Batch 2 — Keuangan Menyeluruh (2 minggu) ⏳
+- [ ] Buku besar & buku per akun dari journal_lines
+- [ ] Invoice multi-line editor (invoice_lines sudah ada)
+- [ ] Recurring fee schedule (fee_schedules)
+- [ ] Kurs SAR/USD manual + revaluasi (fx_rates, revaluation_runs)
+- [ ] Deteksi anomali dasar (anomaly_flags): pembayaran ganda, selisih kurs
+
+## Batch 3 — Rooming, Bus & Bagasi (2 minggu) ⏳
+- [ ] UI rooming (room_assignments) + deteksi bentrok kapasitas
+- [ ] UI bus assignment (bus_assignments) + seat map sederhana
+- [ ] Bag tag QR cetak massal (bag_tags, bag_scans; qrPayload `mhutu-bag-v1`)
+- [ ] Scan bagasi in/out (bag_scans) via kamera HP (BarcodeDetector API)
+
+## Batch 4 — Agen Power Up (2 minggu) ⏳
+- [ ] Komisi tiered otomatis dari commission_tiers (kumulatif tahun berjalan)
+- [ ] Struktur downline 3 level + usulan perubahan + approval 2 level
+      (commission_structures, commission_change_requests)
+- [ ] Portal agen: target vs realisasi tahunan (annualTargetAmount)
+- [ ] Rekap SPT Masa PPh 23 (potongan taxBps) — CSV siap upload DJP
+
+## Batch 5 — Vault & Supplier 3-Way Match (3 minggu) ⏳
+- [ ] Upload dokumen jamaah → hash SHA-256 + blokir tipe berbahaya (vault_files)
+- [ ] PO bergaris (supplier_order_lines) + Goods Receipt + Faktur Supplier
+      + Pembayaran → status 3-way match explainable (matchDetail)
+- [ ] Mutasi antar gudang + stock opname (warehouses, stock_movements, stock_opnames)
+
+## Batch 6 — Portal Jamaah OTP (1 minggu) ⏳
+- [ ] Login OTP WhatsApp/email (portal_otps, codeHash + expiry + attempts)
+- [ ] Halaman status lengkap: dokumen, tagihan, itinerary, rooming, bagasi
+- [ ] QR boarding manifest jamaah
+
+## Batch 7 — HRIS & Payroll (3 minggu) ⏳
+- [ ] Master karyawan + absensi + cuti (employees, attendance_records, leave_requests)
+- [ ] Payroll run: PPh 21 TER manual + slip PDF (payroll_runs, payroll_items)
+- [ ] Otomatis posting jurnal payroll (source=AUTO_PAYROLL)
+
+## Batch 8 — Aset & Penyusutan (1 minggu) ⏳
+- [ ] Daftar aset tetap (fixed_assets) + run penyusutan bulanan (depreciation_runs)
+- [ ] Jurnal otomatis penyusutan (source=AUTO_DEPRECIATION)
+
+## Batch 9 — SaaS Multi-Tenant (4 minggu) ⏳
+- [ ] Tenant provisioning + subdomain (tenants sudah ada, isolation per tenantId)
+- [ ] Langganan BASIC/PRO/ENTERPRISE + period + past_due
+      (subscription_plans, tenant_subscriptions)
+- [ ] Onboarding checklist tenant baru (onboarding_tasks)
+- [ ] Rate limit & kuota per plan (maxUsers, maxBookingsPerMonth, maxStorageMb)
+
+## Batch 10 — Keamanan Tier 2 (2 minggu) ⏳
+- [ ] MFA TOTP (mfaSecretEncrypted AES-256-GCM) + kode cadangan (mfa_backup_codes)
+- [ ] Riwayat sandi + wajib ganti (password_histories, mustChangePassword)
+- [ ] Manajemen sesi: daftar perangkat + cabut (user_sessions)
+- [ ] CSP header + rotasi log
+
+## Batch 11 — CRM & Pemasaran (2 minggu) ⏳
+- [ ] Pipeline lead kanan→kiri + aktivitas (leads, crm_activities)
+- [ ] Konversi lead→jamaah→booking (convertedPilgrimId)
+- [ ] Broadcast WhatsApp stub (broadcast_messages)
+- [ ] Survei pasca-ibadah + skor (survey_responses)
+
+## Batch 12 — Perencanaan Tahunan (1 minggu) ⏳
+- [ ] Rencana tahunan multi-lensa (annual_plans, annual_plan_targets, annual_plan_lenses)
+- [ ] Realisasi vs target dari penjualan terekonsiliasi
+- [ ] Laporan dewan: PDF ringkas
+
+## Batch 13 — Integrasi Nusuk & Pihak Ketiga (3 minggu) ⏳
+- [ ] Ekspor data jamaah format Nusuk/PIHK (CSV/JSON skema resmi)
+- [ ] Sinkronisasi visa (staging manual dulu, API menyusul bila akses diberikan)
+- [ ] SISKOHAT/Kemenag export kloter (checklist regulasi di policy_items)
+- [ ] Gateway pembayaran (Midnin/Xendit stub) → receipts.providerRef
+
+## Batch 14 — AI Ringan & Polishing (2 minggu) ⏳
+- [ ] Ringkasan otomatis kloter (template PHP, tanpa dependensi)
+- [ ] Rekomendasi harga paket dari histori okupansi
+- [ ] Dark mode admin + mobile PWA (manifest + SW sederhana)
+- [ ] Penyempurnaan a11y + perf (cache halaman publik)
+
+---
+
+## Prinsip Porting (diikuti sejak Batch 0)
+1. **Spesifikasi > kode**: tabel/relasi mengikuti blueprint Prisma 1:1 (camelCase),
+   sehingga dokumen `AI_PROJECT_STATE.md` lama tetap valid sebagai keputusan arsitektur.
+2. **Satu bahasa**: semua logika server PHP 8.2 murni; JS hanya interaksi DOM vanilla.
+3. **Bukti audit dulu**: setiap fitur baru WAJIB memanggil `audit()` — rantai hash
+   tidak boleh putus.
+4. **Deployment tanpa drama**: tidak boleh ada langkah build; semua file siap jalan
+   di public_html; update = pull di cPanel.
+5. **Definisi DONE per batch**: fitur dipakai end-to-end di admin nyata + tercatat
+   di audit trail + lulus lint CI + didokumentasikan di CHANGELOG.

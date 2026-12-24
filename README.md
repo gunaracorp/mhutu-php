@@ -1,0 +1,565 @@
+<div align="center">
+
+<img src="docs/assets/banner-mhutu.svg" alt="MHUTU — Manajemen Haji & Umrah Terpadu Terpercaya" width="100%">
+
+# MHUTU — Manajemen Haji & Umrah Terpadu Terpercaya
+
+**The World's Most Complete Pure-PHP Hajj & Umrah Management Platform**
+
+[![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white&style=for-the-badge)](https://www.php.net/releases/8.2/)
+[![Zero Framework](https://img.shields.io/badge/Framework-NONE%20(100%25%20PHP)-c9a227?style=for-the-badge)](#-mengapa-php-murni)
+[![Zero Build](https://img.shields.io/badge/Build-NO%20BUILD%20STEP-1e7a46?style=for-the-badge)](#-instalasi-kilat)
+[![MySQL](https://img.shields.io/badge/DB-MySQL%20%7C%20SQLite-4479A1?logo=mysql&logoColor=white&style=for-the-badge)](#-arsitektur)
+[![cPanel Ready](https://img.shields.io/badge/Deploy-cPanel%20Git%201--Klik-F06A6A?logo=cpanel&logoColor=white&style=for-the-badge)](#-deployment-cpanel-git-auto-deploy)
+[![License MIT](https://img.shields.io/badge/License-MIT-black?logo=opensourceinitiative&logoColor=white&style=for-the-badge)](LICENSE)
+[![Version](https://img.shields.io/badge/v1.0.0-KAABA%20EMAS-e8c96a?style=for-the-badge)](CHANGELOG.md)
+
+**Bahasa dokumentasi:** 🇮🇩 Indonesia (utama) · 🇬🇧 [English](#-english-quick-summary) · 🇸🇦 [العربية](#-ملخص-سريع-بالعربية)
+
+*Satu bahasa. Satu server. Satu klik update. Nol drama.*
+
+</div>
+
+---
+
+## Daftar Isi
+
+- [Mengapa MHUTU Ada](#-mengapa-mhutu-ada)
+- [Tiga Pilar Pembeda](#-tiga-pilar-pembeda-dari-blueprint-100x)
+- [Fitur Lengkap (16 Modul)](#-fitur-lengkap-16-modul-terintegrasi)
+- [Perbandingan Kemampuan](#-perbandingan-kemampuan)
+- [Arsitektur](#-arsitektur)
+- [Model Data: 85 Tabel](#-model-data-85-tabel-porting-penuh)
+- [Instalasi Kilat](#-instalasi-kilat)
+- [Deployment cPanel Git Auto-Deploy](#-deployment-cpanel-git-auto-deploy)
+- [Panel Admin](#-panel-admin)
+- [Portal Jamaah](#-portal-jamaah)
+- [API Publik](#-api-publik)
+- [Keamanan Berlapis](#-keamanan-berlapis)
+- [Roadmap 14 Batch](#-roadmap-14-batch)
+- [Struktur Proyek](#-struktur-proyek)
+- [Referensi Konfigurasi](#-referensi-konfigurasi)
+- [Pertanyaan Umum](#-pertanyaan-umum)
+- [Pemecahan Masalah](#-pemecahan-masalah)
+- [Kontribusi](#-kontribusi)
+- [Lisensi](#-lisensi)
+
+---
+
+## 🕋 Mengapa MHUTU Ada
+
+Menyelenggarakan ibadah umrah dan haji adalah **titipan yang mulia** — namun sistem
+yang biasa dipakai penyelenggara: spreadsheet tercecer, keuangan sulit diaudit,
+data jamaah saling tabrakan di beberapa Excel, dan kloter bergantung pada catatan
+manual yang bisa hilang kapan saja.
+
+MHUTU menjawabnya dengan keputusan yang berani dan sengaja:
+
+| Keputusan | Alasan |
+|---|---|
+| **100% PHP murni — tanpa framework** | Pemilik bisa memahami & memelihara sendiri. Tidak ada Node.js, npm, composer, webpack, atau DevOps. |
+| **Satu bahasa untuk semua** | Server (PHP), template (PHP), migrasi (PHP), CLI (PHP). Belajar sekali, jalan di mana-mana. |
+| **Berjalan di hosting biasa** | Shared hosting cPanel standar — PHP 8.2 + MySQL. Tanpa VPS, tanpa Docker, tanpa serverless. |
+| **Update = 1 klik** | cPanel Git Version Control menarik dari GitHub; script deploy aman + rollback 1-klik. |
+| **Amanah yang bisa dibuktikan** | Audit trail tamper-evident + keuangan double-entry sejak baris pertama. |
+
+> **Porting penuh**: MHUTU PHP di-build dari blueprint matang 81 model data
+> (Next.js/Prisma, 14 batch spesifikasi, 530 test) dan diulang kembali dari nol
+> menjadi PHP murni — tanpa satu pun file JavaScript framework.
+
+---
+
+## ⭐ Tiga Pilar Pembeda (dari Blueprint 100x)
+
+### 1. 🛡️ Audit Trail Tamper-Evident
+
+Setiap aksi penting dicatat dengan **rantai hash SHA-256**:
+
+```
+hash(n) = sha256( hash(n-1) # tenantId|entryNo|actor|role|action|entity|id|time|detail )
+```
+
+- Baris berikutnya menyimpan hash baris sebelumnya — baris pertama berancha ke `GENESIS`.
+- Mengubah/menghapus catatan lama langsung di database = **rantai terputus = terdeteksi**.
+- Dashboard & halaman Audit menampilkan status integritas real-time: `UTUH ✅` / `TERPUTUS ❌`.
+- Aturan disiplin: koreksi selalu **menambah** baris baru, tidak pernah mengubah lama.
+
+### 2. 💰 Keuangan Double-Entry Sejati
+
+- Setiap jurnal **wajib seimbang**: Σ debit = Σ credit — sistem *menolak* jika tidak.
+- Neraca saldo & laba-rugi dihitung **langsung dari jurnal** — angka tidak bisa "dibuat-baiki".
+- COA seed 28 akun standar haji & umrah: aset, kewajiban, modal, pendapatan, HPP, beban.
+- Rekonsiliasi otomatis: pembayaran → alokasi invoice → status booking → akrual komisi.
+
+### 3. 📜 Kepatuhan Berversi
+
+- Aturan regulasi disimpan sebagai **kebijakan berversi**: yurisdiksi (ID/Saudi/global),
+  penerbit, tanggal efektif, pemilik review, URL sumber resmi.
+- Modul lain merujuk versi kebijakan — **tidak ada aturan yang dikeraskan di kode**.
+- Readiness check kloter dengan *hard blocker*: visa/tiket/hotel tidak siap = keberangkatan tertahan.
+
+---
+
+## 🚀 Fitur Lengkap (16 Modul Terintegrasi)
+
+| # | Modul | Status v1.0.0 | Detail |
+|---|---|---|---|
+| 1 | **Manajemen Jamaah** | ✅ Penuh | CRUD, pencarian, dokumen per jamaah (6 jenis), riwayat booking, paspor ter-mask |
+| 2 | **Katalog Paket** | ✅ Penuh | Multibahasa ID/EN/AR, hotel Makkah-Madinah, maskapai, harga, slug SEO |
+| 3 | **Keberangkatan (Kloter)** | ✅ Penuh | Kapasitas, terisi, sisa kursi real-time, sales cutoff, status 5 tahap |
+| 4 | **Booking** | ✅ Penuh | Multi-jamaah, diskon, agen, 5 status, nilai otomatis dari paket |
+| 5 | **Invoice & Faktur** | ✅ Penuh | Terbitkan dari booking, nomor otomatis, faktur cetak/PDF, jatuh tempo |
+| 6 | **Pembayaran & Rekonsiliasi** | ✅ Penuh | 4 kanal, alokasi otomatis ke invoice, update status booking, jejak audit |
+| 7 | **Keuangan Double-Entry** | ✅ Penuh | Jurnal wajib seimbang, COA 28 akun, posting manual, neraca + laba rugi |
+| 8 | **Agen & Komisi** | ✅ Penuh | 3 mode komisi (bps/fixed/tiered), PPh 23, target tahunan, struktur downline (data) |
+| 9 | **Audit Trail** | ✅ Penuh | Rantai hash SHA-256 + verifikator integritas + 15+ jenis aksi tercatat |
+| 10 | **Keamanan Pengguna** | ✅ Penuh | bcrypt, throttle login, idle timeout, peran (5 role), riwayat sandi (data) |
+| 11 | **Portal Jamaah** | ✅ Penuh | Cek status publik via kode + 4 digit telepon, sisa tagihan real-time |
+| 12 | **API Publik REST** | ✅ Penuh | 5 endpoint JSON, rate limit 120/menit, API key opsional |
+| 13 | **SaaS Multi-Tenant** | 🟡 Fondasi | Tabel + plan BASIC/PRO/ENTERPRISE seeded, isolation per tenantId siap |
+| 14 | **Gudang & Supplier** | 🟡 Skema | 12 tabel siap (PO bergaris, 3-way match, mutasi, opname) — UI menyusul Batch 5 |
+| 15 | **HRIS & Payroll** | 🟡 Skema | 6 tabel siap (karyawan, absensi, cuti, payroll + PPh 21 TER) — Batch 7 |
+| 16 | **Kepatuhan & Vault** | 🟡 Skema | Policy engine, lisensi, compliance calendar, vault hash — Batch 5/6 |
+
+**Bonus lintas modul:** 🌐 i18n 3 bahasa + RTL penuh · 📊 dashboard grafik SVG animasi ·
+📱 responsif + PWA-ready · 🧰 installer web 3 langkah · 🩺 health check ·
+📜 log JSONL terpusat · 🔁 migrasi formal · 🗄️ MySQL **dan** SQLite (demo) ·
+🚀 deploy/rollback 1-klik · 🤖 CI GitHub Actions.
+
+---
+
+## ⚔️ Perbandingan Kemampuan
+
+Dibandingkan pola umum platform travel haji-umrah di Indonesia (ERP SaaS generik,
+aplikasi Next.js/Laravel dengan banyak bahasa, atau sistem spreadsheet):
+
+| Kemampuan | MHUTU PHP | ERP SaaS Umum | Spreadsheet Manual |
+|---|---|---|---|
+| Audit trail tamper-evident | ✅ Rantai hash SHA-256 | ❌/🟡 log biasa | ❌ |
+| Keuangan double-entry dari jurnal | ✅ Wajib seimbang | 🟡 bervariasi | ❌ |
+| Kepatuhan berversi (yurisdiksi + review) | ✅ Policy engine | ❌ | ❌ |
+| Bahasa stack yang harus dipelajari | **1 (PHP)** | 3-5 (TS/React/SQL/infra) | 0 tapi rawan |
+| Jalankan di shared hosting cPanel | ✅ | ❌ umumnya butuh VPS | ✅ |
+| Update via cPanel Git 1-klik + rollback | ✅ Bawaan | ❌ | ❌ |
+| Kloter + readiness hard blocker | ✅ | 🟡 | 🟡 manual |
+| Komisi dari dana terekonsiliasi | ✅ | 🟡 | ❌ |
+| Multi-bahasa + Arab RTL | ✅ 3 bahasa | 🟡 | ❌ |
+| Biaya infrastruktur bulanan | 💸 Rp0 (hosting ada) | 💸💸💸 SaaS fee | 💸 |
+
+> Filosofinya: **fitur sekelas ERP, kesederhanaan sekelas file tunggal.**
+
+---
+
+## 🏛️ Arsitektur
+
+```mermaid
+flowchart LR
+    B[Browser] --> H[".htaccess<br/>security + rewrite"]
+    H --> F["index.php<br/>Front Controller"]
+    H --> A["admin/index.php"]
+    H --> J["api/index.php"]
+    subgraph APP["app/ — PHP murni"]
+        BS["bootstrap.php<br/>config · session · i18n"]
+        HP["helpers.php<br/>e() · CSRF · audit()"]
+        SC["schema.php<br/>85 tabel dual-driver"]
+        MD["models.php<br/>prepared statements"]
+    end
+    F --> APP
+    A --> APP
+    J --> MD
+    APP --> DB[("MySQL 8 / MariaDB<br/>produksi cPanel")]
+    APP --> SQ[("SQLite<br/>demo lokal")]
+    APP --> LG["data/logs/app.log<br/>JSONL terpusat"]
+```
+
+**Stack lengkap:**
+
+| Lapisan | Teknologi | Catatan |
+|---|---|---|
+| Bahasa | PHP 8.2 (min 8.1) | `declare(strict_types=1)` di semua file |
+| Database | MySQL 8/MariaDB + PDO | fallback SQLite otomatis (mode demo) |
+| Server web | Apache + mod_rewrite | bridge nginx/built-in tersedia |
+| Frontend | HTML5 + CSS vanilla + JS vanilla | animasi CSS/SVG, nol library |
+| Grafik | SVG inline animasi | nol Chart.js, nol dependensi |
+| CI | GitHub Actions | `php -l` semua file + smoke test seed SQLite |
+
+---
+
+## 🗃️ Model Data: 85 Tabel (Porting Penuh)
+
+Porting 1:1 dari blueprint Prisma (81 model) + 3 tabel sistem + 1 tabel kontak.
+
+<details>
+<summary><b>📋 Klik untuk membuka daftar lengkap 85 tabel</b></summary>
+
+**Inti SaaS & Keamanan** — `tenants` · `users` · `user_sessions` · `mfa_backup_codes` · `password_histories` · `subscription_plans` · `tenant_subscriptions`
+
+**CRM & Jamaah** — `leads` · `crm_activities` · `pilgrims` · `document_items` · `consents` · `vault_files`
+
+**Agen & Komisi** — `agents` · `commission_tiers` · `commissions` · `commission_structures` · `commission_change_requests`
+
+**Paket & Keberangkatan** — `packages` · `departures` · `readiness_checks` · `room_assignments` · `bus_assignments` · `manifest_versions` · `bag_tags` · `bag_scans` · `kit_requirements` · `survey_responses`
+
+**Booking & Tagihan** — `bookings` · `booking_pilgrims` · `invoices` · `invoice_lines` · `receipts` · `allocations` · `refunds`
+
+**Keuangan** — `journal_entries` · `journal_lines` · `accounts` · `fx_rates` · `revaluation_runs` · `fee_schedules` · `anomaly_flags`
+
+**Supplier & Gudang** — `suppliers` · `supplier_orders` · `supplier_order_lines` · `goods_receipts` · `goods_receipt_lines` · `supplier_invoices` · `supplier_invoice_lines` · `supplier_payments` · `warehouses` · `inventory_items` · `stock_movements` · `stock_opnames` · `stock_opname_lines` · `fixed_assets` · `depreciation_runs`
+
+**HRIS** — `employees` · `attendance_records` · `leave_requests` · `job_candidates` · `payroll_runs` · `payroll_items`
+
+**Kepatuhan & Sistem** — `licenses` · `compliance_items` · `policy_items` · `audit_events` · `audit_archives` · `case_files` · `case_updates` · `outbox_events` · `config_items` · `onboarding_tasks` · `notifications` · `broadcast_messages` · `sop_documents` · `action_drafts` · `portal_otps` · `retention_runs` · `annual_plans` · `annual_plan_targets` · `annual_plan_lenses` · `settings` · `migrations` · `contact_messages`
+
+</details>
+
+---
+
+## ⚡ Instalasi Kilat
+
+### Jalur A — cPanel Git (REKOMENDASI, untuk pemilik non-teknis)
+
+```mermaid
+flowchart LR
+    A[cPanel<br/>MySQL Databases] --> B[cPanel<br/>Git Version Control<br/>clone dari GitHub]
+    B --> C[Pull or Deploy<br/>Update from Git]
+    C --> D[Deploy HEAD Commit]
+    D --> E[Buka /install.php<br/>isi DB + akun admin]
+    E --> F[Hapus install.php<br/>SELESAI — live!]
+```
+
+Lengkap bergambar tombol-per-tombol: **[docs/PANDUAN-CPANEL-GIT.md](docs/PANDUAN-CPANEL-GIT.md)**
+
+### Jalur B — Manual FTP
+
+1. Unduh repo → upload ke `public_html` (biarkan `config.php` tidak ada).
+2. Buat database MySQL di cPanel → jalankan `https://domain/install.php`.
+3. Ikuti installer 3 langkah. Selesai.
+
+### Jalur C — Local Development (server bawaan PHP)
+
+```bash
+git clone https://github.com/gunaracorp/mhutu-php.git
+cd mhutu-php
+php -S localhost:8000 router.php
+# buka http://localhost:8000 → diarahkan ke installer
+# pilih driver SQLite saat install → tanpa MySQL pun jalan!
+```
+
+> 💡 **Mode SQLite** membuat demo jalan di laptop tanpa MySQL — pas untuk
+> mencoba sebelum naik ke hosting.
+
+### Setelah Instalasi
+
+| URL | Fungsi |
+|---|---|
+| `https://domain/` | Landing animasi + katalog paket |
+| `https://domain/portal` | Portal cek status jamaah |
+| `https://domain/admin` | Panel admin (login pakai akun installer) |
+| `https://domain/api/health` | API status |
+| `https://domain/cek-mhutu.php` | Diagnosa server (hapus setelah yakin) |
+
+Data awal tersedia otomatis: 4 paket ibadah, 4 kloter, 3 agen, 6 jamaah contoh,
+booking + invoice + pembayaran contoh, jurnal pembuka seimbang, COA 28 akun —
+supaya semua grafik dan laporan langsung hidup. **Ganti dengan data asli Anda
+lalu hapus seed saat go-live.**
+
+---
+
+## 🚀 Deployment cPanel Git Auto-Deploy
+
+File kunci:
+
+```
+.cpanel.yml          ← titik masuk cPanel Git (WAJIB di root repo)
+.cpanel/deploy.sh    ← arsip rilis lama (retensi 5) + rsync aman ke public_html
+.cpanel/rollback.sh  ← rollback 1-klik (interaktif / --ya / <timestamp>)
+.cpanel/autopull.sh  ← cron helper: deploy otomatis tiap interval
+```
+
+**Yang dijamin TIDAK tersentuh deploy:** `config.php` (kredensial), database
+SQLite, `data/uploads/`, `data/logs/`, `data/cache/`, `.git/`.
+
+**Rollback darurat** (cPanel → Terminal):
+
+```bash
+/bin/bash .cpanel/rollback.sh          # daftar arsip → pilih nomor
+/bin/bash .cpanel/rollback.sh --ya     # langsung ke rilis sebelumnya
+```
+
+---
+
+## 🧑‍💼 Panel Admin
+
+15 modul, semuanya hidup dengan data seed:
+
+| Menu | Isi |
+|---|---|
+| Dashboard | 6 KPI (jamaah, booking, penjualan, dana, komisi, invoice) + grafik SVG tren 14 hari + **status integritas rantai hash** + aktivitas terbaru |
+| Jamaah | CRUD + pencarian + detail (dokumen 6 jenis, riwayat booking) |
+| Paket | CRUD multibahasa (ID/EN/AR), hotel, maskapai, harga |
+| Keberangkatan | CRUD kloter, kapasitas vs terisi, sisa kursi otomatis |
+| Booking | Multi-jamaah, agen, diskon, nilai otomatis, detail lengkap |
+| Invoice | Terbitkan dari booking + faktur siap cetak/PDF |
+| Pembayaran | Catat + **rekonsiliasi otomatis** (alokasi, status, komisi) |
+| Jurnal Umum | Posting double-entry — sistem **menolak** jurnal timpang |
+| Agen | 3 mode komisi, PPh 23, target tahunan |
+| Komisi | Daftar terakrual → tandai dibayar |
+| Audit Trail | Semua event + verifikasi rantai hash |
+| Laporan | Neraca saldo, laba-rugi, ringkasan operasional |
+| Pengguna | Kelola akun + peran + reset sandi |
+| Pengaturan | Identitas, kontak, SEO, statistik, API key, maintenance, audit on/off |
+| Log Sistem | Log JSONL 120 baris terakhir |
+
+---
+
+## 🕌 Portal Jamaah
+
+Halaman publik `/portal`: jamaah memasukkan **kode booking + nomor telepon**
+(sistem mencocokkan 4 digit terakhir) dan langsung melihat:
+
+- Status booking (draft / menunggu bayar / konfirmasi / selesai)
+- Paket, kloter, tanggal berangkat, hotel
+- Rincian: total tagihan, sudah dibayar, **sisa tagihan**
+- Tombol langsung ke WhatsApp untuk follow-up
+
+> Privasi: tanpa login, tanpa data sensitif utuh, tanpa enumerasi kode
+> (gagal = pesan generik).
+
+---
+
+## 🔌 API Publik
+
+```
+GET /api                → daftar endpoint
+GET /api/health         → status sistem (monitoring uptime)
+GET /api/packages       → katalog paket terpublikasi
+GET /api/packages/{slug}→ detail paket + kloter terbuka
+GET /api/departures     → semua kloter terbuka (sisa kursi)
+GET /api/stats          → statistik agregat
+```
+
+- Rate limit **120 req/menit/IP**, opsional kunci via header `X-Api-Key`.
+- Data pribadi jamaah **tidak diekspos** — by design.
+- Dokumentasi penuh + contoh cURL: [docs/API-DOCUMENTATION.md](docs/API-DOCUMENTATION.md)
+
+---
+
+## 🔐 Keamanan Berlapis
+
+| Lapis | Implementasi |
+|---|---|
+| Injection | 100% PDO prepared statements; nol query string concat dengan input user |
+| XSS | `e()` (htmlspecialchars ENT_QUOTES) di setiap output view |
+| CSRF | Token per-session, dipaksa semua POST (`csrf_guard()`) |
+| Brute force | Throttle login 5 percobaan/15 menit per sesi |
+| Kata sandi | `password_hash()` bcrypt; riwayat sandi (tabel siap) |
+| Session | httponly + samesite Lax + secure auto-HTTPS, regenerate saat login, idle timeout 60 menit |
+| File sensitif | `.htaccess` blokir `config.php`, `.env`, `*.sqlite`, `install.lock` |
+| Upload | Folder uploads tanpa eksekusi PHP (`FilesMatch` deny) |
+| Log | Error JSONL terpusat + log PHP + viewer admin; `display_errors` off di produksi |
+| Kredensial | `config.php` di luar git; opsi `env_file` di luar webroot |
+| Audit | Semua aksi admin → rantai hash tamper-evident |
+
+---
+
+## 🗺️ Roadmap 14 Batch
+
+Dari fondasi (selesai) menuju super web app penuh — detail tiap batch:
+**[docs/ROADMAP-14-BATCH.md](docs/ROADMAP-14-BATCH.md)**
+
+| Batch | Tema | Status |
+|---|---|---|
+| 0 | Fondasi PHP + 85 tabel + admin inti + deploy | ✅ **v1.0.0** |
+| 1 | Operasional harian dalam (dokumen, readiness board, manifest, CSV) | 🔄 |
+| 2 | Keuangan menyeluruh (buku besar, kurs, revaluasi, anomali) | ⏳ |
+| 3 | Rooming, bus & bagasi QR | ⏳ |
+| 4 | Agen power up (tiered, downline, PPh 23) | ⏳ |
+| 5 | Vault dokumen + supplier 3-way match | ⏳ |
+| 6 | Portal jamaah OTP | ⏳ |
+| 7 | HRIS & payroll | ⏳ |
+| 8 | Aset & penyusutan | ⏳ |
+| 9 | SaaS multi-tenant penuh | ⏳ |
+| 10 | Keamanan tier 2 (MFA TOTP, sesi) | ⏳ |
+| 11 | CRM & pemasaran | ⏳ |
+| 12 | Perencanaan tahunan | ⏳ |
+| 13 | Integrasi Nusuk/PIHK/SISKOHAT + gateway | ⏳ |
+| 14 | AI ringan + polishing + PWA | ⏳ |
+
+---
+
+## 📁 Struktur Proyek
+
+```
+mhutu-php/
+├── .cpanel.yml              # titik masuk cPanel Git deploy
+├── .cpanel/                 # deploy.sh · rollback.sh · autopull.sh
+├── .github/workflows/ci.yml # lint PHP + smoke test SQLite
+├── .htaccess                # keamanan + pretty URL
+├── index.php                # front controller storefront
+├── admin/                   # panel admin (index + layout + 18 view)
+├── api/index.php            # REST JSON
+├── app/
+│   ├── bootstrap.php        # config · session · DB · i18n · auto-install
+│   ├── helpers.php          # e() · csrf · audit() · ikon · WA
+│   ├── schema.php           # 85 tabel dual-driver + seed
+│   ├── migrations.php       # migrasi formal
+│   └── models.php           # query layer
+├── views/                   # storefront (layout + 9 halaman)
+├── assets/
+│   ├── css/                 # mhutu.css + admin.css (design system)
+│   ├── js/mhutu.js          # vanilla interaksi
+│   └── img/logo-mhutu.svg   # logo Kaaba beranimasi
+├── lang/                    # id.php · en.php · ar.php
+├── data/
+│   ├── seed/                # faqs.json · testimonials.json
+│   ├── uploads/ logs/ cache/ backup/
+├── config-sample.php        # template config (installer → config.php)
+├── install.php              # installer web 3 langkah
+├── migrate.php              # CLI migrasi
+├── cek-mhutu.php            # health check
+├── docs/                    # panduan cPanel · arsitektur · roadmap · API
+├── README.md · CHANGELOG.md · LICENSE · VERSION
+```
+
+---
+
+## 🧾 Referensi Konfigurasi
+
+`config.php` dibuat installer — berikut seluruh opsi (lihat `config-sample.php`):
+
+| Kunci | Default | Arti |
+|---|---|---|
+| `installed` | `false` | `true` menonaktifkan installer |
+| `debug` | `false` | tampilkan error (hanya dev!) |
+| `force_no_rewrite` | `false` | pakai `/index.php/paket` bila mod_rewrite mati |
+| `base_url` | `''` | deteksi otomatis bila kosong |
+| `env_file` | `''` | file KEY=VALUE di luar webroot untuk kredensial |
+| `admin_idle_minutes` | `60` | timeout sesi admin |
+| `app_env` | `production` | `staging` = noindex global + banner admin |
+| `db.driver` | `mysql` | `sqlite` untuk demo |
+| `db.mysql.*` | — | host/port/name/user/pass/charset (utf8mb4 wajib) |
+| `session_name` / `session_lifetime` | `mhutu_sess` / 7 hari | — |
+
+Pengaturan runtime (Admin → Pengaturan) disimpan di tabel `settings`.
+
+---
+
+## ❓ Pertanyaan Umum
+
+<details>
+<summary><b>Kenapa PHP murni, bukan Laravel/Next.js?</b></summary>
+Karena tujuannya: pemilik non-teknis bisa memelihara, hosting mana pun bisa
+menjalankan, dan update cukup klik. Framework besar = kebutuhan tim + build step
++ vendor lock — justru sumber drama untuk kasus ini.
+</details>
+
+<details>
+<summary><b>Apakah data seed contoh aman dihapus?</b></summary>
+Ya — semua seed idempoten dan tidak menyentuh data Anda setelah ditimpa.
+Untuk mulai bersih: buat booking/paket asli, hapus baris contoh via admin.
+</details>
+
+<details>
+<summary><b>Bisa pakai domain + subdomain multi-travel (SaaS)?</b></summary>
+Tabel `tenants`, `subscription_plans`, `tenant_subscriptions` sudah siap.
+Isolasi per `tenantId` dirancang sejak skema — UI provisioning menyusul Batch 9.
+</details>
+
+<details>
+<summary><b>Bagaimana backup terbaik?</b></summary>
+cPanel → Backup (database SQL + folder `data/uploads`). Script deploy sudah
+mengarsipkan kode otomatis tiap rilis; data runtime memang sengaja tidak disentuh.
+</details>
+
+---
+
+## 🔧 Pemecahan Masalah
+
+| Gejala | Penyebab | Obat |
+|---|---|---|
+| HTTP 500 | PHP < 8.1 | MultiPHP Manager → 8.2 |
+| `/paket` 404 | mod_rewrite mati | set `force_no_rewrite => true` |
+| Koneksi DB gagal | user belum ALL PRIVILEGES | cPanel MySQL Databases → Add User To Database |
+| Aksen Arab rusak | charset bukan utf8mb4 | pastikan `charset => utf8mb4` |
+| Upload gagal | izin folder | `data/uploads` → 755 |
+| Komponen grafik kosong | belum ada booking 14 hari | normal — muncul setelah data masuk |
+| Audit chain TERPUTUS | ada UPDATE manual DB lama | investigasi segera; koreksi = baris baru |
+
+Masih macet? Buka `cek-mhutu.php` — semua baris GAGAL punya petunjuk obat.
+
+---
+
+## 🤝 Kontribusi
+
+```bash
+# 1. Fork & clone
+# 2. Buat branch fitur
+git checkout -b fitur/nama-fitur
+# 3. Jaga disiplin proyek:
+#    - PHP 8.2 strict, nol dependensi runtime baru
+#    - setiap aksi penting memanggil audit()
+#    - semua output view lewat e()
+#    - tabel baru = update mhutu_tables() + migrasi formal
+# 4. Pastikan CI hijau (php -l + smoke test)
+# 5. Pull request ke main
+```
+
+Setiap perubahan penting dicatat di [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## 📄 Lisensi
+
+[MIT](LICENSE) — bebas dipakai, diubah, dan dikomersialkan untuk penyelenggaraan ibadah.
+
+---
+
+<div align="center">
+
+### 🕋 Dibangun dengan niat yang benar, untuk amanah yang bisa dibuktikan
+
+**MHUTU v1.0.0 — KAABA EMAS** · PHP 8.2 · MySQL · cPanel Git Ready
+
+*One language. One server. One click. Zero drama.*
+
+</div>
+
+---
+
+<!-- ==================== SEKUNDPENGIRIM: RINGKASAN BAHASA LAIN ==================== -->
+
+## 🇬🇧 English Quick Summary
+
+**MHUTU** is the world's most complete **pure-PHP 8.2** (zero framework, zero build
+step) Hajj & Umrah travel management platform, fully ported from an 81-model Prisma
+blueprint into **85 MySQL/SQLite tables**. Highlights:
+
+- **Tamper-evident audit trail** — chained SHA-256 hashes, live integrity verification
+- **True double-entry finance** — unbalanced journals are rejected; trial balance & P&L derive from journals
+- **Versioned compliance engine** — jurisdiction, issuer, effective & review dates
+- **16 modules**: pilgrims, packages, departures (kloter), bookings, invoices & print,
+  payment reconciliation, double-entry journals, agents & commissions, audit trail,
+  user security, public pilgrim portal, REST API, SaaS multi-tenant foundation,
+  warehouse/supplier schema, HRIS schema, compliance schema
+- **cPanel Git 1-click deploy** with release archives and instant rollback
+- **3 languages** (Indonesian, English, Arabic with RTL), animated landing page,
+  web installer, health check, CI
+
+Run it on any standard cPanel shared hosting: PHP 8.2 + MySQL. No Node.js,
+no npm, no composer, no DevOps. Full guide: [docs/PANDUAN-CPANEL-GIT.md](docs/PANDUAN-CPANEL-GIT.md).
+
+## 🇸🇦 ملخص سريع بالعربية
+
+**MHUTU** منصة إدارة رحلات الحج والعمرة الأكثر اكتمالاً في العالم، مبنية بـ
+**PHP 8.2 الخالص** (بدون إطارات عمل، بدون خطوات بناء)، ومُنقولة بالكامل من مخطط
+81 نموذج بيانات إلى **85 جدول MySQL/SQLite**:
+
+- **سجل تدقيق مضاد للتلاعب** بسلاسل هاش SHA-256 مع تحقق حي من السلامة
+- **محاسبة قيد مزدوج حقيقية** — يرفض النظام القيود غير المتوازنة
+- **محرك امتثال موثّق بالإصدارات** (الاختصاص، الجهة المصدرة، تواريخ السريان والمراجعة)
+- **16 وحدة**: الحجاج، الباقات، الرحلات، الحجوزات، الفواتير، التسوية، القيود المزدوجة،
+  الوكلاء والعمولات، سجل التدقيق، الأمان، بوابة الحاج، REST API، أساس SaaS متعدد المستأجرين
+- **نشر بنقرة واحدة عبر cPanel Git** مع أرشيف الإصدارات والتراجع الفوري
+- **ثلاث لغات** (الإندونيسية، الإنجليزية، العربية مع دعم RTL كامل)
+
+يعمل على أي استضافة cPanel عادية: PHP 8.2 + MySQL فقط.
