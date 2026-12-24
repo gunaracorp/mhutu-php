@@ -1,0 +1,18 @@
+#!/bin/bash
+# ═══════════════════════════════════════════════════════════════
+# MHUTU — Deploy cPanel Git Version Control
+# ═══════════════════════════════════════════════════════════════
+# File ini WAJIB di direktori teratas repo (docs.cpanel.net).
+# Tanpa wildcard * di tasks — wildcard bisa ikut men-deploy .git
+# dan merusak repositori (peringatan resmi cPanel).
+# Semua logika penyalinan ada di .cpanel/deploy.sh.
+#
+# Alur untuk pemilik (awam pun bisa):
+#   1. Setel repo di cPanel → Git Version Control (clone dari GitHub)
+#   2. Klik "Manage" → "Pull or Deploy" → "Update from Git" → "Deploy HEAD Commit"
+#   3. Selesai — deploy.sh menyalin versi baru ke public_html secara aman,
+#      mengarsipkan rilis lama (rollback 1-klik), dan TIDAK menyentuh:
+#        config.php (kredensial), data/*.sqlite, data/uploads/, data/logs/
+deployment:
+  tasks:
+    - /bin/bash .cpanel/deploy.sh

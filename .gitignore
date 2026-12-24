@@ -1,0 +1,32 @@
+# MHUTU — file yang TIDAK ikut ke git
+# Kredensial & runtime tidak pernah masuk repository
+
+# Konfigurasi berisi kredensial DB (dibuat installer)
+config.php
+
+# Database demo SQLite & artefaknya
+data/*.sqlite
+data/*.sqlite-journal
+data/*.sqlite-wal
+data/*.sqlite-shm
+
+# Runtime
+data/logs/*
+data/cache/*
+data/backup/*
+!data/logs/.gitkeep
+!data/cache/.gitkeep
+!data/backup/.gitkeep
+
+# Upload pengguna
+data/uploads/*
+!data/uploads/.htaccess
+
+# Sistem
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
+vendor/
+.idea/
+.vscode/

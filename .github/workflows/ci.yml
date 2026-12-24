@@ -1,0 +1,67 @@
+name: MHUTU CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  php-lint:
+    name: Lint sintaks PHP 8.2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_mysql, pdo_sqlite, openssl, json
+          coverage: none
+
+      - name: Cek sintaks semua file PHP (php -l)
+        run: |
+          set -e
+          FAIL=0
+          while IFS= read -r -d '' f; do
+            php -l "$f" || FAIL=1
+          done < <(find . -name '*.php' -not -path './.git/*' -print0)
+          exit $FAIL
+
+      - name: Smoke test SQLite (bootstrap + schema + seed + audit chain)
+        run: |
+          set -e
+          mkdir -p data/logs data/cache data/backup
+          php -r '
+            $c = require "config-sample.php";
+            $c["installed"] = true;
+            $c["db"]["driver"] = "sqlite";
+            file_put_contents("config.php", "<?php return " . var_export($c, true) . ";");
+          '
+          php -d error_reporting=E_ALL -r '
+            require "app/bootstrap.php";
+            install_schema(); migrations_run();
+            $s = seed_data();
+            echo "SEED OK — inserted: " . $s["inserted"] . "\n";
+            $pkg = packages_public();
+            echo "PAKET PUBLIK: " . count($pkg) . "\n";
+            $st = admin_stats();
+            echo "STATS OK — jamaah: " . ($st["pilgrims"] ?? 0) . ", kloter: " . ($st["kloter_open"] ?? 0) . "\n";
+            $chain = audit_verify_chain();
+            echo "AUDIT CHAIN: " . ($chain["ok"] ? "UTUH" : "PUTUS") . " (" . $chain["checked"] . " event)\n";
+            if (!($chain["ok"])) exit(1);
+          ' 2>&1
+          rm -f config.php
+
+  markdown-check:
+    name: Validitas dokumentasi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pastikan README & panduan ada
+        run: |
+          test -f README.md
+          test -f docs/PANDUAN-CPANEL-GIT.md
+          test -f docs/ROADMAP-14-BATCH.md
+          echo "Dokumentasi lengkap."
