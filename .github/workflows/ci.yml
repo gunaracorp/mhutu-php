@@ -12,6 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # fetch-depth 0 = fetch berdasar nama ref (bukan SHA-in-want) —
+          # lebih tahan lag sinkronisasi backend pada repo yang baru dibuat
+          fetch-depth: 0
 
       - name: Pasang PHP 8.2
         uses: shivammathur/setup-php@v2
@@ -59,6 +63,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Pastikan README & panduan ada
         run: |
           test -f README.md
