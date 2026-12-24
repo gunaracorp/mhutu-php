@@ -3,6 +3,62 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
+## [1.2.0] — 2026-12-25 — MIZAN EMAS
+
+Batch 2 selesai penuh: **Keuangan Menyeluruh**. *Mizan* (ميزان) = timbangan —
+keseimbangan buku yang bisa dibuktikan, kini sampai ke buku besar, kurs valas,
+dan deteksi anomali.
+
+### Ditambahkan
+- **Modul Keuangan Menyeluruh (Batch 2) — 4 modul admin baru + 1 editor:**
+  - **Buku besar**: general ledger kronologis dari `journal_lines` (baca-saja),
+    filter akun/periode/kata kunci, KPI debit vs credit (selisih Rp 0),
+    **ekspor CSV** (UTF-8 BOM + separator titik-koma), dan **buku per akun**
+    dengan saldo awal + saldo berjalan sesuai saldo normal akun.
+  - **Editor garis invoice multi-baris**: ubah uraian/qty/harga per baris,
+    tambah baris, pajak & diskon, rekomputasi total otomatis (transaksional);
+    invoice yang sudah dibayar otomatis **terkunci** dengan alasan jelas.
+  - **Fee channel pembayaran**: aturan fee per kanal (bps + fee tetap + hari
+    settlement) 1:1 dengan blueprint (`fee_schedules` di-reshape ke bentuk
+    blueprint via migrasi 0003), kalkulator instan per nominal, toggle
+    aktif/nonaktif, seed 5 kanal standar.
+  - **Kurs & revaluasi valas**: kurs manual terdokumentasi (sumber wajib
+    dicatat) dengan riwayat berversi; eksposur PO supplier valas terbuka
+    (kurs tertimbang); revaluasi 1-klik → **jurnal otomatis seimbang**
+    (rugi: Dr 6-6800 / Cr 2-2100; laba: dibalik), kurs PO terkunci ke kurs
+    baru agar idempoten, riwayat `revaluation_runs` lengkap dengan jurnalRef.
+  - **Deteksi anomali**: 6 pola deterministik — DUP_PEMBAYARAN (referensi
+    sama >1 receipt), PEMBAYARAN_LEBIH (total terima > net booking),
+    KURS_LOMPAT (pergerakan >5%), KURS_PO_MELESEN (kurs PO vs kurs terbaru
+    >5%), INVOICE_OVERDUE (lewat jatuh tempo belum lunas),
+    JURNAL_TIDAK_SEIMBANG (pertahanan terakhir). Dedupe per (kind, refId)
+    terbuka; alur tinjauan manusia: terbuka → ditinjau/diabaikan.
+- **13 aksi audit baru**: INVOICE_LINES_UPDATE, FEE_CREATE, FEE_UPDATE,
+  FEE_TOGGLE, FX_RATE_SET, REVALUATION_RUN, ANOMALY_SCAN, ANOMALY_RESOLVE,
+  BUKUBESAR_EXPORT — semua masuk rantai hash tamper-evident.
+- **Ikon SVG baru**: ledger, exchange, repeat, alert, calc (nol dependensi).
+- **Migrasi formal `0003_batch2_keuangan`**: reshape `fee_schedules` ke bentuk
+  blueprint (sadar-driver MySQL/SQLite), seed kurs SAR 4.300 & USD 15.800
+  (bertanda WAJIB diganti kurs resmi berdokumen), seed 5 kanal fee, dan
+  2 PO valas demo untuk uji revaluasi (dipanggil setelah `seed_data()` karena
+  migrasi berjalan sebelum self-heal seeding).
+
+### Diubah
+- Panel admin kini **20 menu** (4 modul Batch 2 + editor invoice).
+- README: 21 modul fitur, alur kerja keuangan (Mermaid), tabel panel admin,
+  roadmap Batch 2 DONE, ringkasan EN/AR diperbarui.
+- Codename rilis: MANIFEST BAROKAH → **MIZAN EMAS**.
+
+### Diperbaiki
+- Pemindaian invoice jatuh tempo: query HAVING non-agregat diganti subquery
+  (kompatibel SQLite & MySQL).
+
+### Catatan
+- Uji end-to-end lokal (SQLite + PHP 8.2): **Batch 2: 50 PASS / 0 FAIL**;
+  regresi Batch 1 tetap **29 PASS / 0 FAIL** — total 79 asersi.
+- Seed kurs adalah **nilai demo** — produksi wajib mengganti dengan kurs
+  resmi berdokumen (BI mid / nilai kontrak) sebelum revaluasi nyata.
+
 ## [1.1.0] — 2026-12-25 — MANIFEST BAROKAH
 
 Batch 1 selesai penuh: **Operasional Harian Dalam**. Plus identitas legal resmi:

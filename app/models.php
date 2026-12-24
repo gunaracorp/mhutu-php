@@ -1048,3 +1048,480 @@ function api_departure_dto(array $d): array
         'status' => $d['status'],
     ];
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   KEUANGAN MENYELURUH (Batch 2) — buku besar, invoice multi-baris,
+   fee channel pembayaran, kurs & revaluasi valas, deteksi anomali.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ================= BUKU BESAR ================= */
+
+/** Filter GET buku besar → [akun, from, to, q] yang sudah bersih. */
+function ledger_filters(): array
+{
+    return [
+        'akun' => trim((string)($_GET['akun'] ?? '')),
+        'from' => trim((string)($_GET['from'] ?? '')),
+        'to'   => trim((string)($_GET['to'] ?? '')),
+        'q'    => trim((string)($_GET['q'] ?? '')),
+    ];
+}
+
+/** Baris buku besar (gabungan jurnal + garis) sesuai filter, kronologis. */
+function ledger_rows(array $f, int $limit = 500): array
+{
+    $w = ["j.status='posted'"];
+    $args = [];
+    if ($f['akun'] !== '') {
+        $w[] = 'l.accountCode=?';
+        $args[] = $f['akun'];
+    }
+    if ($f['from'] !== '') {
+        $w[] = 'j.entryDate>=?';
+        $args[] = $f['from'] . ' 00:00:00';
+    }
+    if ($f['to'] !== '') {
+        $w[] = 'j.entryDate<=?';
+        $args[] = $f['to'] . ' 23:59:59';
+    }
+    if ($f['q'] !== '') {
+        $w[] = '(j.number LIKE ? OR j.memo LIKE ? OR l.accountName LIKE ?)';
+        $q = '%' . $f['q'] . '%';
+        $args[] = $q;
+        $args[] = $q;
+        $args[] = $q;
+    }
+    $st = db()->prepare(
+        'SELECT l.*, j.number AS entryNo, j.entryDate, j.memo, j.source
+         FROM journal_lines l JOIN journal_entries j ON j.id=l.entryId
+         WHERE ' . implode(' AND ', $w) . '
+         ORDER BY j.entryDate ASC, j.id ASC, l.id ASC LIMIT ' . $limit
+    );
+    $st->execute($args);
+    return $st->fetchAll();
+}
+
+/** Saldo kumulatif akun SEBELUM tanggal `from` (untuk saldo awal buku per akun). */
+function ledger_opening(string $accountCode, string $from): int
+{
+    if ($from === '') {
+        return 0;
+    }
+    $st = db()->prepare(
+        "SELECT COALESCE(SUM(l.debit),0) d, COALESCE(SUM(l.credit),0) c
+         FROM journal_lines l JOIN journal_entries j ON j.id=l.entryId
+         WHERE l.accountCode=? AND j.status='posted' AND j.entryDate < ?"
+    );
+    $st->execute([$accountCode, $from . ' 00:00:00']);
+    $r = $st->fetch();
+    return (int)$r['d'] - (int)$r['c'];
+}
+
+/** Peta kode akun → baris accounts (kategori + saldo normal). */
+function accounts_map(): array
+{
+    $m = [];
+    foreach (db()->query('SELECT * FROM accounts ORDER BY code ASC')->fetchAll() as $a) {
+        $m[$a['code']] = $a;
+    }
+    return $m;
+}
+
+/* ================= INVOICE MULTI-BARIS ================= */
+
+/** Bolehkah invoice diedit? Hanya issued & belum ada alokasi pembayaran. */
+function invoice_editable(int $id): array
+{
+    $inv = invoice_by_id($id);
+    if (!$inv) {
+        return ['ok' => false, 'reason' => 'Invoice tidak ditemukan.'];
+    }
+    $paid = (int)db()->query('SELECT COALESCE(SUM(amount),0) s FROM allocations WHERE invoiceId=' . $id)->fetch()['s'];
+    if ((int)$paid > 0) {
+        return ['ok' => false, 'reason' => 'Invoice sudah menerima pembayaran ' . money($paid) . ' — tidak dapat diubah. Buat invoice koreksi baru.'];
+    }
+    if ($inv['status'] !== 'issued') {
+        return ['ok' => false, 'reason' => 'Invoice berstatus "' . $inv['status'] . '" — hanya invoice issued yang dapat diedit.'];
+    }
+    return ['ok' => true, 'reason' => '', 'inv' => $inv, 'paid' => $paid];
+}
+
+/** Ganti seluruh garis invoice + hitung ulang total. Return error string atau true. */
+function invoice_lines_replace(int $invId, array $desc, array $qty, array $unit): array|string|bool
+{
+    $clean = [];
+    $subtotal = 0;
+    $n = max(count($desc), count($qty), count($unit));
+    for ($i = 0; $i < $n; $i++) {
+        $d = trim((string)($desc[$i] ?? ''));
+        $q = max(0, (int)($qty[$i] ?? 0));
+        $u = (int)round((float)str_replace(['.', ','], '', (string)($unit[$i] ?? '0')));
+        if ($d === '' || $q === 0 || $u === 0) {
+            continue;
+        }
+        $t = $q * $u;
+        $subtotal += $t;
+        $clean[] = ['lineNo' => count($clean) + 1, 'description' => mb_substr($d, 0, 190), 'quantity' => $q, 'unitPriceAmount' => $u, 'lineTotalAmount' => $t];
+    }
+    if ($clean === []) {
+        return 'Minimal satu baris item valid (uraian, qty, harga terisi).';
+    }
+    $tax = (int)round((float)str_replace(['.', ','], '', (string)($_POST['taxAmount'] ?? '0')));
+    $disc = (int)round((float)str_replace(['.', ','], '', (string)($_POST['discountAmount'] ?? '0')));
+    $total = $subtotal + $tax - $disc;
+    if ($total < 0) {
+        return 'Total negatif — periksa kembali diskon/pajak.';
+    }
+    $now = date('Y-m-d H:i:s');
+    $pdo = db();
+    try {
+        $pdo->beginTransaction();
+        $pdo->prepare('DELETE FROM invoice_lines WHERE invoiceId=?')->execute([$invId]);
+        $st = $pdo->prepare('INSERT INTO invoice_lines (invoiceId, lineNo, description, quantity, unitPriceAmount, lineTotalAmount) VALUES (?,?,?,?,?,?)');
+        foreach ($clean as $l) {
+            $st->execute([$invId, $l['lineNo'], $l['description'], $l['quantity'], $l['unitPriceAmount'], $l['lineTotalAmount']]);
+        }
+        $pdo->prepare('UPDATE invoices SET subtotalAmount=?, taxAmount=?, discountAmount=?, totalAmount=?, updatedAt=? WHERE id=?')
+            ->execute([$subtotal, $tax, $disc, $total, $now, $invId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('[MHUTU] invoice_lines_replace gagal: ' . $e->getMessage());
+        return 'Gagal menyimpan garis invoice.';
+    }
+    audit('INVOICE_LINES_UPDATE', 'Invoice', $invId, count($clean) . ' garis — subtotal ' . money($subtotal) . ' — total ' . money($total));
+    return true;
+}
+
+/* ================= FEE SCHEDULE (channel pembayaran) ================= */
+
+function fee_schedules_all(): array
+{
+    return db()->query('SELECT * FROM fee_schedules ORDER BY channel ASC')->fetchAll();
+}
+
+function fee_schedule_by_id(int $id): ?array
+{
+    $st = db()->prepare('SELECT * FROM fee_schedules WHERE id=? LIMIT 1');
+    $st->execute([$id]);
+    $r = $st->fetch();
+    return $r ?: null;
+}
+
+/** Simpan (insert/update) fee schedule channel pembayaran. Return error string / true. */
+function fee_schedule_save(int $id, string $channel, int $feeBps, int $fixedFeeAmount, int $settlementDays, bool $active): array|string|bool
+{
+    $channel = trim($channel);
+    if ($channel === '') {
+        return 'Channel wajib dipilih.';
+    }
+    if ($feeBps < 0 || $feeBps > 5000) {
+        return 'Fee bps di luar rentang wajar (0–5000 bps = 0–50%).';
+    }
+    if ($fixedFeeAmount < 0 || $fixedFeeAmount > 10000000) {
+        return 'Fee tetap di luar rentang wajar.';
+    }
+    if ($settlementDays < 0 || $settlementDays > 60) {
+        return 'Hari settlement di luar rentang wajar (0–60).';
+    }
+    $dup = db()->prepare('SELECT id FROM fee_schedules WHERE channel=? AND id != ? LIMIT 1');
+    $dup->execute([$channel, $id]);
+    if ($dup->fetch()) {
+        return 'Channel "' . $channel . '" sudah punya aturan fee — ubah yang lama saja.';
+    }
+    if ($id) {
+        db()->prepare('UPDATE fee_schedules SET channel=?, feeBps=?, fixedFeeAmount=?, settlementDays=?, active=? WHERE id=?')
+            ->execute([$channel, $feeBps, $fixedFeeAmount, $settlementDays, $active ? 1 : 0, $id]);
+        audit('FEE_UPDATE', 'FeeSchedule', $id, $channel . ' — ' . $feeBps . ' bps + ' . money($fixedFeeAmount));
+    } else {
+        db()->prepare('INSERT INTO fee_schedules (tenantId, channel, feeBps, fixedFeeAmount, settlementDays, active) VALUES (?,?,?,?,?,?)')
+            ->execute([1, $channel, $feeBps, $fixedFeeAmount, $settlementDays, $active ? 1 : 0]);
+        $id = (int)db()->query('SELECT MAX(id) i FROM fee_schedules')->fetch()['i'];
+        audit('FEE_CREATE', 'FeeSchedule', $id, $channel . ' — ' . $feeBps . ' bps + ' . money($fixedFeeAmount));
+    }
+    return true;
+}
+
+/** Kalkulator fee: nominal kotor → [fee, net]. fee = amount×bps/10000 + fixed. */
+function fee_calc(int $feeBps, int $fixedFeeAmount, int $amount): array
+{
+    $fee = (int)round($amount * $feeBps / 10000) + $fixedFeeAmount;
+    return ['gross' => $amount, 'fee' => min($fee, $amount), 'net' => max(0, $amount - $fee)];
+}
+
+/* ================= KURS VALAS MANUAL ================= */
+
+function fx_rates_all(int $limit = 100): array
+{
+    return db()->query('SELECT * FROM fx_rates ORDER BY asOf DESC, id DESC LIMIT ' . $limit)->fetchAll();
+}
+
+/** Kurs terakhir suatu mata uang per tanggal (asOf ≤ tanggal). Null bila belum ada. */
+function fx_rate_latest(string $currency, ?string $asOf = null): ?array
+{
+    $sql = 'SELECT * FROM fx_rates WHERE currency=?';
+    $args = [$currency];
+    if ($asOf) {
+        $sql .= ' AND asOf<=?';
+        $args[] = $asOf;
+    }
+    $sql .= ' ORDER BY asOf DESC, id DESC LIMIT 1';
+    $st = db()->prepare($sql);
+    $st->execute($args);
+    $r = $st->fetch();
+    return $r ?: null;
+}
+
+/** Simpan kurs manual (manual_terdokumentasi). Return error string / true. */
+function fx_rate_save(string $currency, int $rateToIdr, string $asOf, string $note = ''): array|string|bool
+{
+    $currency = strtoupper(trim($currency));
+    if (!preg_match('/^[A-Z]{3}$/', $currency)) {
+        return 'Kode mata uang 3 huruf (mis. SAR, USD, MYR).';
+    }
+    if ($currency === 'IDR') {
+        return 'Rupiah tidak perlu kurs (dasar).';
+    }
+    if ($rateToIdr < 100 || $rateToIdr > 100000) {
+        return 'Kurs di luar rentang wajar (Rp100–Rp100.000).';
+    }
+    if ($asOf === '' || strtotime($asOf) === false) {
+        $asOf = date('Y-m-d');
+    }
+    db()->prepare('INSERT INTO fx_rates (tenantId, currency, rateToIdr, asOf, source, createdAt) VALUES (?,?,?,?,?,?)')
+        ->execute([1, $currency, $rateToIdr, $asOf, $note !== '' ? 'manual: ' . mb_substr($note, 0, 150) : 'manual_terdokumentasi', date('Y-m-d H:i:s')]);
+    audit('FX_RATE_SET', 'FxRate', null, $currency . ' Rp' . money_plain($rateToIdr) . ' per ' . $asOf);
+    return true;
+}
+
+/* ================= REVALUASI VALAS ================= */
+
+/**
+ * Eksposur valas = PO supplier terbuka ber mata uang asing (belum fulfilled/cancelled).
+ * Per mata uang: jumlah eksposur, kurs rata-rata tertimbang saat PO, kurs terbaru.
+ */
+function reval_exposure(): array
+{
+    $rows = db()->query(
+        "SELECT currency, COALESCE(SUM(amount),0) fx,
+                COALESCE(SUM(amount*rateToIdr),0) idr_booked
+         FROM supplier_orders
+         WHERE currency != 'IDR' AND status NOT IN ('fulfilled','cancelled','rejected')
+         GROUP BY currency"
+    )->fetchAll();
+    $out = [];
+    foreach ($rows as $r) {
+        $cur = $r['currency'];
+        $fx = (int)$r['fx'];
+        $ratePrev = $fx > 0 ? (int)round(((int)$r['idr_booked']) / $fx) : 0;
+        $latest = fx_rate_latest($cur);
+        $out[] = [
+            'currency' => $cur,
+            'fx' => $fx,
+            'ratePrev' => $ratePrev,
+            'rateNew' => $latest ? (int)$latest['rateToIdr'] : 0,
+            'asOfLatest' => $latest['asOf'] ?? null,
+            'idrBooked' => (int)$r['idr_booked'],
+        ];
+    }
+    return $out;
+}
+
+/**
+ * Jalankan revaluasi satu mata uang per tanggal:
+ * selisih = eksposur × (kursBaru − kursTertimbangPO). Positif = rugi kurs.
+ * Posting jurnal seimbang + catat revaluation_runs. Return array / error string.
+ */
+function reval_run(string $currency, string $asOf, string $label = ''): array|string
+{
+    $currency = strtoupper(trim($currency));
+    if (!preg_match('/^[A-Z]{3}$/', $currency) || $currency === 'IDR') {
+        return 'Mata uang tidak valid.';
+    }
+    $latest = fx_rate_latest($currency, $asOf);
+    if (!$latest) {
+        return 'Belum ada kurs ' . $currency . ' per ' . $asOf . ' — catat kurs dulu di tabel atas.';
+    }
+    $exp = null;
+    foreach (reval_exposure() as $e) {
+        if ($e['currency'] === $currency) {
+            $exp = $e;
+            break;
+        }
+    }
+    if (!$exp || $exp['fx'] <= 0) {
+        return 'Tidak ada eksposur ' . $currency . ' yang terbuka (PO supplier valas) per ' . $asOf . '.';
+    }
+    if ((int)$latest['rateToIdr'] === $exp['ratePrev']) {
+        return 'Kurs ' . $currency . ' terbaru (' . money_plain((int)$latest['rateToIdr']) . ') sama dengan kurs tertimbang PO — tidak ada selisih untuk direvaluasi.';
+    }
+    $gainLoss = (int)round($exp['fx'] * ((int)$latest['rateToIdr'] - $exp['ratePrev'])); // positif = rugi
+    $memo = 'Revaluasi valas ' . $currency . ' per ' . $asOf . ' — eksposur ' . money_plain($exp['fx']) . ' ' . $currency
+        . ', kurs PO ' . money_plain($exp['ratePrev']) . ' → kurs baru ' . money_plain((int)$latest['rateToIdr'])
+        . ' — ' . ($gainLoss > 0 ? 'RUGI' : 'LABA') . ' kurs ' . money(abs($gainLoss));
+    // Rugi: Dr Beban Lain-lain (6-6800) / Cr Utang Supplier Makkah (2-2100) — sebaliknya bila laba.
+    $lines = $gainLoss > 0
+        ? [['accountCode' => '6-6800', 'debit' => $gainLoss, 'credit' => 0], ['accountCode' => '2-2100', 'debit' => 0, 'credit' => $gainLoss]]
+        : [['accountCode' => '2-2100', 'debit' => abs($gainLoss), 'credit' => 0], ['accountCode' => '4-4300', 'debit' => 0, 'credit' => abs($gainLoss)]];
+    $res = journal_post($memo, $lines, 'FX_REVALUASI', 'RevaluationRun', null);
+    if (is_string($res)) {
+        return 'Jurnal revaluasi gagal: ' . $res;
+    }
+    $now = date('Y-m-d H:i:s');
+    // Kunci kurs baru ke PO terbuka agar revaluasi berikutnya idempoten
+    // (tidak menghitung selisih yang sama dua kali).
+    db()->prepare(
+        "UPDATE supplier_orders SET rateToIdr=?, updatedAt=? WHERE currency=? AND status NOT IN ('fulfilled','cancelled','rejected')"
+    )->execute([(int)$latest['rateToIdr'], $now, $currency]);
+    $lbl = ($label !== '' ? $label : 'Revaluasi ' . $currency . ' ' . $asOf);
+    db()->prepare(
+        'INSERT INTO revaluation_runs (publicId, tenantId, label, asOf, status, gainLossAmount, journalRef, createdByName, createdAt) VALUES (?,?,?,?,?,?,?,?,?)'
+    )->execute([public_id(), 1, mb_substr($lbl . ' — ' . $memo, 0, 190), $asOf, 'completed', $gainLoss, $res['number'], $_SESSION['admin_name'] ?? 'sistem', $now]);
+    audit('REVALUATION_RUN', 'RevaluationRun', null, $currency . ' — ' . ($gainLoss > 0 ? 'rugi ' : 'laba ') . money(abs($gainLoss)) . ' — jurnal ' . $res['number']);
+    return ['gainLoss' => $gainLoss, 'journal' => $res['number'], 'fx' => $exp['fx'], 'ratePrev' => $exp['ratePrev'], 'rateNew' => (int)$latest['rateToIdr']];
+}
+
+function revaluation_runs_all(int $limit = 50): array
+{
+    return db()->query('SELECT * FROM revaluation_runs ORDER BY id DESC LIMIT ' . $limit)->fetchAll();
+}
+
+/* ================= DETEKSI ANOMALI (deterministik) ================= */
+
+/** 1 bendera per (kind, refId) yang masih terbuka — tanpa duplikasi. */
+function anomaly_flag_insert(string $kind, string $severity, string $refType, string $refId, string $detail): bool
+{
+    $st = db()->prepare("SELECT id FROM anomaly_flags WHERE kind=? AND refType=? AND refId=? AND status='terbuka' LIMIT 1");
+    $st->execute([$kind, $refType, $refId]);
+    if ($st->fetch()) {
+        return false;
+    }
+    db()->prepare(
+        "INSERT INTO anomaly_flags (tenantId, kind, severity, refType, refId, detail, status, createdAt) VALUES (?,?,?,?,?,?, 'terbuka', ?)"
+    )->execute([1, $kind, $severity, $refType, mb_substr($refId, 0, 190), $detail, date('Y-m-d H:i:s')]);
+    return true;
+}
+
+/**
+ * Pemindaian anomali deterministik — keputusan akhir tetap manusia:
+ * 1) DUP_PEMBAYARAN  : providerRef sama dipakai >1 receipt (tinggi)
+ * 2) PEMBAYARAN_LEBIH: total diterima booking > nilai net booking (tinggi)
+ * 3) KURS_LOMPAT     : kurs terbaru melompat >5% dari kurs sebelumnya (sedang)
+ * 4) KURS_PO_MELESEN : kurs PO valas meleset >5% dari kurs terbaru (sedang)
+ * 5) INVOICE_OVERDUE : invoice issued lewat jatuh tempo & belum lunas (sedang)
+ * 6) JURNAL_TIDAK_SEIMBANG : pertahanan terakhir, seharusnya tak mungkin (tinggi)
+ */
+function anomaly_scan(): array
+{
+    $new = 0;
+    // 1. Duplikat referensi pembayaran
+    foreach (db()->query(
+        "SELECT providerRef, COUNT(*) c, GROUP_CONCAT(number) nums, MIN(id) firstId
+         FROM receipts WHERE providerRef IS NOT NULL AND providerRef != '' AND verificationStatus != 'reversed'
+         GROUP BY providerRef HAVING c > 1"
+    )->fetchAll() as $r) {
+        $ins = anomaly_flag_insert('DUP_PEMBAYARAN', 'tinggi', 'Receipt', (string)$r['providerRef'],
+            'Referensi "' . $r['providerRef'] . '" dipakai ' . $r['c'] . ' receipt: ' . $r['nums'] . '. Periksa kemungkinan input ganda.');
+        $ins && $new++;
+    }
+    // 2. Pembayaran melebihi nilai booking
+    foreach (db()->query(
+        "SELECT b.id, b.code, b.netAmount, COALESCE(SUM(r.amount),0) paid
+         FROM bookings b JOIN receipts r ON r.bookingId=b.id AND r.verificationStatus != 'reversed'
+         GROUP BY b.id HAVING paid > b.netAmount"
+    )->fetchAll() as $r) {
+        $ins = anomaly_flag_insert('PEMBAYARAN_LEBIH', 'tinggi', 'Booking', (string)$r['id'],
+            'Booking ' . $r['code'] . ': diterima ' . money((int)$r['paid']) . ' > net ' . money((int)$r['netAmount']) . ' (lebih ' . money((int)$r['paid'] - (int)$r['netAmount']) . ').');
+        $ins && $new++;
+    }
+    // 3. Lompatan kurs > 5% antar dua kurs terakhir per mata uang
+    foreach (db()->query('SELECT DISTINCT currency FROM fx_rates')->fetchAll() as $c) {
+        $two = db()->prepare('SELECT rateToIdr, asOf FROM fx_rates WHERE currency=? ORDER BY asOf DESC, id DESC LIMIT 2');
+        $two->execute([$c['currency']]);
+        $pair = $two->fetchAll();
+        if (count($pair) === 2 && (int)$pair[1]['rateToIdr'] > 0) {
+            $pct = abs((int)$pair[0]['rateToIdr'] - (int)$pair[1]['rateToIdr']) / (int)$pair[1]['rateToIdr'];
+            if ($pct > 0.05) {
+                $ins = anomaly_flag_insert('KURS_LOMPAT', 'sedang', 'FxRate', $c['currency'],
+                    'Kurs ' . $c['currency'] . ' bergerak ' . round($pct * 100, 1) . '%: ' . money_plain((int)$pair[1]['rateToIdr']) . ' (' . $pair[1]['asOf'] . ') → ' . money_plain((int)$pair[0]['rateToIdr']) . ' (' . $pair[0]['asOf'] . '). Pastikan sumber kurs terdokumentasi.');
+                $ins && $new++;
+            }
+        }
+    }
+    // 4. Kurs PO meleset > 5% dari kurs terbaru (calon selisih kurs saat revaluasi)
+    foreach (db()->query(
+        "SELECT so.id, so.number, so.currency, so.rateToIdr, so.amount
+         FROM supplier_orders so
+         WHERE so.currency != 'IDR' AND so.status NOT IN ('fulfilled','cancelled','rejected')"
+    )->fetchAll() as $o) {
+        $latest = fx_rate_latest($o['currency']);
+        if ($latest && (int)$o['rateToIdr'] > 0) {
+            $pct = abs((int)$o['rateToIdr'] - (int)$latest['rateToIdr']) / (int)$o['rateToIdr'];
+            if ($pct > 0.05) {
+                $ins = anomaly_flag_insert('KURS_PO_MELESEN', 'sedang', 'SupplierOrder', (string)$o['id'],
+                    'PO ' . $o['number'] . ' (' . money_plain((int)$o['amount']) . ' ' . $o['currency'] . ') memakai kurs ' . money_plain((int)$o['rateToIdr']) . ', kurs terbaru ' . money_plain((int)$latest['rateToIdr']) . ' (' . $latest['asOf'] . ') — beda ' . round($pct * 100, 1) . '%. Potensi selisih kurs saat revaluasi.');
+                $ins && $new++;
+            }
+        }
+    }
+    // 5. Invoice jatuh tempo belum lunas
+    $stOverdue = db()->prepare(
+        "SELECT * FROM (
+             SELECT i.id, i.number, i.totalAmount,
+                    COALESCE((SELECT SUM(a.amount) FROM allocations a WHERE a.invoiceId=i.id),0) AS paid
+             FROM invoices i
+             WHERE i.status='issued' AND i.dueAt IS NOT NULL AND i.dueAt < ?
+         ) t WHERE t.paid < t.totalAmount"
+    );
+    $stOverdue->execute([date('Y-m-d H:i:s')]);
+    foreach ($stOverdue->fetchAll() as $r) {
+        $ins = anomaly_flag_insert('INVOICE_OVERDUE', 'sedang', 'Invoice', (string)$r['id'],
+            'Invoice ' . $r['number'] . ' lewat jatuh tempo — terbayar ' . money((int)$r['paid']) . ' dari ' . money((int)$r['totalAmount']) . '.');
+        $ins && $new++;
+    }
+    // 6. Jurnal tidak seimbang (pertahanan terakhir)
+    foreach (db()->query(
+        'SELECT j.id, j.number, SUM(l.debit) d, SUM(l.credit) c FROM journal_entries j
+         JOIN journal_lines l ON l.entryId=j.id WHERE j.status=\'posted\' GROUP BY j.id HAVING d != c'
+    )->fetchAll() as $r) {
+        $ins = anomaly_flag_insert('JURNAL_TIDAK_SEIMBANG', 'tinggi', 'JournalEntry', (string)$r['id'],
+            'Jurnal ' . $r['number'] . ' debit ' . money((int)$r['d']) . ' ≠ credit ' . money((int)$r['c']) . ' — SENDERAH: hentikan posting & periksa database.');
+        $ins && $new++;
+    }
+    audit('ANOMALY_SCAN', 'AnomalyFlag', null, $new . ' bendera baru ditemukan');
+    return ['new' => $new];
+}
+
+function anomaly_flags_admin(array $f = [], int $page = 1, int $per = 25): array
+{
+    $where = ['tenantId=1'];
+    $args = [];
+    if (!empty($f['status'])) {
+        $where[] = 'status=?';
+        $args[] = $f['status'];
+    }
+    if (!empty($f['sev'])) {
+        $where[] = 'severity=?';
+        $args[] = $f['sev'];
+    }
+    $w = 'WHERE ' . implode(' AND ', $where);
+    $off = max(0, ($page - 1) * $per);
+    $st = db()->prepare("SELECT * FROM anomaly_flags $w ORDER BY CASE severity WHEN 'tinggi' THEN 0 WHEN 'sedang' THEN 1 ELSE 2 END, id DESC LIMIT $per OFFSET $off");
+    $st->execute($args);
+    $rows = $st->fetchAll();
+    $stc = db()->prepare("SELECT COUNT(*) c FROM anomaly_flags $w");
+    $stc->execute($args);
+    return ['rows' => $rows, 'total' => (int)$stc->fetch()['c']];
+}
+
+function anomaly_resolve(int $id, string $status): void
+{
+    if (!in_array($status, ['terbuka', 'ditinjau', 'diabaikan'], true)) {
+        return;
+    }
+    db()->prepare('UPDATE anomaly_flags SET status=?, resolvedBy=?, resolvedAt=? WHERE id=?')
+        ->execute([$status, $_SESSION['admin_name'] ?? 'sistem', date('Y-m-d H:i:s'), $id]);
+    audit('ANOMALY_RESOLVE', 'AnomalyFlag', $id, 'Status → ' . $status);
+}

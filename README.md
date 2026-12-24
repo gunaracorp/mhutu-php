@@ -13,7 +13,7 @@
 [![MySQL](https://img.shields.io/badge/DB-MySQL%20%7C%20SQLite-4479A1?logo=mysql&logoColor=white&style=for-the-badge)](#-arsitektur)
 [![cPanel Ready](https://img.shields.io/badge/Deploy-cPanel%20Git%201--Klik-F06A6A?logo=cpanel&logoColor=white&style=for-the-badge)](#-deployment-cpanel-git-auto-deploy)
 [![License MIT](https://img.shields.io/badge/License-MIT-black?logo=opensourceinitiative&logoColor=white&style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/v1.1.0-MANIFEST%20BAROKAH-e8c96a?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/v1.2.0-MIZAN%20EMAS-e8c96a?style=for-the-badge)](CHANGELOG.md)
 
 **Bahasa dokumentasi:** 🇮🇩 Indonesia (utama) · 🇬🇧 [English](#-english-quick-summary) · 🇸🇦 [العربية](#-ملخص-سريع-بالعربية)
 
@@ -27,7 +27,7 @@
 
 - [Mengapa MHUTU Ada](#-mengapa-mhutu-ada)
 - [Tiga Pilar Pembeda](#-tiga-pilar-pembeda-dari-blueprint-100x)
-- [Fitur Lengkap (17 Modul)](#-fitur-lengkap-17-modul-terintegrasi)
+- [Fitur Lengkap (21 Modul)](#-fitur-lengkap-21-modul-terintegrasi)
 - [Perbandingan Kemampuan](#-perbandingan-kemampuan)
 - [Arsitektur](#-arsitektur)
 - [Model Data: 85 Tabel](#-model-data-85-tabel-porting-penuh)
@@ -120,7 +120,7 @@ MHUTU **bukan proyek anonim** — badan hukum dan kemitraannya resmi:
 
 ---
 
-## 🚀 Fitur Lengkap (17 Modul Terintegrasi)
+## 🚀 Fitur Lengkap (21 Modul Terintegrasi)
 
 | # | Modul | Status | Detail |
 |---|---|---|---|
@@ -132,15 +132,19 @@ MHUTU **bukan proyek anonim** — badan hukum dan kemitraannya resmi:
 | 6 | **Invoice & Faktur** | ✅ Penuh | Terbitkan dari booking, nomor otomatis, faktur cetak/PDF, jatuh tempo |
 | 7 | **Pembayaran & Rekonsiliasi** | ✅ Penuh | 4 kanal, alokasi otomatis ke invoice, update status booking, jejak audit |
 | 8 | **Keuangan Double-Entry** | ✅ Penuh | Jurnal wajib seimbang, COA 28 akun, posting manual, neraca + laba rugi |
-| 9 | **Agen & Komisi** | ✅ Penuh | 3 mode komisi (bps/fixed/tiered), PPh 23, target tahunan, struktur downline (data) |
-| 10 | **Audit Trail** | ✅ Penuh | Rantai hash SHA-256 + verifikator integritas + 15+ jenis aksi tercatat |
-| 11 | **Keamanan Pengguna** | ✅ Penuh | bcrypt, throttle login, idle timeout, peran (5 role), riwayat sandi (data) |
-| 12 | **Portal Jamaah** | ✅ Penuh | Cek status publik via kode + 4 digit telepon, sisa tagihan real-time |
-| 13 | **API Publik REST** | ✅ Penuh | 5 endpoint JSON, rate limit 120/menit, API key opsional |
-| 14 | **SaaS Multi-Tenant** | 🟡 Fondasi | Tabel + plan BASIC/PRO/ENTERPRISE seeded, isolation per tenantId siap |
-| 15 | **Gudang & Supplier** | 🟡 Skema | 12 tabel siap (PO bergaris, 3-way match, mutasi, opname) — UI menyusul Batch 5 |
-| 16 | **HRIS & Payroll** | 🟡 Skema | 6 tabel siap (karyawan, absensi, cuti, payroll + PPh 21 TER) — Batch 7 |
-| 17 | **Kepatuhan & Vault** | 🟡 Skema | Policy engine, lisensi, compliance calendar, vault hash — Batch 5/6 |
+| 9 | **Buku Besar** ⭐ v1.2.0 | ✅ Penuh | **General ledger kronologis · buku per akun dengan saldo berjalan sesuai saldo normal · filter akun/periode/kata kunci · ekspor CSV berversi audit** |
+| 10 | **Kurs & Revaluasi Valas** ⭐ v1.2.0 | ✅ Penuh | **Kurs manual terdokumentasi (SAR/USD/MYR/EGP) · eksposur PO valas terbuka · revaluasi 1-klik → jurnal rugi/laba kurs otomatis seimbang · riwayat revaluasi berversi** |
+| 11 | **Fee Channel Pembayaran** ⭐ v1.2.0 | ✅ Penuh | **Aturan fee per channel (bps + tetap + settlement) · kalkulator fee instan · toggle aktif/nonaktif · seed 5 kanal standar** |
+| 12 | **Deteksi Anomali** ⭐ v1.2.0 | ✅ Penuh | **6 pola deterministik: pembayaran ganda, overpayment, lompatan kurs, kurs PO meleset, invoice jatuh tempo, jurnal timpang · keputusan tetap manusia** |
+| 13 | **Agen & Komisi** | ✅ Penuh | 3 mode komisi (bps/fixed/tiered), PPh 23, target tahunan, struktur downline (data) |
+| 14 | **Audit Trail** | ✅ Penuh | Rantai hash SHA-256 + verifikator integritas + 20+ jenis aksi tercatat |
+| 15 | **Keamanan Pengguna** | ✅ Penuh | bcrypt, throttle login, idle timeout, peran (5 role), riwayat sandi (data) |
+| 16 | **Portal Jamaah** | ✅ Penuh | Cek status publik via kode + 4 digit telepon, sisa tagihan real-time |
+| 17 | **API Publik REST** | ✅ Penuh | 5 endpoint JSON, rate limit 120/menit, API key opsional |
+| 18 | **SaaS Multi-Tenant** | 🟡 Fondasi | Tabel + plan BASIC/PRO/ENTERPRISE seeded, isolation per tenantId siap |
+| 19 | **Gudang & Supplier** | 🟡 Skema | 12 tabel siap (PO bergaris, 3-way match, mutasi, opname) — UI menyusul Batch 5 |
+| 20 | **HRIS & Payroll** | 🟡 Skema | 6 tabel siap (karyawan, absensi, cuti, payroll + PPh 21 TER) — Batch 7 |
+| 21 | **Kepatuhan & Vault** | 🟡 Skema | Policy engine, lisensi, compliance calendar, vault hash — Batch 5/6 |
 
 ### Alur Kerja Operasional Harian (Batch 1)
 
@@ -166,6 +170,33 @@ flowchart LR
 - **Ekspor CSV**: satu klik unduh daftar jamaah kloter (UTF-8 BOM, siap dibuka Excel,
   separator titik-koma ramah Excel Indonesia) — setiap unduhan tercatat di audit.
 
+### Alur Kerja Keuangan Menyeluruh (Batch 2)
+
+```mermaid
+flowchart LR
+    A["Invoice terbit"] --> B["Edit garis multi-baris\n(rekomputasi total otomatis)"]
+    B --> C["Pembayaran masuk\nalokasi otomatis"]
+    C --> D["Jurnal double-entry\nwajib seimbang"]
+    D --> E["BUKU BESAR\nkronologis + saldo berjalan"]
+    E --> F{"Pindai anomali\n6 pola deterministik"}
+    F -- "bersih" --> G["Laporan siap audit"]
+    F -- "bendera" --> H["Manusia meninjau\n→ ditinjau / diabaikan"]
+    H --> G
+    I["Kurs manual terdokumentasi"] --> J["Revaluasi PO valas\njurnal rugi/laba kurs"]
+    J --> D
+```
+
+- **Buku besar**: turunan baca-saja dari `journal_lines` — tidak ada koreksi manual;
+  buku per akun menghitung **saldo berjalan** sesuai saldo normal (debit-normal vs credit-normal).
+- **Kurs manual**: setiap kurs WAJIB mencatat sumber (mis. “BI mid 25/12” atau lampiran kontrak PO)
+  — prinsip *explainable accounting*. Revaluasi menutup eksposur PO dengan jurnal otomatis:
+  rugi → Dr Beban Lain-lain / Cr Utang Supplier; laba → dibalik. Kurs PO terkunci ke kurs baru
+  agar jalan berikutnya tidak menghitung selisih yang sama dua kali (idempoten).
+- **Fee channel**: `fee = nominal × bps/10.000 + fee tetap` — seed 5 kanal (transfer BCA,
+  VA Mandiri/BNI, tunai, gateway 2,9% + Rp2.500). Kalkulator instan per nominal.
+- **Anomali**: bendera **tidak pernah mengubah data otomatis** — hanya menandai;
+  keputusan manusia tercatat (ditinjau/diabaikan) di audit trail tamper-evident.
+
 **Bonus lintas modul:** 🌐 i18n 3 bahasa + RTL penuh · 📊 dashboard grafik SVG animasi ·
 📱 responsif + PWA-ready · 🧰 installer web 3 langkah · 🩺 health check ·
 📜 log JSONL terpusat · 🔁 migrasi formal · 🗄️ MySQL **dan** SQLite (demo) ·
@@ -188,6 +219,7 @@ aplikasi Next.js/Laravel dengan banyak bahasa, atau sistem spreadsheet):
 | Update via cPanel Git 1-klik + rollback | ✅ Bawaan | ❌ | ❌ |
 | Kloter + readiness hard blocker | ✅ | 🟡 | 🟡 manual |
 | Komisi dari dana terekonsiliasi | ✅ | 🟡 | ❌ |
+| Buku besar + revaluasi valas + deteksi anomali | ✅ bawaan v1.2.0 | 🟡 modul tambahan | ❌ |
 | Multi-bahasa + Arab RTL | ✅ 3 bahasa | 🟡 | ❌ |
 | Biaya infrastruktur bulanan | 💸 Rp0 (hosting ada) | 💸💸💸 SaaS fee | 💸 |
 
@@ -335,7 +367,7 @@ SQLite, `data/uploads/`, `data/logs/`, `data/cache/`, `.git/`.
 
 ## 🧑‍💼 Panel Admin
 
-15 modul, semuanya hidup dengan data seed:
+20 modul, semuanya hidup dengan data seed:
 
 | Menu | Isi |
 |---|---|
@@ -343,10 +375,15 @@ SQLite, `data/uploads/`, `data/logs/`, `data/cache/`, `.git/`.
 | Jamaah | CRUD + pencarian + detail (dokumen 6 jenis, riwayat booking) |
 | Paket | CRUD multibahasa (ID/EN/AR), hotel, maskapai, harga |
 | Keberangkatan | CRUD kloter, kapasitas vs terisi, sisa kursi otomatis |
+| Operasional ⭐ Batch 1 | Hub checklist dokumen · papan kesiapan · manifest berversi · CSV kloter |
 | Booking | Multi-jamaah, agen, diskon, nilai otomatis, detail lengkap |
-| Invoice | Terbitkan dari booking + faktur siap cetak/PDF |
+| Invoice | Terbitkan dari booking + faktur siap cetak/PDF + **editor garis multi-baris (Batch 2)** |
 | Pembayaran | Catat + **rekonsiliasi otomatis** (alokasi, status, komisi) |
 | Jurnal Umum | Posting double-entry — sistem **menolak** jurnal timpang |
+| Buku Besar ⭐ Batch 2 | General ledger + buku per akun (saldo berjalan) + filter + CSV |
+| Kurs & Revaluasi ⭐ Batch 2 | Kurs manual terdokumentasi + revaluasi PO valas + riwayat |
+| Fee Pembayaran ⭐ Batch 2 | Aturan fee per channel + kalkulator + toggle |
+| Anomali ⭐ Batch 2 | Pindai 6 pola + tinjauan manusia (ditinjau/diabaikan) |
 | Agen | 3 mode komisi, PPh 23, target tahunan |
 | Komisi | Daftar terakrual → tandai dibayar |
 | Audit Trail | Semua event + verifikasi rantai hash |
@@ -416,7 +453,7 @@ Dari fondasi (selesai) menuju super web app penuh — detail tiap batch:
 |---|---|---|
 | 0 | Fondasi PHP + 85 tabel + admin inti + deploy | ✅ **v1.0.0** |
 | 1 | Operasional harian dalam (dokumen, readiness board, manifest, CSV) | ✅ **v1.1.0** |
-| 2 | Keuangan menyeluruh (buku besar, kurs, revaluasi, anomali) | ⏳ |
+| 2 | Keuangan menyeluruh (buku besar, kurs, revaluasi, anomali) | ✅ **v1.2.0** |
 | 3 | Rooming, bus & bagasi QR | ⏳ |
 | 4 | Agen power up (tiered, downline, PPh 23) | ⏳ |
 | 5 | Vault dokumen + supplier 3-way match | ⏳ |
@@ -441,7 +478,7 @@ mhutu-php/
 ├── .github/workflows/ci.yml # lint PHP + smoke test SQLite
 ├── .htaccess                # keamanan + pretty URL
 ├── index.php                # front controller storefront
-├── admin/                   # panel admin (index + layout + 22 view, termasuk 4 modul Operasional)
+├── admin/                   # panel admin (index + layout + 40 view, termasuk Operasional & Keuangan Batch 2)
 ├── api/index.php            # REST JSON
 ├── app/
 │   ├── bootstrap.php        # config · session · DB · i18n · auto-install
@@ -563,7 +600,7 @@ Setiap perubahan penting dicatat di [CHANGELOG.md](CHANGELOG.md).
 
 ### 🕋 Dibangun dengan niat yang benar, untuk amanah yang bisa dibuktikan
 
-**MHUTU v1.1.0 — MANIFEST BAROKAH** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
+**MHUTU v1.2.0 — MIZAN EMAS** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
 
 *One language. One server. One click. Zero drama.*
 
@@ -582,12 +619,15 @@ blueprint into **85 MySQL/SQLite tables**. Highlights:
 - **Tamper-evident audit trail** — chained SHA-256 hashes, live integrity verification
 - **True double-entry finance** — unbalanced journals are rejected; trial balance & P&L derive from journals
 - **Versioned compliance engine** — jurisdiction, issuer, effective & review dates
-- **17 modules**: pilgrims, packages, departures (kloter), **daily operations (v1.1.0:
+- **21 modules**: pilgrims, packages, departures (kloter), **daily operations (v1.1.0:
   document checklist matrix, readiness board with hard blockers, versioned departure
   manifest with SHA-256 checksum & auto conflict detection, CSV export)**, bookings,
-  invoices & print, payment reconciliation, double-entry journals, agents & commissions,
-  audit trail, user security, public pilgrim portal, REST API, SaaS multi-tenant foundation,
-  warehouse/supplier schema, HRIS schema, compliance schema
+  invoices & print + **multi-line invoice editor (v1.2.0)**, payment reconciliation,
+  double-entry journals, **general ledger with running balance per account,
+  documented manual FX rates & revaluation with auto journal, payment-channel fee
+  schedules with instant calculator, deterministic 6-pattern anomaly detection (v1.2.0)**,
+  agents & commissions, audit trail, user security, public pilgrim portal, REST API,
+  SaaS multi-tenant foundation, warehouse/supplier schema, HRIS schema, compliance schema
 - **Legal identity**: developed & operated by **PT MHUTU GLOBAL SISTEM**; official MoU
   with **muhdin.id** serving all members end-to-end; designated system for **arofahajj.com**
 - **cPanel Git 1-click deploy** with release archives and instant rollback
@@ -606,7 +646,7 @@ no npm, no composer, no DevOps. Full guide: [docs/PANDUAN-CPANEL-GIT.md](docs/PA
 - **سجل تدقيق مضاد للتلاعب** بسلاسل هاش SHA-256 مع تحقق حي من السلامة
 - **محاسبة قيد مزدوج حقيقية** — يرفض النظام القيود غير المتوازنة
 - **محرك امتثال موثّق بالإصدارات** (الاختصاص، الجهة المصدرة، تواريخ السريان والمراجعة)
-- **17 وحدة**: الحجاج، الباقات، الرحلات، **العمليات اليومية (v1.1.0: قائمة الوثائق، لوحة الجاهزية، بيان الإقلاع الإصداري مع تشيكسم SHA-256 وكشف التعارضات التلقائي، تصدير CSV)**، الحجوزات، الفواتير، التسوية، القيود المزدوجة،
+- **21 وحدة**: الحجاج، الباقات، الرحلات، **العمليات اليومية (v1.1.0: قائمة الوثائق، لوحة الجاهزية، بيان الإقلاع الإصداري مع تشيكسم SHA-256 وكشف التعارضات التلقائي، تصدير CSV)**، الحجوزات، الفواتير + **محرر بنود متعدد (v1.2.0)**، التسوية، القيود المزدوجة، **دفتر الأستاذ العام برصيد جارٍ، أسعار صرف يدوية موثقة وإعادة تقييم بقيود تلقائية، جداول رسوم قنوات الدفع مع حاسبة فورية، كشف شذوذ حتمي بستة أنماط (v1.2.0)**،
   الوكلاء والعمولات، سجل التدقيق، الأمان، بوابة الحاج، REST API، أساس SaaS متعدد المستأجرين
 - **الهوية القانونية**: تطوير وتشغيل **PT MHUTU GLOBAL SISTEM**؛ مذكرة تفاهم رسمية مع **muhdin.id** لخدمة جميع الأعضاء من المنبع إلى المصلب؛ النظام المعتمد لـ **arofahajj.com**
 - **نشر بنقرة واحدة عبر cPanel Git** مع أرشيف الإصدارات والتراجع الفوري

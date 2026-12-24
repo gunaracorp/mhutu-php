@@ -51,6 +51,74 @@ function migrations_list(): array
                 return 'identitas legal + ' . $n . ' setting disinkronkan';
             },
         ],
+        [
+            'mid'  => '0003_batch2_keuangan',
+            'note' => 'Batch 2 keuangan menyeluruh: fee_schedules bentuk blueprint, seed kurs SAR/USD & fee channel',
+            'run'  => function (): string {
+                $pdo = db();
+                // fee_schedules v1.0 berbentuk lama (name/appliesTo/amount) dan BELUM PERNAH dipakai UI —
+                // jika masih bentuk lama, buang lalu biarkan install_schema membuat bentuk blueprint
+                // (channel + feeBps + fixedFeeAmount + settlementDays).
+                $isMysql = (cfg()['db']['driver'] ?? 'mysql') === 'mysql';
+                try {
+                    $names = [];
+                    if ($isMysql) {
+                        $names = array_map(static fn($r) => $r['Field'], $pdo->query('SHOW COLUMNS FROM fee_schedules')->fetchAll());
+                    } else {
+                        $names = array_map(static fn($c) => $c['name'], $pdo->query('PRAGMA table_info(fee_schedules)')->fetchAll());
+                    }
+                    if (in_array('name', $names, true)) {
+                        $pdo->exec('DROP TABLE fee_schedules');
+                        install_schema();
+                    }
+                } catch (Throwable) {
+                    install_schema(); // tabel belum ada sama sekali → buat
+                }
+                // Seed kurs manual awal (hanya bila tabel fx_rates masih kosong)
+                $n = $pdo->query('SELECT COUNT(*) c FROM fx_rates')->fetch()['c'];
+                if ((int)$n === 0) {
+                    $st = $pdo->prepare('INSERT INTO fx_rates (tenantId, currency, rateToIdr, asOf, source, createdAt) VALUES (?,?,?,?,?,?)');
+                    $today = date('Y-m-d');
+                    $now = date('Y-m-d H:i:s');
+                    $st->execute([1, 'SAR', 4300, $today, 'manual_terdokumentasi (seed awal — WAJIB diganti kurs resmi berdokumen)', $now]);
+                    $st->execute([1, 'USD', 15800, $today, 'manual_terdokumentasi (seed awal — WAJIB diganti kurs resmi berdokumen)', $now]);
+                }
+                // Seed fee channel pembayaran standar (hanya bila kosong)
+                $nf = $pdo->query('SELECT COUNT(*) c FROM fee_schedules')->fetch()['c'];
+                if ((int)$nf === 0) {
+                    $st = $pdo->prepare('INSERT INTO fee_schedules (tenantId, channel, feeBps, fixedFeeAmount, settlementDays, active) VALUES (?,?,?,?,?,?)');
+                    foreach ([
+                        ['transfer_bca', 0, 0, 1],
+                        ['va_mandiri', 0, 4000, 1],
+                        ['va_bni', 0, 4000, 1],
+                        ['tunai', 0, 0, 0],
+                        ['gateway', 290, 2500, 2],
+                    ] as [$ch, $bps, $fix, $days]) {
+                        $st->execute([1, $ch, $bps, $fix, $days, 1]);
+                    }
+                }
+                // Seed 2 PO valas terbuka (demo revaluasi) — hanya bila tabel masih kosong.
+                // seed_data() dipanggil dulu (idempoten) karena migrasi berjalan SEBELUM
+                // self-heal seeding bootstrap — supplier demo harus sudah ada.
+                $no = $pdo->query('SELECT COUNT(*) c FROM supplier_orders')->fetch()['c'];
+                if ((int)$no === 0) {
+                    try {
+                        seed_data();
+                    } catch (Throwable $e) {
+                        error_log('[MHUTU] seed_data dalam migrasi 0003 gagal: ' . $e->getMessage());
+                    }
+                    $sid1 = (int)($pdo->query("SELECT id FROM suppliers WHERE code='SUP-001'")->fetch()['id'] ?? 0);
+                    $sid3 = (int)($pdo->query("SELECT id FROM suppliers WHERE code='SUP-003'")->fetch()['id'] ?? 0);
+                    if ($sid1 > 0 && $sid3 > 0) {
+                        $st = $pdo->prepare('INSERT INTO supplier_orders (publicId, tenantId, supplierId, departureId, number, serviceDesc, currency, amount, rateToIdr, status, promisedAt, fulfilledAt, evidenceNote, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+                        $now = date('Y-m-d H:i:s');
+                        $st->execute(['po_seed_1', 1, $sid1, null, 'PO-2026-0001', 'Paket hotel Makkah kloter demo (PO valas untuk uji revaluasi)', 'SAR', 250000, 4250, 'confirmed', null, null, 'PO demo Batch 2 — kurs tertimbang Rp4.250', $now, $now]);
+                        $st->execute(['po_seed_2', 1, $sid3, null, 'PO-2026-0002', 'Kargo perlengkapan jamaah (PO valas untuk uji revaluasi)', 'USD', 30000, 15500, 'sent', null, null, 'PO demo Batch 2 — kurs tertimbang Rp15.500', $now, $now]);
+                    }
+                }
+                return 'fee_schedules bentuk blueprint + seed kurs SAR/USD + 5 channel fee + 2 PO valas demo';
+            },
+        ],
     ];
 }
 

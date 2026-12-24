@@ -52,4 +52,7 @@
 
   <p class="hint" style="margin-top:26px">Dokumen dihasilkan MHUTU v<?= MHUTU_VERSION ?> pada <?= e(date('d-m-Y H:i')) ?> WIB. Pembayaran via transfer terverifikasi sistem rekonsiliasi.</p>
   <button class="btn no-print" style="margin-top:14px" onclick="window.print()">Cetak / Simpan PDF</button>
+  <?php if ($inv['status'] === 'issued' && (int)($paid ?? 0) === 0): ?>
+    <a class="btn btn-ghost no-print" style="margin-top:14px;margin-inline-start:8px" href="<?= e(admin_url('/invoice/' . (int)$inv['id'] . '/edit')) ?>">Edit Garis Invoice</a>
+  <?php endif; ?>
 </div>

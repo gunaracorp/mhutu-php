@@ -80,7 +80,7 @@ function mhutu_tables(): array
         'accounts' => ['id ID', 'tenantId I', 'code S', 'name S', 'category S', 'normalBalance S', 'active B'],
         'fx_rates' => ['id ID', 'tenantId I', 'currency S', 'rateToIdr I', 'asOf S', 'source SN', 'createdAt S'],
         'revaluation_runs' => ['id ID', 'publicId S UNI', 'tenantId I', 'label S', 'asOf S', 'status S', 'gainLossAmount I', 'journalRef SN', 'createdByName SN', 'createdAt S'],
-        'fee_schedules' => ['id ID', 'tenantId I', 'name S', 'appliesTo SN', 'amount I', 'currency S', 'active B'],
+        'fee_schedules' => ['id ID', 'tenantId I', 'channel S', 'feeBps I', 'fixedFeeAmount I', 'settlementDays I', 'active B'],
         'anomaly_flags' => ['id ID', 'tenantId I', 'kind S', 'severity S', 'refType SN', 'refId SN', 'detail TN', 'status S', 'resolvedBy SN', 'resolvedAt SN', 'createdAt S'],
 
         // ═══ SUPPLIER, PO & GUDANG (3-WAY MATCH) ═══

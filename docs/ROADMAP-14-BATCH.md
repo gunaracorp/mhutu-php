@@ -30,12 +30,24 @@ Legenda status: **DONE** · 🔄 berjalan · ⏳ terjadwal
       arofahajj.com) + migrasi 0002 + perbaikan runtime render() `.php` dobel
 - [x] Uji end-to-end SQLite + PHP 8.2: 29 PASS / 0 FAIL
 
-## Batch 2 — Keuangan Menyeluruh (2 minggu) ⏳
-- [ ] Buku besar & buku per akun dari journal_lines
-- [ ] Invoice multi-line editor (invoice_lines sudah ada)
-- [ ] Recurring fee schedule (fee_schedules)
-- [ ] Kurs SAR/USD manual + revaluasi (fx_rates, revaluation_runs)
-- [ ] Deteksi anomali dasar (anomaly_flags): pembayaran ganda, selisih kurs
+## Batch 2 — Keuangan Menyeluruh (v1.2.0 — MIZAN EMAS) — **DONE**
+- [x] Buku besar & buku per akun dari journal_lines — general ledger kronologis
+      (filter akun/periode/kata kunci), ekspor CSV berversi audit, buku per akun
+      dengan saldo awal + saldo berjalan sesuai saldo normal (D/K)
+- [x] Invoice multi-line editor (invoice_lines) — uraian/qty/harga per baris,
+      pajak & diskon, rekomputasi total transaksional, invoice terbayar terkunci
+- [x] Recurring fee schedule (fee_schedules) — reshape ke bentuk blueprint:
+      channel + feeBps + fixedFeeAmount + settlementDays, kalkulator instan,
+      toggle aktif, seed 5 kanal standar
+- [x] Kurs SAR/USD manual + revaluasi (fx_rates, revaluation_runs) — kurs manual
+      terdokumentasi (sumber wajib), eksposur PO valas terbuka (kurs tertimbang),
+      revaluasi 1-klik → jurnal otomatis seimbang, kurs PO terkunci (idempoten),
+      riwayat revaluasi lengkap
+- [x] Deteksi anomali dasar (anomaly_flags) — 6 pola deterministik: pembayaran
+      ganda, overpayment, lompatan kurs, kurs PO meleset, invoice jatuh tempo,
+      jurnal timpang; dedupe + alur tinjauan manusia (terbuka→ditinjau/diabaikan)
+- [x] Migrasi formal 0003_batch2_keuangan + 13 aksi audit baru
+- [x] Uji end-to-end SQLite + PHP 8.2: Batch 2 = 50 PASS / 0 FAIL; regresi Batch 1 = 29 PASS / 0 FAIL
 
 ## Batch 3 — Rooming, Bus & Bagasi (2 minggu) ⏳
 - [ ] UI rooming (room_assignments) + deteksi bentrok kapasitas

@@ -534,6 +534,47 @@ if ($route === '/invoice/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
+/* ---------- EDIT GARIS INVOICE (Batch 2 — multi-baris) ---------- */
+if (preg_match('~^/invoice/(\d+)/edit$~', $route, $m) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $ed = invoice_editable((int)$m[1]);
+    if (!$ed['ok']) {
+        admin_render('invoice-edit.php', ['denied' => $ed['reason'], 'inv' => null, 'lines' => [], 'title' => 'Edit Invoice']);
+        exit;
+    }
+    admin_render('invoice-edit.php', [
+        'inv' => $ed['inv'],
+        'lines' => invoice_lines((int)$m[1]),
+        'paid' => $ed['paid'],
+        'denied' => null,
+        'title' => 'Edit Garis Invoice — ' . $ed['inv']['number'],
+    ]);
+    exit;
+}
+
+if ($route === '/invoice/edit/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $invId = (int)($_POST['invId'] ?? 0);
+    $ed = invoice_editable($invId);
+    if (!$ed['ok']) {
+        header('Location: ' . admin_url('/invoice/' . $invId . '/edit'));
+        exit;
+    }
+    $res = invoice_lines_replace($invId, (array)($_POST['description'] ?? []), (array)($_POST['quantity'] ?? []), (array)($_POST['unitPrice'] ?? []));
+    if (is_string($res)) {
+        admin_render('invoice-edit.php', [
+            'inv' => $ed['inv'],
+            'lines' => invoice_lines($invId),
+            'paid' => $ed['paid'],
+            'denied' => null,
+            'error' => $res,
+            'title' => 'Edit Garis Invoice — ' . $ed['inv']['number'],
+        ]);
+        exit;
+    }
+    header('Location: ' . admin_url('/invoice/' . $invId));
+    exit;
+}
+
 if (str_starts_with($route, '/invoice/')) {
     $id = (int)substr($route, 9);
     $inv = invoice_by_id($id);
@@ -614,6 +655,200 @@ if ($route === '/jurnal/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
     header('Location: ' . admin_url('/jurnal'));
+    exit;
+}
+
+/* ═══════════ BUKU BESAR (Batch 2) ═══════════ */
+if ($route === '/bukubesar/export' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $f = ledger_filters();
+    $rows = ledger_rows($f, 5000);
+    $out = fopen('php://temp', 'r+');
+    fwrite($out, "\xEF\xBB\xBF"); // BOM UTF-8 untuk Excel Indonesia
+    fputcsv($out, ['Tanggal', 'Nomor Jurnal', 'Uraian', 'Kode Akun', 'Nama Akun', 'Debit', 'Credit'], ';');
+    foreach ($rows as $r) {
+        fputcsv($out, [$r['entryDate'], $r['entryNo'], $r['memo'], $r['accountCode'], $r['accountName'], (int)$r['debit'], (int)$r['credit']], ';');
+    }
+    rewind($out);
+    $csv = stream_get_contents($out) ?: '';
+    fclose($out);
+    audit('BUKUBESAR_EXPORT', 'JournalLine', null, count($rows) . ' baris diekspor');
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="buku-besar-' . date('Ymd-His') . '.csv"');
+    header('Content-Length: ' . strlen($csv));
+    echo $csv;
+    exit;
+}
+
+if ($route === '/bukubesar/akun' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    header('Location: ' . admin_url('/bukubesar'));
+    exit;
+}
+
+if (preg_match('~^/bukubesar/akun/([A-Z0-9\-]+)$~', $route, $m) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $code = (string)$m[1];
+    $acc = accounts_map()[$code] ?? null;
+    if (!$acc) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Akun tidak ditemukan']);
+        exit;
+    }
+    $f = ledger_filters();
+    $rows = ledger_rows(['akun' => $code, 'from' => $f['from'], 'to' => $f['to'], 'q' => $f['q']], 800);
+    $opening = ledger_opening($code, $f['from']);
+    $saldo = $opening;
+    $isDebit = ($acc['normalBalance'] ?? 'D') === 'D';
+    foreach ($rows as &$r) {
+        $saldo += ((int)$r['debit'] - (int)$r['credit']) * ($isDebit ? 1 : -1);
+        $r['saldo'] = $saldo;
+    }
+    unset($r);
+    admin_render('bukubesar-akun.php', [
+        'acc' => $acc, 'rows' => $rows, 'opening' => $opening,
+        'f' => $f, 'saldoAkhir' => $saldo, 'title' => 'Buku Akun ' . $acc['code'],
+    ]);
+    exit;
+}
+
+if ($route === '/bukubesar') {
+    $f = ledger_filters();
+    $rows = ledger_rows($f);
+    $totD = array_sum(array_map(static fn($r) => (int)$r['debit'], $rows));
+    $totC = array_sum(array_map(static fn($r) => (int)$r['credit'], $rows));
+    admin_render('bukubesar.php', [
+        'rows' => $rows, 'f' => $f, 'accounts' => accounts_map(),
+        'totD' => $totD, 'totC' => $totC, 'title' => 'Buku Besar',
+    ]);
+    exit;
+}
+
+/* ═══════════ KURS & REVALUASI (Batch 2) ═══════════ */
+if ($route === '/kurs/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $rate = (int)round((float)str_replace(['.', ','], '', (string)($_POST['rateToIdr'] ?? '0')));
+    $res = fx_rate_save((string)($_POST['currency'] ?? ''), $rate, trim((string)($_POST['asOf'] ?? '')), trim((string)($_POST['note'] ?? '')));
+    $qs = is_string($res) ? '?err=' . rawurlencode($res) : '?saved=1';
+    header('Location: ' . admin_url('/kurs' . $qs));
+    exit;
+}
+
+if ($route === '/kurs/reval' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $res = reval_run((string)($_POST['currency'] ?? ''), trim((string)($_POST['asOf'] ?? date('Y-m-d'))), trim((string)($_POST['label'] ?? '')));
+    if (is_string($res)) {
+        header('Location: ' . admin_url('/kurs?rerr=' . rawurlencode($res)));
+    } else {
+        header('Location: ' . admin_url('/kurs?rok=' . rawurlencode(($res['gainLoss'] > 0 ? 'RUGI ' : 'LABA ') . money(abs($res['gainLoss'])) . ' — jurnal ' . $res['journal'])));
+    }
+    exit;
+}
+
+if ($route === '/kurs') {
+    admin_render('kurs.php', [
+        'rates' => fx_rates_all(),
+        'runs' => revaluation_runs_all(),
+        'exposure' => reval_exposure(),
+        'saved' => isset($_GET['saved']),
+        'err' => (string)($_GET['err'] ?? ''),
+        'rerr' => (string)($_GET['rerr'] ?? ''),
+        'rok' => (string)($_GET['rok'] ?? ''),
+        'title' => 'Kurs & Revaluasi Valas',
+    ]);
+    exit;
+}
+
+/* ═══════════ FEE CHANNEL PEMBAYARAN (Batch 2) ═══════════ */
+if ($route === '/fee/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $bps = (int)($_POST['feeBps'] ?? 0);
+    $fix = (int)round((float)str_replace(['.', ','], '', (string)($_POST['fixedFeeAmount'] ?? '0')));
+    $res = fee_schedule_save((int)($_POST['id'] ?? 0), (string)($_POST['channel'] ?? ''), $bps, $fix, (int)($_POST['settlementDays'] ?? 1), !empty($_POST['active']));
+    if (is_string($res)) {
+        $row = (int)($_POST['id'] ?? 0) ? fee_schedule_by_id((int)$_POST['id']) : null;
+        admin_render('fee-form.php', ['row' => $row, 'error' => $res, 'old' => $_POST, 'title' => 'Aturan Fee']);
+        exit;
+    }
+    header('Location: ' . admin_url('/fee?saved=1'));
+    exit;
+}
+
+if ($route === '/fee/toggle' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $id = (int)($_POST['id'] ?? 0);
+    $row = fee_schedule_by_id($id);
+    if ($row) {
+        $newState = (int)$row['active'] ? 0 : 1;
+        db()->prepare('UPDATE fee_schedules SET active=? WHERE id=?')->execute([$newState, $id]);
+        audit('FEE_TOGGLE', 'FeeSchedule', $id, $row['channel'] . ' → ' . ($newState ? 'aktif' : 'nonaktif'));
+    }
+    header('Location: ' . admin_url('/fee'));
+    exit;
+}
+
+if ($route === '/fee/new') {
+    admin_render('fee-form.php', ['row' => null, 'error' => null, 'old' => [], 'title' => 'Aturan Fee Baru']);
+    exit;
+}
+
+if (preg_match('~^/fee/edit/(\d+)$~', $route, $m)) {
+    $row = fee_schedule_by_id((int)$m[1]);
+    if (!$row) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Aturan fee tidak ditemukan']);
+        exit;
+    }
+    admin_render('fee-form.php', ['row' => $row, 'error' => null, 'old' => [], 'title' => 'Ubah Fee ' . $row['channel']]);
+    exit;
+}
+
+if ($route === '/fee/kalkulator') {
+    $feeId = (int)($_GET['feeId'] ?? 0);
+    $amount = (int)round((float)str_replace(['.', ','], '', (string)($_GET['amount'] ?? '0')));
+    $fee = fee_schedule_by_id($feeId);
+    $hasil = $fee && $amount > 0 ? fee_calc((int)$fee['feeBps'], (int)$fee['fixedFeeAmount'], $amount) : null;
+    admin_render('fee-form.php', ['row' => $fee, 'error' => null, 'old' => [], 'calc' => $hasil, 'calcAmount' => $amount, 'title' => 'Kalkulator Fee — ' . ($fee['channel'] ?? ''), 'kalkulator' => true]);
+    exit;
+}
+
+if ($route === '/fee') {
+    $amts = [];
+    foreach (fee_schedules_all() as $fs) {
+        $amts[(int)$fs['id']] = fee_calc((int)$fs['feeBps'], (int)$fs['fixedFeeAmount'], 10000000); // contoh Rp10 jt
+    }
+    admin_render('fee-list.php', ['rows' => fee_schedules_all(), 'contoh' => $amts, 'saved' => isset($_GET['saved']), 'title' => 'Fee Channel Pembayaran']);
+    exit;
+}
+
+/* ═══════════ DETEKSI ANOMALI (Batch 2) ═══════════ */
+if ($route === '/anomali/scan' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $res = anomaly_scan();
+    header('Location: ' . admin_url('/anomali?scanned=' . $res['new']));
+    exit;
+}
+
+if ($route === '/anomali/resolve' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    anomaly_resolve((int)($_POST['id'] ?? 0), (string)($_POST['status'] ?? 'ditinjau'));
+    header('Location: ' . admin_url('/anomali'));
+    exit;
+}
+
+if ($route === '/anomali') {
+    $f = ['status' => (string)($_GET['status'] ?? ''), 'sev' => (string)($_GET['sev'] ?? '')];
+    $counts = ['terbuka' => 0, 'ditinjau' => 0, 'diabaikan' => 0, 'tinggi' => 0];
+    foreach (db()->query('SELECT status, severity, COUNT(*) c FROM anomaly_flags GROUP BY status, severity')->fetchAll() as $r) {
+        if (isset($counts[$r['status']])) {
+            $counts[$r['status']] += (int)$r['c'];
+        }
+        if ($r['status'] === 'terbuka' && $r['severity'] === 'tinggi') {
+            $counts['tinggi'] += (int)$r['c'];
+        }
+    }
+    admin_render('anomali.php', [
+        'data' => anomaly_flags_admin($f, pg()), 'f' => $f, 'counts' => $counts,
+        'scanned' => isset($_GET['scanned']) ? (int)$_GET['scanned'] : null,
+        'title' => 'Deteksi Anomali',
+    ]);
     exit;
 }
 
