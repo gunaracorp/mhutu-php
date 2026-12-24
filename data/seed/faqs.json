@@ -1,0 +1,51 @@
+[
+  {
+    "q_id": "Apakah MHUTU cocok untuk travel yang masih kecil?",
+    "a_id": "Sangat cocok. Paket Basic dirancang untuk tim hingga 5 orang dengan 100 booking per bulan. Anda bisa mulai kecil lalu naik ke Pro/Enterprise saat cabang dan agen bertambah — datanya tidak perlu dimigrasi ulang.",
+    "q_en": "Is MHUTU suitable for small agencies?",
+    "a_en": "Absolutely. The Basic plan supports teams of 5 with 100 bookings per month. Scale up later without any data migration."
+  },
+  {
+    "q_id": "Apa itu audit trail tamper-evident dan mengapa penting?",
+    "a_id": "Setiap perubahan data penting dicatat dengan hash SHA-256 yang dirantai: baris berikutnya berisi hash baris sebelumnya. Bila seseorang mengubah atau menghapus catatan lama langsung di database, rantai langsung terputus dan terdeteksi di menu Audit Trail. Ini bukti kuat bagi auditor, investor, maupun pemegang saham.",
+    "q_en": "What is a tamper-evident audit trail and why does it matter?",
+    "a_id_note": "",
+    "a_en": "Every critical change is recorded with chained SHA-256 hashes. Editing or deleting old records directly in the database breaks the chain and is instantly flagged in the Audit Trail page."
+  },
+  {
+    "q_id": "Apakah keuangan MHUTU sesuai prinsip akuntansi?",
+    "a_id": "Ya. MHUTU memakai double-entry bookkeeping: setiap transaksi punya debit dan credit yang wajib seimbang. Neraca saldo dan laba-rugi dihitung langsung dari jurnal, sehingga angka tidak bisa dimanipulasi lewat pengeditan manual.",
+    "q_en": "Does MHUTU follow accounting principles?",
+    "a_en": "Yes. MHUTU uses double-entry bookkeeping with mandatory balanced debit/credit. Trial balance and P&L are computed directly from journals."
+  },
+  {
+    "q_id": "Bagaimana cara update aplikasi di hosting?",
+    "a_id": "Cukup sekali konfigurasi Git Version Control di cPanel. Setiap kali Anda (atau tim developer) menarik perubahan di cPanel, sistem otomatis menyalin versi baru ke public_html dengan arsip rilis dan rollback 1-klik. Panduan lengkap: docs/PANDUAN-CPANEL-GIT.md.",
+    "q_en": "How do I update the app on hosting?",
+    "a_en": "Configure Git Version Control in cPanel once. Pulling changes auto-deploys to public_html with release archives and 1-click rollback."
+  },
+  {
+    "q_id": "Apakah data jamaah aman?",
+    "a_id": "MHUTU menerapkan prinsip privasi: nomor paspor disimpan ter-mask, akses admin berthrottle, semua sesi tercatat, dan portal jamaah hanya mencocokkan 4 digit terakhir telepon. Ke depan (roadmap Batch 11-12): MFA TOTP, arsip audit, dan vault dokumen dengan hash SHA-256.",
+    "q_en": "Is pilgrim data safe?",
+    "a_en": "MHUTU applies privacy principles: masked passport numbers, throttled admin access, recorded sessions, and a minimal-data portal. MFA TOTP and hashed document vault are on the roadmap."
+  },
+  {
+    "q_id": "Bisakah digunakan untuk haji khusus dan umrah sekaligus?",
+    "a_id": "Bisa. Tipe paket mencakup umrah, umrah_plus, umrah_vip, dan haji_khusus. Kloter, readiness, rooming, bus, dan manifest bekerja sama untuk semua tipe.",
+    "q_en": "Does it support both special hajj and umrah?",
+    "a_en": "Yes. Package types cover umrah, umrah_plus, umrah_vip, and haji_khusus with shared workflows."
+  },
+  {
+    "q_id": "Apakah mendukung bahasa Arab?",
+    "a_id": "Ya, antarmuka tersedia dalam Indonesia, English, dan العربية dengan dukungan RTL penuh — berguna untuk staf di Makkah/Madinah atau mitra Saudi.",
+    "q_en": "Is Arabic supported?",
+    "a_en": "Yes — Indonesian, English, and Arabic with full RTL support."
+  },
+  {
+    "q_id": "Apa saja persyaratan hosting?",
+    "a_id": "PHP 8.1+ (disarankan 8.2), MySQL/MariaDB, ekstensi PDO + mbstring. Semua shared hosting cPanel standar sudah memenuhi. Tidak perlu Node.js, tidak perlu npm, tidak perlu composer.",
+    "q_en": "What are the hosting requirements?",
+    "a_en": "PHP 8.1+ (8.2 recommended), MySQL/MariaDB, PDO + mbstring. Any standard cPanel shared hosting qualifies. No Node.js, npm, or composer needed."
+  }
+]
