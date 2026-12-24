@@ -33,7 +33,7 @@
     </div>
   </div>
   <div class="footer-bottom">
-    <span>&copy; <?= date('Y') ?> <?= e(setting('site_name')) ?> — <?= e(t('footer_rights')) ?></span>
+    <span>&copy; <?= date('Y') ?> <?= e(setting('site_name')) ?> — <?= e(t('footer_legal')) ?> — <?= e(t('footer_rights')) ?></span>
     <span>MHUTU v<?= MHUTU_VERSION ?> · PHP <?= PHP_VERSION ?> · <?= e(db_driver()) ?></span>
   </div>
 </footer>

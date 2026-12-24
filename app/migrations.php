@@ -24,6 +24,33 @@ function migrations_list(): array
                 return 'schema dasar tersinkron';
             },
         ],
+        [
+            'mid'  => '0002_batch1_operasional_identity',
+            'note' => 'Batch 1 (checklist, readiness, manifest, CSV) + identitas legal PT MHUTU GLOBAL SISTEM',
+            'run'  => function (): string {
+                install_schema(); // sinkronkan schema (semua tabel Batch 1 sudah ada sejak baseline)
+                // Upgrade teks identitas bawaan HANYA bila masih persis nilai lama v1.0.0
+                // (instalasi yang sudah dikustomisasi tidak disentuh).
+                $upgrade = [
+                    'site_long'   => ['Manajemen Haji & Umrah Terpadu Terpercaya', 'Manajemen Haji dan Umrah Terpadu'],
+                    'seo_suffix'  => ['MHUTU — Manajemen Haji & Umrah Terpadu Terpercaya', 'MHUTU — Manajemen Haji dan Umrah Terpadu'],
+                    'office_name' => ['MHUTU Pusat', 'PT MHUTU GLOBAL SISTEM'],
+                ];
+                $n = 0;
+                foreach ($upgrade as $k => [$old, $new]) {
+                    if (setting($k) === $old) {
+                        save_setting($k, $new);
+                        $n++;
+                    }
+                }
+                // Key legalitas baru ditebalkan ke DB agar tampil konsisten di admin
+                foreach (['legal_entity', 'legal_desc', 'mou_partner', 'partner_arofah'] as $k) {
+                    save_setting($k, (string)default_settings()[$k]);
+                    $n++;
+                }
+                return 'identitas legal + ' . $n . ' setting disinkronkan';
+            },
+        ],
     ];
 }
 

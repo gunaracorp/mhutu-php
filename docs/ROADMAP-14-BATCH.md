@@ -18,11 +18,17 @@ Legenda status: **DONE** · 🔄 berjalan · ⏳ terjadwal
 - [x] Deployment cPanel Git (deploy/rollback 1-klik/autopull cron)
 - [x] CI lint PHP + smoke test SQLite di GitHub Actions
 
-## Batch 1 — Operasional Harian Dalam (2 minggu) 🔄
-- [ ] Checklist dokumen jamaah per kloter di UI (tabel document_items sudah ada)
-- [ ] Readiness board visual per keberangkatan (readiness_checks sudah ada)
-- [ ] Generator manifest v1 (manifest_versions + checksum SHA-256)
-- [ ] Export CSV jamaah per kloter (untuk bandara/hotel)
+## Batch 1 — Operasional Harian Dalam (v1.1.0 — MANIFEST BAROKAH) — **DONE**
+- [x] Checklist dokumen jamaah per kloter di UI — matriks jamaah × 6 jenis dokumen,
+      status per sel + SIMPAN SEKALIAN, baris dokumen dibuat otomatis bila belum ada
+- [x] Readiness board visual per keberangkatan — READY/AT RISK/BLOCKED, hard blocker,
+      banner SIAP BERANGKAT/BELUM SIAP, item kustom tambah/hapus, inisialisasi otomatis
+- [x] Generator manifest v1 — snapshot JSON + deteksi konflik otomatis (dokumen,
+      booking, paspor kedaluwarsa, hard blocker) + checksum SHA-256 + riwayat versi permanen
+- [x] Export CSV jamaah per kloter (bandara/hotel) — UTF-8 BOM, separator ;, audit unduhan
+- [x] Identitas legal: PT MHUTU GLOBAL SISTEM + seksi ekosistem 3 bahasa (MoU muhdin.id,
+      arofahajj.com) + migrasi 0002 + perbaikan runtime render() `.php` dobel
+- [x] Uji end-to-end SQLite + PHP 8.2: 29 PASS / 0 FAIL
 
 ## Batch 2 — Keuangan Menyeluruh (2 minggu) ⏳
 - [ ] Buku besar & buku per akun dari journal_lines

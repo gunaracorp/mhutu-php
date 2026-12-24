@@ -16,9 +16,9 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Jakarta');
 
 define('MHUTU_ROOT', dirname(__DIR__));
-define('MHUTU_VERSION', '1.0.0');
-define('MHUTU_CODENAME', 'KAABA EMAS');
-define('MHUTU_ASSET_VER', '1.0.0');
+define('MHUTU_VERSION', '1.1.0');
+define('MHUTU_CODENAME', 'MANIFEST BAROKAH');
+define('MHUTU_ASSET_VER', '1.1.0');
 define('MHUTU_LANGS', ['id', 'en', 'ar']);
 
 error_reporting(E_ALL);
@@ -191,18 +191,24 @@ function default_settings(): array
     return [
         // Identitas
         'site_name'        => 'MHUTU',
-        'site_long'        => 'Manajemen Haji & Umrah Terpadu Terpercaya',
+        'site_long'        => 'Manajemen Haji dan Umrah Terpadu',
         'tagline_id'       => 'Sistem Operasi Travel Haji & Umrah Indonesia',
         'tagline_en'       => "Indonesia's Hajj & Umrah Travel Operating System",
         'tagline_ar'       => 'نظام إدارة الحج والعمرة الإندونيسي',
         'site_url'         => 'https://mhutu.web.id',
-        'seo_suffix'       => 'MHUTU — Manajemen Haji & Umrah Terpadu Terpercaya',
-        'meta_default_id'  => 'MHUTU — super web app manajemen haji & umrah: kelola jamaah, paket, keberangkatan, keuangan double-entry, agen & komisi, audit trail bukti-audit tamper-evident dalam satu sistem PHP murni siap cPanel.',
-        'meta_default_en'  => 'MHUTU — the all-in-one hajj & umrah travel platform: pilgrims, packages, departures, double-entry finance, agents & commissions, tamper-evident audit trail. Pure PHP, cPanel ready.',
-        'meta_default_ar'  => 'إم إتش يو تي يو — منصة شاملة لإدارة الحج والعمرة: الحجاج والرحلات والمالية والوكلاء وسجل التدقيق المضاد للتلاعب. جاهز لـ cPanel.',
+        'seo_suffix'       => 'MHUTU — Manajemen Haji dan Umrah Terpadu',
+        'meta_default_id'  => 'MHUTU — super web app manajemen haji & umrah: kelola jamaah, paket, kloter, keuangan double-entry, agen & komisi, audit trail bukti-audit tamper-evident dalam satu sistem PHP murni siap cPanel. Dioperasikan PT MHUTU GLOBAL SISTEM.',
+        'meta_default_en'  => 'MHUTU — the all-in-one hajj & umrah travel platform: pilgrims, packages, departures, double-entry finance, agents & commissions, tamper-evident audit trail. Pure PHP, cPanel ready. Operated by PT MHUTU GLOBAL SISTEM.',
+        'meta_default_ar'  => 'إم إتش يو تي يو — منصة شاملة لإدارة الحج والعمرة: الحجاج والرحلات والمالية والوكلاء وسجل التدقيق المضاد للتلاعب. جاهز لـ cPanel — تديرها PT MHUTU GLOBAL SISTEM.',
+
+        // Legalitas & ekosistem
+        'legal_entity'     => 'PT MHUTU GLOBAL SISTEM',
+        'legal_desc'       => 'MHUTU — Manajemen Haji dan Umrah Terpadu — dikembangkan dan dioperasikan oleh PT MHUTU GLOBAL SISTEM.',
+        'mou_partner'      => 'muhdin.id',
+        'partner_arofah'   => 'arofahajj.com',
 
         // Kontak
-        'office_name'      => 'MHUTU Pusat',
+        'office_name'      => 'PT MHUTU GLOBAL SISTEM',
         'address'          => 'Jakarta, Indonesia',
         'phone'            => '+62 812-0000-0000',
         'wa_number'        => '6281200000000',

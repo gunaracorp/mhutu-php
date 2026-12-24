@@ -70,6 +70,7 @@ if ($path === '/api' || str_starts_with($path, '/api/')) {
 
 function render(string $view, array $vars = [], string $layout = 'layout'): void
 {
+    $view = preg_replace('~\.php$~', '', $view); // terima 'home' atau 'home.php'
     extract($vars, EXTR_SKIP);
     ob_start();
     require __DIR__ . '/views/' . $view . '.php';

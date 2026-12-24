@@ -544,6 +544,412 @@ function recent_audit(int $limit = 8): array
     }
 }
 
+/* ================= OPERASIONAL HARIAN (Batch 1) ================= */
+
+/** Jenis dokumen wajib yang dilacak sistem (urutan tampil di checklist). */
+function doc_types_required(): array
+{
+    return ['paspor', 'visa', 'foto_4x6', 'ktp', 'kartu_vaksin', 'buku_manasik'];
+}
+
+/** Label cantik jenis dokumen. */
+function doc_type_label(string $t): string
+{
+    return [
+        'paspor'        => 'Paspor',
+        'visa'          => 'Visa & Nusuk',
+        'foto_4x6'      => 'Foto 4x6',
+        'ktp'           => 'KTP',
+        'kartu_vaksin'  => 'Kartu Vaksin',
+        'buku_manasik'  => 'Buku Manasik',
+    ][$t] ?? ucfirst($t);
+}
+
+/** Detail kloter + info paket untuk halaman operasional. */
+function departure_by_id(int $id): ?array
+{
+    $st = db()->prepare(
+        "SELECT d.*, p.code AS pkgCode, p.name AS pkgName, p.hotelMakkah, p.hotelMadinah, p.airline, p.durationDays
+         FROM departures d LEFT JOIN packages p ON p.id=d.packageId
+         WHERE d.id=? LIMIT 1"
+    );
+    $st->execute([$id]);
+    $r = $st->fetch();
+    return $r ?: null;
+}
+
+/** Seluruh jamaah dalam satu kloter (via booking — semua status, diberi flag). */
+function departure_pilgrims(int $depId): array
+{
+    $st = db()->prepare(
+        "SELECT bp.id AS bpId, bp.passengerType, bp.priceAmount,
+                b.id AS bookingId, b.code AS bookingCode, b.status AS bookingStatus, b.netAmount,
+                a.displayName AS agentName, a.code AS agentCode,
+                pl.id, pl.fullName, pl.gender, pl.birthDate, pl.phone, pl.email,
+                pl.passportMasked, pl.passportExpiry, pl.recordStatus
+         FROM bookings b
+         JOIN booking_pilgrims bp ON bp.bookingId=b.id
+         JOIN pilgrims pl ON pl.id=bp.pilgrimId
+         LEFT JOIN agents a ON a.id=b.agentId
+         WHERE b.departureId=?
+         ORDER BY b.id ASC, pl.id ASC"
+    );
+    $st->execute([$depId]);
+    return $st->fetchAll();
+}
+
+/** Baris dokumen milik seluruh jamaah kloter (keyed pilgrimId). */
+function departure_docs(int $depId): array
+{
+    $st = db()->prepare(
+        "SELECT di.* FROM document_items di
+         JOIN booking_pilgrims bp ON bp.pilgrimId=di.pilgrimId
+         JOIN bookings b ON b.id=bp.bookingId
+         WHERE b.departureId=?"
+    );
+    $st->execute([$depId]);
+    $out = [];
+    foreach ($st->fetchAll() as $r) {
+        $out[(int)$r['pilgrimId']][] = $r;
+    }
+    return $out;
+}
+
+/** Ringkasan operasional satu kloter untuk halaman hub. */
+function operasional_summary(int $depId): array
+{
+    $pl = departure_pilgrims($depId);
+    $docs = departure_docs($depId);
+    $req = doc_types_required();
+    $need = max(1, count($pl) * count($req));
+    $verified = 0;
+    $have = 0;
+    foreach ($pl as $p) {
+        $rows = $docs[(int)$p['id']] ?? [];
+        $byType = [];
+        foreach ($rows as $r) {
+            $byType[$r['docType']] = $r;
+        }
+        foreach ($req as $t) {
+            if (isset($byType[$t])) {
+                $have++;
+                if ($byType[$t]['status'] === 'terverifikasi') {
+                    $verified++;
+                }
+            }
+        }
+    }
+    $checks = db()->prepare("SELECT * FROM readiness_checks WHERE departureId=? ORDER BY id ASC");
+    $checks->execute([$depId]);
+    $cl = $checks->fetchAll();
+    $ready = 0;
+    $hardFail = 0;
+    foreach ($cl as $c) {
+        if ($c['status'] === 'ready') {
+            $ready++;
+        } elseif ((int)$c['isHardBlocker'] === 1) {
+            $hardFail++;
+        }
+    }
+    $mf = db()->prepare("SELECT id, version, checksum, pilgrimCount, conflictsJson, generatedAt FROM manifest_versions WHERE departureId=? ORDER BY version DESC LIMIT 1");
+    $mf->execute([$depId]);
+    $latest = $mf->fetch() ?: null;
+    return [
+        'jamaah'        => count($pl),
+        'jamaah_siap'   => count(array_filter($pl, static fn($x) => in_array($x['bookingStatus'], ['confirmed', 'completed'], true))),
+        'doc_verified'  => $verified,
+        'doc_have'      => $have,
+        'doc_need'      => $need,
+        'doc_pct'       => (int)round($verified / $need * 100),
+        'checks'        => count($cl),
+        'checks_ready'  => $ready,
+        'ready_pct'     => $cl ? (int)round($ready / count($cl) * 100) : 0,
+        'hard_fail'     => $hardFail,
+        'manifest'      => $latest,
+        'manifest_conflicts' => $latest ? substr_count((string)$latest['conflictsJson'], '"kind"') : 0,
+    ];
+}
+
+/** Perbarui (atau buat) status dokumen jamaah untuk satu jenis + audit trail. */
+function doc_status_set(int $pilgrimId, string $docType, string $status): bool|string
+{
+    if (!in_array($status, ['belum_ada', 'diajukan', 'terverifikasi'], true)) {
+        return 'Status dokumen tidak dikenal.';
+    }
+    $st = db()->prepare("SELECT id, fullName FROM pilgrims WHERE id=? LIMIT 1");
+    $st->execute([$pilgrimId]);
+    $pl = $st->fetch();
+    if (!$pl) {
+        return 'Jamaah tidak ditemukan.';
+    }
+    $st2 = db()->prepare("SELECT id, status FROM document_items WHERE pilgrimId=? AND docType=? LIMIT 1");
+    $st2->execute([$pilgrimId, $docType]);
+    $doc = $st2->fetch();
+    $now = date('Y-m-d H:i:s');
+    if ($doc) {
+        db()->prepare("UPDATE document_items SET status=?, verifiedAt=?, updatedAt=? WHERE id=?")
+            ->execute([$status, $status === 'terverifikasi' ? $now : null, $now, (int)$doc['id']]);
+        $docId = (int)$doc['id'];
+    } else {
+        db()->prepare("INSERT INTO document_items (pilgrimId, docType, status, verifiedAt, expiryDate, notes, updatedAt) VALUES (?,?,?,?,?,?,?)")
+            ->execute([$pilgrimId, $docType, $status, $status === 'terverifikasi' ? $now : null, null, null, $now]);
+        $docId = (int)db()->query('SELECT MAX(id) i FROM document_items')->fetch()['i'];
+    }
+    audit('DOC_STATUS_SET', 'DocumentItem', $docId, $pl['fullName'] . ' — ' . doc_type_label($docType) . ' → ' . $status);
+    return true;
+}
+
+/** Pastikan kloter punya checklist kesiapan bawaan (idempoten). */
+function readiness_ensure(int $depId): void
+{
+    $st = db()->prepare("SELECT COUNT(*) c FROM readiness_checks WHERE departureId=?");
+    $st->execute([$depId]);
+    if ((int)$st->fetch()['c'] > 0) {
+        return;
+    }
+    $now = date('Y-m-d H:i:s');
+    $defaults = [
+        ['VISA', 'Visa & Nusuk terbit', 1],
+        ['TICKET', 'Tiket pesawat diterbitkan', 1],
+        ['HOTEL', 'Voucher hotel terkonfirmasi', 1],
+        ['KIT', 'Kit perlengkapan lengkap', 0],
+        ['MANASIK', 'Manasik bersama telah dilaksanakan', 1],
+        ['BUS', 'Bus & koordinator lapangan', 0],
+    ];
+    foreach ($defaults as [$code, $label, $hard]) {
+        insert_ignore('readiness_checks', [
+            'departureId' => $depId, 'checkCode' => $code, 'label' => $label,
+            'status' => 'blocked', 'isHardBlocker' => $hard, 'ownerRole' => 'OPERASIONAL',
+            'notes' => null, 'updatedAt' => $now,
+        ]);
+    }
+    audit('READINESS_INIT', 'Departure', $depId, 'Checklist kesiapan bawaan dibuat (6 item)');
+}
+
+/** Ubah status satu item kesiapan + audit. */
+function readiness_update(int $checkId, string $status, ?string $notes = null): bool|string
+{
+    if (!in_array($status, ['ready', 'at_risk', 'blocked'], true)) {
+        return 'Status kesiapan tidak dikenal.';
+    }
+    $st = db()->prepare("SELECT * FROM readiness_checks WHERE id=? LIMIT 1");
+    $st->execute([$checkId]);
+    $r = $st->fetch();
+    if (!$r) {
+        return 'Item kesiapan tidak ditemukan.';
+    }
+    db()->prepare("UPDATE readiness_checks SET status=?, notes=COALESCE(?, notes), updatedAt=? WHERE id=?")
+        ->execute([$status, $notes, date('Y-m-d H:i:s'), $checkId]);
+    audit('READINESS_UPDATE', 'ReadinessCheck', $checkId, '[' . $r['checkCode'] . '] ' . $r['label'] . ' → ' . $status);
+    return true;
+}
+
+/** Tambah item kesiapan baru untuk kloter. */
+function readiness_add(int $depId, string $checkCode, string $label, bool $hard, string $ownerRole): bool|string
+{
+    $checkCode = strtoupper(trim($checkCode));
+    if ($checkCode === '' || $label === '') {
+        return 'Kode dan label wajib diisi.';
+    }
+    $st = db()->prepare("SELECT COUNT(*) c FROM readiness_checks WHERE departureId=? AND checkCode=?");
+    $st->execute([$depId, $checkCode]);
+    if ((int)$st->fetch()['c'] > 0) {
+        return 'Kode checklist sudah dipakai di kloter ini.';
+    }
+    insert_ignore('readiness_checks', [
+        'departureId' => $depId, 'checkCode' => $checkCode, 'label' => $label,
+        'status' => 'blocked', 'isHardBlocker' => $hard ? 1 : 0, 'ownerRole' => $ownerRole ?: 'OPERASIONAL',
+        'notes' => null, 'updatedAt' => date('Y-m-d H:i:s'),
+    ]);
+    audit('READINESS_ADD', 'Departure', $depId, '[' . $checkCode . '] ' . $label . ($hard ? ' (hard blocker)' : ''));
+    return true;
+}
+
+/** Hapus item kesiapan. */
+function readiness_delete(int $checkId): void
+{
+    $st = db()->prepare("SELECT checkCode, label FROM readiness_checks WHERE id=? LIMIT 1");
+    $st->execute([$checkId]);
+    $r = $st->fetch();
+    if (!$r) {
+        return;
+    }
+    db()->prepare("DELETE FROM readiness_checks WHERE id=?")->execute([$checkId]);
+    audit('READINESS_DELETE', 'ReadinessCheck', $checkId, '[' . $r['checkCode'] . '] ' . $r['label'] . ' dihapus');
+}
+
+/**
+ * Generator manifest kloter v1 — snapshot json jamaah + deteksi konflik +
+ * checksum SHA-256. Mengembalikan array ringkasan ATAU string pesan error.
+ */
+function manifest_generate(int $depId): array|string
+{
+    $dep = departure_by_id($depId);
+    if (!$dep) {
+        return 'Kloter tidak ditemukan.';
+    }
+    $pl = departure_pilgrims($depId);
+    if ($pl === []) {
+        return 'Belum ada jamaah terdaftar di kloter ini — manifest tidak dibuat.';
+    }
+    $docs = departure_docs($depId);
+    $req = doc_types_required();
+    $depTs = strtotime((string)$dep['departureDate']);
+
+    $conflicts = [];
+    $payloadPilgrims = [];
+    foreach ($pl as $p) {
+        $byType = [];
+        foreach ($docs[(int)$p['id']] ?? [] as $r) {
+            $byType[$r['docType']] = $r;
+        }
+        $docStatus = [];
+        $missing = [];
+        foreach ($req as $t) {
+            $s = isset($byType[$t]) ? (string)$byType[$t]['status'] : 'belum_ada';
+            $docStatus[$t] = $s;
+            if ($s !== 'terverifikasi') {
+                $missing[] = $t;
+            }
+        }
+        $pid = (int)$p['id'];
+        if ($missing !== []) {
+            $conflicts[] = ['kind' => 'dokumen', 'ref' => 'pilgrim:' . $pid, 'detail' => $p['fullName'] . ' — belum terverifikasi: ' . implode(', ', array_map('doc_type_label', $missing))];
+        }
+        if (!in_array($p['bookingStatus'], ['confirmed', 'completed'], true)) {
+            $conflicts[] = ['kind' => 'booking', 'ref' => 'booking:' . (int)$p['bookingId'], 'detail' => $p['fullName'] . ' — booking ' . $p['bookingCode'] . ' status ' . $p['bookingStatus'] . ' (belum confirmed)'];
+        }
+        if (!empty($p['passportExpiry']) && $depTs && strtotime((string)$p['passportExpiry']) < $depTs) {
+            $conflicts[] = ['kind' => 'paspor', 'ref' => 'pilgrim:' . $pid, 'detail' => $p['fullName'] . ' — paspor kedaluwarsa sebelum tanggal keberangkatan'];
+        }
+        $payloadPilgrims[] = [
+            'pilgrimId'     => $pid,
+            'nama'          => $p['fullName'],
+            'gender'        => $p['gender'],
+            'telepon'       => $p['phone'],
+            'paspor'        => $p['passportMasked'],
+            'booking'       => $p['bookingCode'],
+            'statusBooking' => $p['bookingStatus'],
+            'agen'          => $p['agentName'],
+            'dokumen'       => $docStatus,
+        ];
+    }
+    $checks = db()->prepare("SELECT checkCode, label, status, isHardBlocker FROM readiness_checks WHERE departureId=? ORDER BY id ASC");
+    $checks->execute([$depId]);
+    $checksRows = $checks->fetchAll();
+    foreach ($checksRows as $c) {
+        if ((int)$c['isHardBlocker'] === 1 && $c['status'] !== 'ready') {
+            $conflicts[] = ['kind' => 'hard_blocker', 'ref' => 'check:' . $c['checkCode'], 'detail' => 'Blokir kritis belum siap: ' . $c['label'] . ' (' . $c['status'] . ')'];
+        }
+    }
+    $byKind = [];
+    foreach ($conflicts as $c) {
+        $byKind[$c['kind']] = ($byKind[$c['kind']] ?? 0) + 1;
+    }
+
+    $payload = [
+        'manifestVersion' => 1,
+        'generatedAt'     => date('c'),
+        'kloter'          => [
+            'code'          => $dep['code'],
+            'departureDate' => $dep['departureDate'],
+            'returnDate'    => $dep['returnDate'],
+            'paket'         => $dep['pkgName'],
+            'hotelMakkah'   => $dep['hotelMakkah'],
+            'hotelMadinah'  => $dep['hotelMadinah'],
+            'airline'       => $dep['airline'],
+        ],
+        'readiness' => $checksRows,
+        'jamaah'    => $payloadPilgrims,
+    ];
+    $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $conflictsJson = json_encode($conflicts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $checksum = hash('sha256', (string)$payloadJson);
+
+    $st = db()->prepare("SELECT COALESCE(MAX(version),0) v FROM manifest_versions WHERE departureId=?");
+    $st->execute([$depId]);
+    $version = (int)$st->fetch()['v'] + 1;
+    $now = date('Y-m-d H:i:s');
+    db()->prepare(
+        "INSERT INTO manifest_versions (departureId, version, status, pilgrimCount, payloadJson, conflictsJson, checksum, generatedBy, generatedRole, generatedAt)
+         VALUES (?,?,?,?,?,?,?,?,?,?)"
+    )->execute([
+        $depId, $version, 'final', count($pl), $payloadJson, $conflictsJson, $checksum,
+        (string)($_SESSION['admin_name'] ?? 'sistem'), (string)($_SESSION['admin_role'] ?? 'SYSTEM'), $now,
+    ]);
+    $mid = (int)db()->query('SELECT MAX(id) i FROM manifest_versions')->fetch()['i'];
+    $ringkas = [];
+    foreach ($byKind as $k => $n) {
+        $ringkas[] = $k . ':' . $n;
+    }
+    audit('MANIFEST_GENERATE', 'ManifestVersion', $mid, 'Kloter ' . $dep['code'] . ' v' . $version . ' — ' . count($pl) . ' jamaah — ' . count($conflicts) . ' konflik (' . implode(', ', $ringkas ?: ['bersih']) . ') — checksum ' . substr($checksum, 0, 12));
+    return ['id' => $mid, 'version' => $version, 'pilgrims' => count($pl), 'conflicts' => count($conflicts), 'checksum' => $checksum];
+}
+
+/** Daftar versi manifest satu kloter (terbaru dulu). */
+function manifests_of(int $depId): array
+{
+    $st = db()->prepare("SELECT id, version, status, pilgrimCount, conflictsJson, checksum, generatedBy, generatedRole, generatedAt FROM manifest_versions WHERE departureId=? ORDER BY version DESC");
+    $st->execute([$depId]);
+    return $st->fetchAll();
+}
+
+/** Ambil satu manifest (dengan validasi milik kloter). */
+function manifest_by_id(int $id, ?int $depId = null): ?array
+{
+    $st = db()->prepare("SELECT * FROM manifest_versions WHERE id=? LIMIT 1");
+    $st->execute([$id]);
+    $r = $st->fetch();
+    if (!$r || ($depId !== null && (int)$r['departureId'] !== $depId)) {
+        return null;
+    }
+    return $r;
+}
+
+/** Escape satu sel CSV (RFC 4180). */
+function csv_cell(string|int|null $v): string
+{
+    $v = (string)$v;
+    if (strpbrk($v, "\";\r\n") !== false) {
+        $v = '"' . str_replace('"', '""', $v) . '"';
+    }
+    return $v;
+}
+
+/** Baris CSV jamaah satu kloter (untuk bandara/hotel) + audit unduhan. */
+function csv_jamaah(int $depId): ?string
+{
+    $dep = departure_by_id($depId);
+    if (!$dep) {
+        return null;
+    }
+    $pl = departure_pilgrims($depId);
+    $docs = departure_docs($depId);
+    $req = doc_types_required();
+    $head = ['No', 'Kode Booking', 'Status Booking', 'Kode Kloter', 'Nama Lengkap', 'Gender', 'Tgl Lahir', 'Telepon', 'Email', 'Paspor (masked)', 'Paspor Berlaku s.d.', 'Dokumen Terverifikasi', 'Agen'];
+    $rows = [implode(';', array_map('csv_cell', $head))];
+    $i = 0;
+    foreach ($pl as $p) {
+        $i++;
+        $n = 0;
+        foreach ($req as $t) {
+            foreach ($docs[(int)$p['id']] ?? [] as $r) {
+                if ($r['docType'] === $t && $r['status'] === 'terverifikasi') {
+                    $n++;
+                    break;
+                }
+            }
+        }
+        $rows[] = implode(';', array_map('csv_cell', [
+            $i, $p['bookingCode'], $p['bookingStatus'], $dep['code'], $p['fullName'],
+            $p['gender'], $p['birthDate'], $p['phone'], $p['email'],
+            $p['passportMasked'], $p['passportExpiry'], $n . '/' . count($req), $p['agentName'],
+        ]));
+    }
+    audit('CSV_EXPORT', 'Departure', $depId, 'Ekspor CSV ' . $i . ' jamaah kloter ' . $dep['code']);
+    return "\xEF\xBB\xBF" . implode("\r\n", $rows) . "\r\n";
+}
+
 /* ================= PORTAL JAMAAH (publik) ================= */
 
 function portal_check(string $code, string $phone): ?array

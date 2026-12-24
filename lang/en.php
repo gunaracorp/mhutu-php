@@ -138,6 +138,17 @@ return [
     'about_p2'        => 'We believe sacred trust must be provable: every rupiah recorded twice (debit-credit), every decision captured in the audit trail, every regulation versioned with review dates.',
     'about_p3'        => 'Our technology is intentionally simple: pure PHP without heavy frameworks, MySQL, running on ordinary cPanel hosting. Updating is one click in cPanel Git — no DevOps team needed.',
     'about_p4'        => 'Our vision: to become the standard operating system for Indonesian hajj & umrah operators — from single-office agencies to multi-branch groups.',
+
+    'legal_eyebrow'   => 'Legal & Ecosystem',
+    'legal_title'     => 'Built on a Legally Incorporated Entity and Real Partnerships',
+    'legal_p'         => 'MHUTU — Integrated Hajj and Umrah Management — is not an anonymous project: its legal entity is clear, its partners are bound by a signed MoU, and its purpose is singular: facilitating the pilgrimage journey from upstream to downstream.',
+    'legal_pt_t'      => 'PT MHUTU GLOBAL SISTEM',
+    'legal_pt_d'      => 'The legal entity that develops and operates the MHUTU system — a corporation ensuring continuity, data security, and system accountability.',
+    'legal_mou_t'     => 'Official MoU with muhdin.id',
+    'legal_mou_d'     => 'A legal partnership to serve ALL muhdin.id members from upstream to downstream: pilgrim recruitment, mentoring, manasik training, and full journey operations.',
+    'legal_arofah_t'  => 'Used by arofahajj.com',
+    'legal_arofah_d'  => 'MHUTU is the operational backbone designated for use by arofahajj.com — from package catalog to departure manifest.',
+
     'about_v1_t'      => 'Measurable Trust',
     'about_v1_d'      => 'Audit trail & double-entry are not add-ons — they are the core, from line one.',
     'about_v2_t'      => 'Ibadah Comes First',
@@ -175,7 +186,8 @@ return [
     'inc_kit'         => 'Pilgrimage kit',
     'inc_ziarah'      => 'Makkah & Madinah ziarah',
 
-    'footer_desc'     => 'The all-in-one hajj & umrah management platform: tamper-evident audit trail, double-entry finance, versioned compliance — pure PHP, cPanel ready.',
+    'footer_desc'     => 'The all-in-one hajj & umrah platform by PT MHUTU GLOBAL SISTEM: tamper-evident audit trail, double-entry finance, versioned compliance — pure PHP, cPanel ready.',
+    'footer_legal'    => 'operated by PT MHUTU GLOBAL SISTEM',
     'footer_menu'     => 'Menu',
     'footer_contact'  => 'Contact',
     'footer_trust'    => 'Why Us',

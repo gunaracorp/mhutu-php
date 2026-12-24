@@ -45,6 +45,16 @@
   <div class="hero-wave" aria-hidden="true"><svg viewBox="0 0 1440 90" preserveAspectRatio="none"><path d="M0,60 C240,90 480,10 720,35 C960,60 1200,80 1440,40 L1440,90 L0,90 Z" fill="#faf6ee"/></svg></div>
 </section>
 
+<!-- ═══════ LEGAL & EKOSISTEM (PT MHUTU GLOBAL SISTEM · MoU muhdin.id · arofahajj.com) ═══════ -->
+<section style="border-top:1px solid rgba(13,27,42,.08);border-bottom:1px solid rgba(13,27,42,.08);background:#fffaf0" aria-label="Legalitas dan ekosistem">
+  <div class="container" style="display:flex;flex-wrap:wrap;gap:10px 30px;align-items:center;justify-content:center;padding:18px 0">
+    <span style="display:inline-flex;align-items:center;gap:8px;font-weight:800;color:#0d1b2a"><?= icon_svg('bank', 'ic-mini') ?> <?= e(setting('legal_entity', 'PT MHUTU GLOBAL SISTEM')) ?></span>
+    <span style="display:inline-flex;align-items:center;gap:8px;color:#5a6a7a;font-size:14px"><?= icon_svg('users', 'ic-mini') ?> MoU resmi <?= e(setting('mou_partner', 'muhdin.id')) ?> — fasilitasi anggota hulu ke hilir</span>
+    <span style="display:inline-flex;align-items:center;gap:8px;color:#5a6a7a;font-size:14px"><?= icon_svg('plane', 'ic-mini') ?> Sistem untuk <?= e(setting('partner_arofah', 'arofahajj.com')) ?></span>
+    <span style="display:inline-flex;align-items:center;gap:8px;color:#5a6a7a;font-size:14px"><?= icon_svg('shield', 'ic-mini') ?> MHUTU — Manajemen Haji dan Umrah Terpadu</span>
+  </div>
+</section>
+
 <!-- ═══════ KEUNGGULAN (3 pilar pembeda) ═══════ -->
 <section class="section">
   <div class="container">

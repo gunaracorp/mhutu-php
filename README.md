@@ -2,9 +2,10 @@
 
 <img src="docs/assets/banner-mhutu.svg" alt="MHUTU — Manajemen Haji & Umrah Terpadu Terpercaya" width="100%">
 
-# MHUTU — Manajemen Haji & Umrah Terpadu Terpercaya
+# MHUTU — Manajemen Haji dan Umrah Terpadu
 
 **The World's Most Complete Pure-PHP Hajj & Umrah Management Platform**
+**Dikembangkan & dioperasikan PT MHUTU GLOBAL SISTEM** — sistem resmi untuk arofahajj.com & kerja sama MoU muhdin.id
 
 [![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white&style=for-the-badge)](https://www.php.net/releases/8.2/)
 [![Zero Framework](https://img.shields.io/badge/Framework-NONE%20(100%25%20PHP)-c9a227?style=for-the-badge)](#-mengapa-php-murni)
@@ -12,7 +13,7 @@
 [![MySQL](https://img.shields.io/badge/DB-MySQL%20%7C%20SQLite-4479A1?logo=mysql&logoColor=white&style=for-the-badge)](#-arsitektur)
 [![cPanel Ready](https://img.shields.io/badge/Deploy-cPanel%20Git%201--Klik-F06A6A?logo=cpanel&logoColor=white&style=for-the-badge)](#-deployment-cpanel-git-auto-deploy)
 [![License MIT](https://img.shields.io/badge/License-MIT-black?logo=opensourceinitiative&logoColor=white&style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/v1.0.0-KAABA%20EMAS-e8c96a?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/v1.1.0-MANIFEST%20BAROKAH-e8c96a?style=for-the-badge)](CHANGELOG.md)
 
 **Bahasa dokumentasi:** 🇮🇩 Indonesia (utama) · 🇬🇧 [English](#-english-quick-summary) · 🇸🇦 [العربية](#-ملخص-سريع-بالعربية)
 
@@ -26,7 +27,7 @@
 
 - [Mengapa MHUTU Ada](#-mengapa-mhutu-ada)
 - [Tiga Pilar Pembeda](#-tiga-pilar-pembeda-dari-blueprint-100x)
-- [Fitur Lengkap (16 Modul)](#-fitur-lengkap-16-modul-terintegrasi)
+- [Fitur Lengkap (17 Modul)](#-fitur-lengkap-17-modul-terintegrasi)
 - [Perbandingan Kemampuan](#-perbandingan-kemampuan)
 - [Arsitektur](#-arsitektur)
 - [Model Data: 85 Tabel](#-model-data-85-tabel-porting-penuh)
@@ -100,26 +101,70 @@ hash(n) = sha256( hash(n-1) # tenantId|entryNo|actor|role|action|entity|id|time|
 
 ---
 
-## 🚀 Fitur Lengkap (16 Modul Terintegrasi)
+## 🏢 Identitas Legal & Ekosistem (v1.1.0)
 
-| # | Modul | Status v1.0.0 | Detail |
+MHUTU **bukan proyek anonim** — badan hukum dan kemitraannya resmi:
+
+| Entitas | Peran | Bukti |
+|---|---|---|
+| **PT MHUTU GLOBAL SISTEM** | Badan hukum pengembang & pengelola sistem | Entitas korporat — akuntabilitas, keamanan data, kelangsungan jaminan |
+| **muhdin.id** | Mitra MoU resmi | **Memfasilitasi SELURUH anggota muhdin.id dari hulu ke hilir** — rekrutmen jamaah, pendampingan, manasik, penyelenggaraan perjalanan ibadah |
+| **arofahajj.com** | Pengguna sistem | MHUTU menjadi tulang punggung operasional — dari katalog paket sampai manifest keberangkatan |
+
+> **MHUTU = Manajemen Haji dan Umrah Terpadu.** Nama sistem, janji produk, dan
+> struktur legalnya berjalan seiring: satu sistem untuk seluruh rantai layanan
+> perjalanan ibadah — dari lead pertama sampai jamaah kembali dengan selamat.
+>
+> Ekosistem ini juga tampil publik di storefront: bar legal di landing page +
+> seksi "Legalitas & Ekosistem" di halaman Tentang (3 bahasa: ID/EN/AR).
+
+---
+
+## 🚀 Fitur Lengkap (17 Modul Terintegrasi)
+
+| # | Modul | Status | Detail |
 |---|---|---|---|
 | 1 | **Manajemen Jamaah** | ✅ Penuh | CRUD, pencarian, dokumen per jamaah (6 jenis), riwayat booking, paspor ter-mask |
 | 2 | **Katalog Paket** | ✅ Penuh | Multibahasa ID/EN/AR, hotel Makkah-Madinah, maskapai, harga, slug SEO |
 | 3 | **Keberangkatan (Kloter)** | ✅ Penuh | Kapasitas, terisi, sisa kursi real-time, sales cutoff, status 5 tahap |
-| 4 | **Booking** | ✅ Penuh | Multi-jamaah, diskon, agen, 5 status, nilai otomatis dari paket |
-| 5 | **Invoice & Faktur** | ✅ Penuh | Terbitkan dari booking, nomor otomatis, faktur cetak/PDF, jatuh tempo |
-| 6 | **Pembayaran & Rekonsiliasi** | ✅ Penuh | 4 kanal, alokasi otomatis ke invoice, update status booking, jejak audit |
-| 7 | **Keuangan Double-Entry** | ✅ Penuh | Jurnal wajib seimbang, COA 28 akun, posting manual, neraca + laba rugi |
-| 8 | **Agen & Komisi** | ✅ Penuh | 3 mode komisi (bps/fixed/tiered), PPh 23, target tahunan, struktur downline (data) |
-| 9 | **Audit Trail** | ✅ Penuh | Rantai hash SHA-256 + verifikator integritas + 15+ jenis aksi tercatat |
-| 10 | **Keamanan Pengguna** | ✅ Penuh | bcrypt, throttle login, idle timeout, peran (5 role), riwayat sandi (data) |
-| 11 | **Portal Jamaah** | ✅ Penuh | Cek status publik via kode + 4 digit telepon, sisa tagihan real-time |
-| 12 | **API Publik REST** | ✅ Penuh | 5 endpoint JSON, rate limit 120/menit, API key opsional |
-| 13 | **SaaS Multi-Tenant** | 🟡 Fondasi | Tabel + plan BASIC/PRO/ENTERPRISE seeded, isolation per tenantId siap |
-| 14 | **Gudang & Supplier** | 🟡 Skema | 12 tabel siap (PO bergaris, 3-way match, mutasi, opname) — UI menyusul Batch 5 |
-| 15 | **HRIS & Payroll** | 🟡 Skema | 6 tabel siap (karyawan, absensi, cuti, payroll + PPh 21 TER) — Batch 7 |
-| 16 | **Kepatuhan & Vault** | 🟡 Skema | Policy engine, lisensi, compliance calendar, vault hash — Batch 5/6 |
+| 4 | **Operasional Harian** ⭐ v1.1.0 | ✅ Penuh | **Checklist dokumen matriks per kloter · papan kesiapan (readiness) dengan hard blocker · generator manifest berversi + checksum SHA-256 + deteksi konflik otomatis · ekspor CSV jamaah untuk bandara/hotel** |
+| 5 | **Booking** | ✅ Penuh | Multi-jamaah, diskon, agen, 5 status, nilai otomatis dari paket |
+| 6 | **Invoice & Faktur** | ✅ Penuh | Terbitkan dari booking, nomor otomatis, faktur cetak/PDF, jatuh tempo |
+| 7 | **Pembayaran & Rekonsiliasi** | ✅ Penuh | 4 kanal, alokasi otomatis ke invoice, update status booking, jejak audit |
+| 8 | **Keuangan Double-Entry** | ✅ Penuh | Jurnal wajib seimbang, COA 28 akun, posting manual, neraca + laba rugi |
+| 9 | **Agen & Komisi** | ✅ Penuh | 3 mode komisi (bps/fixed/tiered), PPh 23, target tahunan, struktur downline (data) |
+| 10 | **Audit Trail** | ✅ Penuh | Rantai hash SHA-256 + verifikator integritas + 15+ jenis aksi tercatat |
+| 11 | **Keamanan Pengguna** | ✅ Penuh | bcrypt, throttle login, idle timeout, peran (5 role), riwayat sandi (data) |
+| 12 | **Portal Jamaah** | ✅ Penuh | Cek status publik via kode + 4 digit telepon, sisa tagihan real-time |
+| 13 | **API Publik REST** | ✅ Penuh | 5 endpoint JSON, rate limit 120/menit, API key opsional |
+| 14 | **SaaS Multi-Tenant** | 🟡 Fondasi | Tabel + plan BASIC/PRO/ENTERPRISE seeded, isolation per tenantId siap |
+| 15 | **Gudang & Supplier** | 🟡 Skema | 12 tabel siap (PO bergaris, 3-way match, mutasi, opname) — UI menyusul Batch 5 |
+| 16 | **HRIS & Payroll** | 🟡 Skema | 6 tabel siap (karyawan, absensi, cuti, payroll + PPh 21 TER) — Batch 7 |
+| 17 | **Kepatuhan & Vault** | 🟡 Skema | Policy engine, lisensi, compliance calendar, vault hash — Batch 5/6 |
+
+### Alur Kerja Operasional Harian (Batch 1)
+
+```mermaid
+flowchart LR
+    A["Kloter dibuat"] --> B["Checklist Dokumen<br/>matriks jamaah × 6 dokumen"]
+    B --> C["Papan Kesiapan<br/>visa · tiket · hotel · kit · manasik · bus"]
+    C --> D{"Hard blocker<br/>ready semua?"}
+    D -- "ya" --> E["GENERATE MANIFEST<br/>snapshot + checksum SHA-256"]
+    D -- "belum" --> F["Konflik tercatat<br/>otomatis di manifest"]
+    F --> E
+    E --> G["Ekspor CSV<br/>bandara · hotel"]
+```
+
+- **Checklist dokumen**: satu halaman matriks (jamaah × paspor/visa/foto/KTP/vaksin/manasik),
+  ubah status langsung per sel, SIMPAN SEKALIAN — setiap perubahan masuk audit trail.
+- **Papan kesiapan**: status READY / AT RISK / BLOCKED per item + penanda **hard blocker**;
+  banner hijau `SIAP BERANGKAT` / merah `BELUM SIAP` dihitung otomatis; item kustom bisa ditambah/dihapus.
+- **Manifest berversi**: setiap generate = versi baru (v1, v2, …) yang **tidak pernah ditimpa**;
+  sistem mendeteksi konflik (dokumen belum terverifikasi, booking belum confirmed,
+  paspor kedaluwarsa sebelum keberangkatan, hard blocker belum ready) dan mengunci semuanya
+  dengan checksum SHA-256 — data berubah 1 karakter = checksum berubah = manipulasi terbaca.
+- **Ekspor CSV**: satu klik unduh daftar jamaah kloter (UTF-8 BOM, siap dibuka Excel,
+  separator titik-koma ramah Excel Indonesia) — setiap unduhan tercatat di audit.
 
 **Bonus lintas modul:** 🌐 i18n 3 bahasa + RTL penuh · 📊 dashboard grafik SVG animasi ·
 📱 responsif + PWA-ready · 🧰 installer web 3 langkah · 🩺 health check ·
@@ -370,7 +415,7 @@ Dari fondasi (selesai) menuju super web app penuh — detail tiap batch:
 | Batch | Tema | Status |
 |---|---|---|
 | 0 | Fondasi PHP + 85 tabel + admin inti + deploy | ✅ **v1.0.0** |
-| 1 | Operasional harian dalam (dokumen, readiness board, manifest, CSV) | 🔄 |
+| 1 | Operasional harian dalam (dokumen, readiness board, manifest, CSV) | ✅ **v1.1.0** |
 | 2 | Keuangan menyeluruh (buku besar, kurs, revaluasi, anomali) | ⏳ |
 | 3 | Rooming, bus & bagasi QR | ⏳ |
 | 4 | Agen power up (tiered, downline, PPh 23) | ⏳ |
@@ -396,7 +441,7 @@ mhutu-php/
 ├── .github/workflows/ci.yml # lint PHP + smoke test SQLite
 ├── .htaccess                # keamanan + pretty URL
 ├── index.php                # front controller storefront
-├── admin/                   # panel admin (index + layout + 18 view)
+├── admin/                   # panel admin (index + layout + 22 view, termasuk 4 modul Operasional)
 ├── api/index.php            # REST JSON
 ├── app/
 │   ├── bootstrap.php        # config · session · DB · i18n · auto-install
@@ -518,7 +563,7 @@ Setiap perubahan penting dicatat di [CHANGELOG.md](CHANGELOG.md).
 
 ### 🕋 Dibangun dengan niat yang benar, untuk amanah yang bisa dibuktikan
 
-**MHUTU v1.0.0 — KAABA EMAS** · PHP 8.2 · MySQL · cPanel Git Ready
+**MHUTU v1.1.0 — MANIFEST BAROKAH** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
 
 *One language. One server. One click. Zero drama.*
 
@@ -537,10 +582,14 @@ blueprint into **85 MySQL/SQLite tables**. Highlights:
 - **Tamper-evident audit trail** — chained SHA-256 hashes, live integrity verification
 - **True double-entry finance** — unbalanced journals are rejected; trial balance & P&L derive from journals
 - **Versioned compliance engine** — jurisdiction, issuer, effective & review dates
-- **16 modules**: pilgrims, packages, departures (kloter), bookings, invoices & print,
-  payment reconciliation, double-entry journals, agents & commissions, audit trail,
-  user security, public pilgrim portal, REST API, SaaS multi-tenant foundation,
+- **17 modules**: pilgrims, packages, departures (kloter), **daily operations (v1.1.0:
+  document checklist matrix, readiness board with hard blockers, versioned departure
+  manifest with SHA-256 checksum & auto conflict detection, CSV export)**, bookings,
+  invoices & print, payment reconciliation, double-entry journals, agents & commissions,
+  audit trail, user security, public pilgrim portal, REST API, SaaS multi-tenant foundation,
   warehouse/supplier schema, HRIS schema, compliance schema
+- **Legal identity**: developed & operated by **PT MHUTU GLOBAL SISTEM**; official MoU
+  with **muhdin.id** serving all members end-to-end; designated system for **arofahajj.com**
 - **cPanel Git 1-click deploy** with release archives and instant rollback
 - **3 languages** (Indonesian, English, Arabic with RTL), animated landing page,
   web installer, health check, CI
@@ -557,8 +606,9 @@ no npm, no composer, no DevOps. Full guide: [docs/PANDUAN-CPANEL-GIT.md](docs/PA
 - **سجل تدقيق مضاد للتلاعب** بسلاسل هاش SHA-256 مع تحقق حي من السلامة
 - **محاسبة قيد مزدوج حقيقية** — يرفض النظام القيود غير المتوازنة
 - **محرك امتثال موثّق بالإصدارات** (الاختصاص، الجهة المصدرة، تواريخ السريان والمراجعة)
-- **16 وحدة**: الحجاج، الباقات، الرحلات، الحجوزات، الفواتير، التسوية، القيود المزدوجة،
+- **17 وحدة**: الحجاج، الباقات، الرحلات، **العمليات اليومية (v1.1.0: قائمة الوثائق، لوحة الجاهزية، بيان الإقلاع الإصداري مع تشيكسم SHA-256 وكشف التعارضات التلقائي، تصدير CSV)**، الحجوزات، الفواتير، التسوية، القيود المزدوجة،
   الوكلاء والعمولات، سجل التدقيق، الأمان، بوابة الحاج، REST API، أساس SaaS متعدد المستأجرين
+- **الهوية القانونية**: تطوير وتشغيل **PT MHUTU GLOBAL SISTEM**؛ مذكرة تفاهم رسمية مع **muhdin.id** لخدمة جميع الأعضاء من المنبع إلى المصلب؛ النظام المعتمد لـ **arofahajj.com**
 - **نشر بنقرة واحدة عبر cPanel Git** مع أرشيف الإصدارات والتراجع الفوري
 - **ثلاث لغات** (الإندونيسية، الإنجليزية، العربية مع دعم RTL كامل)
 

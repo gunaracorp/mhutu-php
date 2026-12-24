@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="MHUTU — Manajemen Haji dan Umrah Terpadu Terpercaya">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="MHUTU — Manajemen Haji dan Umrah Terpadu">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0d1b2a">
@@ -55,7 +55,7 @@
 
   <!-- judul -->
   <text x="300" y="120" font-family="Segoe UI, Arial, sans-serif" font-size="58" font-weight="800" fill="url(#gold)" letter-spacing="6">MHUTU</text>
-  <text x="303" y="165" font-family="Segoe UI, Arial, sans-serif" font-size="21" fill="#f4e9d8">Manajemen Haji &amp; Umrah Terpadu Terpercaya</text>
+  <text x="303" y="165" font-family="Segoe UI, Arial, sans-serif" font-size="21" fill="#f4e9d8">Manajemen Haji dan Umrah Terpadu · PT MHUTU GLOBAL SISTEM</text>
   <text x="303" y="205" font-family="Consolas, monospace" font-size="15" fill="#9fb2c5">
     &gt; PHP 8.2 murni · nol framework · nol build
     <animate attributeName="opacity" values="1;1" dur="0.1s" repeatCount="indefinite"/>
@@ -73,7 +73,7 @@
     <rect x="303" y="300" width="132" height="30" rx="15" fill="#c9a227" opacity=".18" stroke="#c9a227"/>
     <text x="316" y="320" fill="#e8c96a">GOD MODE TIER MAX</text>
     <rect x="447" y="300" width="96" height="30" rx="15" fill="#1e7a46" opacity=".22" stroke="#5dd39e"/>
-    <text x="462" y="320" fill="#5dd39e">v1.0.0 STABLE</text>
+    <text x="462" y="320" fill="#5dd39e">v1.1.0 STABLE</text>
     <rect x="555" y="300" width="150" height="30" rx="15" fill="#2f6db8" opacity=".22" stroke="#6ea8e8"/>
     <text x="570" y="320" fill="#6ea8e8">cPanel GIT READY</text>
     <rect x="717" y="300" width="110" height="30" rx="15" fill="#b3261e" opacity=".2" stroke="#ff8a80"/>

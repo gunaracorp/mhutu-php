@@ -36,6 +36,7 @@ function admin_url(string $p = '/'): string
 
 function admin_render(string $view, array $vars = []): void
 {
+    $view = preg_replace('~\.php$~', '', $view); // terima 'dashboard' atau 'dashboard.php'
     extract($vars, EXTR_SKIP);
     ob_start();
     require __DIR__ . '/views/' . $view . '.php';
@@ -272,6 +273,153 @@ if ($route === '/keberangkatan/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         audit('KLOTER_CREATE', 'Departure', $id, $d['code']);
     }
     header('Location: ' . admin_url('/keberangkatan'));
+    exit;
+}
+
+/* ═══════════ OPERASIONAL HARIAN (Batch 1) ═══════════ */
+
+// — Aksi POST didahulukan agar tidak tertangkap rute prefix GET —
+
+if ($route === '/operasional/checklist/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $depId = (int)($_POST['depId'] ?? 0);
+    $ok = 0;
+    $fail = 0;
+    foreach ((array)($_POST['doc'] ?? []) as $pid => $byType) {
+        foreach ((array)$byType as $docType => $status) {
+            $res = doc_status_set((int)$pid, (string)$docType, (string)$status);
+            $res === true ? $ok++ : $fail++;
+        }
+    }
+    audit('CHECKLIST_SAVE', 'Departure', $depId, $ok . ' status dokumen diperbarui, ' . $fail . ' ditolak');
+    header('Location: ' . admin_url('/operasional/checklist/' . $depId . '?saved=' . $ok));
+    exit;
+}
+
+if ($route === '/operasional/readiness/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $depId = (int)($_POST['depId'] ?? 0);
+    foreach ((array)($_POST['chk'] ?? []) as $checkId => $status) {
+        readiness_update((int)$checkId, (string)$status, trim((string)($_POST['note'][$checkId] ?? '')) ?: null);
+    }
+    header('Location: ' . admin_url('/operasional/readiness/' . $depId . '?saved=1'));
+    exit;
+}
+
+if ($route === '/operasional/readiness/add' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $depId = (int)($_POST['depId'] ?? 0);
+    $err = readiness_add($depId, (string)($_POST['checkCode'] ?? ''), (string)($_POST['label'] ?? ''), !empty($_POST['isHardBlocker']), (string)($_POST['ownerRole'] ?? 'OPERASIONAL'));
+    $qs = is_string($err) ? '?err=' . rawurlencode($err) : '?added=1';
+    header('Location: ' . admin_url('/operasional/readiness/' . $depId . $qs));
+    exit;
+}
+
+if ($route === '/operasional/readiness/del' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $depId = (int)($_POST['depId'] ?? 0);
+    readiness_delete((int)($_POST['checkId'] ?? 0));
+    header('Location: ' . admin_url('/operasional/readiness/' . $depId . '?deleted=1'));
+    exit;
+}
+
+if ($route === '/operasional/manifest/generate' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $depId = (int)($_POST['depId'] ?? 0);
+    $res = manifest_generate($depId);
+    if (is_string($res)) {
+        header('Location: ' . admin_url('/operasional/manifest/' . $depId . '?err=' . rawurlencode($res)));
+    } else {
+        header('Location: ' . admin_url('/operasional/manifest/' . $depId . '?ok=' . $res['version']));
+    }
+    exit;
+}
+
+// — Halaman GET —
+
+if ($route === '/operasional') {
+    $deps = db()->query(
+        "SELECT d.*, p.code AS pkgCode, p.name AS pkgName,
+                (d.capacity - d.reserved) AS sisa_kursi
+         FROM departures d LEFT JOIN packages p ON p.id=d.packageId
+         ORDER BY d.departureDate DESC LIMIT 60"
+    )->fetchAll();
+    $summaries = [];
+    foreach ($deps as $d) {
+        $summaries[(int)$d['id']] = operasional_summary((int)$d['id']);
+    }
+    admin_render('operasional.php', ['rows' => $deps, 'sum' => $summaries, 'title' => 'Operasional Harian']);
+    exit;
+}
+
+if (str_starts_with($route, '/operasional/checklist/')) {
+    $depId = (int)substr($route, 23);
+    $dep = $depId ? departure_by_id($depId) : null;
+    if (!$dep) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Kloter tidak ditemukan']);
+        exit;
+    }
+    $pilgrims = departure_pilgrims($depId);
+    $docs = departure_docs($depId);
+    admin_render('operasional-checklist.php', ['dep' => $dep, 'pilgrims' => $pilgrims, 'docs' => $docs, 'title' => 'Checklist Dokumen — ' . $dep['code']]);
+    exit;
+}
+
+if (str_starts_with($route, '/operasional/readiness/')) {
+    $depId = (int)substr($route, 23);
+    $dep = $depId ? departure_by_id($depId) : null;
+    if (!$dep) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Kloter tidak ditemukan']);
+        exit;
+    }
+    readiness_ensure($depId);
+    $checks = db()->prepare("SELECT * FROM readiness_checks WHERE departureId=? ORDER BY isHardBlocker DESC, id ASC");
+    $checks->execute([$depId]);
+    admin_render('operasional-readiness.php', ['dep' => $dep, 'checks' => $checks->fetchAll(), 'title' => 'Kesiapan Kloter — ' . $dep['code']]);
+    exit;
+}
+
+if (str_starts_with($route, '/operasional/manifest/')) {
+    $depId = (int)substr($route, 22);
+    $dep = $depId ? departure_by_id($depId) : null;
+    if (!$dep) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Kloter tidak ditemukan']);
+        exit;
+    }
+    $versions = manifests_of($depId);
+    $viewId = (int)($_GET['v'] ?? 0);
+    $current = $viewId ? manifest_by_id($viewId, $depId) : ($versions[0] ?? null);
+    $payload = null;
+    $conflicts = [];
+    if ($current) {
+        $full = manifest_by_id((int)$current['id']);
+        $payload = json_decode((string)$full['payloadJson'], true);
+        $conflicts = json_decode((string)$full['conflictsJson'], true) ?: [];
+    }
+    admin_render('operasional-manifest.php', [
+        'dep' => $dep, 'versions' => $versions, 'current' => $current,
+        'payload' => $payload, 'conflicts' => $conflicts,
+        'title' => 'Manifest Kloter — ' . $dep['code'],
+    ]);
+    exit;
+}
+
+if (str_starts_with($route, '/operasional/export/')) {
+    $depId = (int)substr($route, 20);
+    $csv = $depId ? csv_jamaah($depId) : null;
+    if ($csv === null) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Kloter tidak ditemukan']);
+        exit;
+    }
+    $dep = departure_by_id($depId);
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="jamaah-' . preg_replace('/[^A-Za-z0-9-]/', '', (string)$dep['code']) . '-' . date('Ymd-His') . '.csv"');
+    header('Content-Length: ' . strlen($csv));
+    echo $csv;
     exit;
 }
 

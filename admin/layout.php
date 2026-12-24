@@ -6,6 +6,7 @@ $statsNav = [
     ['/jamaah', 'users', 'Jamaah'],
     ['/paket', 'plane', 'Paket'],
     ['/keberangkatan', 'kaaba', 'Keberangkatan'],
+    ['/operasional', 'clock', 'Operasional'],
     ['/booking', 'book', 'Booking'],
     ['/invoice', 'doc', 'Invoice'],
     ['/pembayaran', 'wallet', 'Pembayaran'],

@@ -138,6 +138,17 @@ return [
     'about_p2'        => 'Kami percaya amanah ibadah harus dibuktikan dengan sistem: setiap rupiah tercatat ganda (debit-credit), setiap keputusan tercatat di audit trail, dan setiap kebijakan regulasi berversi dengan tanggal review.',
     'about_p3'        => 'Teknologi kami sengaja sederhana: PHP murni tanpa framework berat, MySQL, berjalan di hosting cPanel biasa. Update cukup satu klik di cPanel Git — tidak perlu tim DevOps.',
     'about_p4'        => 'Visi kami: menjadi sistem operasi standar penyelenggara haji & umrah Indonesia — dari travel kecil satu kantor sampai grup usaha multi-cabang.',
+
+    'legal_eyebrow'   => 'Legalitas & Ekosistem',
+    'legal_title'     => 'Berdiri di Atas Badan Hukum yang Sah dan Kolaborasi Nyata',
+    'legal_p'         => 'MHUTU — Manajemen Haji dan Umrah Terpadu — bukan proyek anonim: badan hukumnya jelas, mitranya resmi lewat MoU, dan tujuannya satu: memfasilitasi perjalanan ibadah umat dari hulu ke hilir.',
+    'legal_pt_t'      => 'PT MHUTU GLOBAL SISTEM',
+    'legal_pt_d'      => 'Badan hukum pengembang dan pengelola sistem MHUTU — entitas korporat yang menjamin kelangsungan, keamanan data, dan akuntabilitas sistem.',
+    'legal_mou_t'     => 'MoU Resmi dengan muhdin.id',
+    'legal_mou_d'     => 'Kerja sama legal untuk memfasilitasi SELURUH anggota muhdin.id dari hulu ke hilir: rekrutmen jamaah, pendampingan, manasik, hingga penyelenggaraan perjalanan ibadah.',
+    'legal_arofah_t'  => 'Dipakai arofahajj.com',
+    'legal_arofah_d'  => 'MHUTU adalah tulang punggung operasional yang ditujukan untuk digunakan arofahajj.com — dari katalog paket sampai manifest keberangkatan.',
+
     'about_v1_t'      => 'Amanah Terukur',
     'about_v1_d'      => 'Audit trail & double-entry bukan fitur tambahan — itu inti sistem, sejak baris pertama.',
     'about_v2_t'      => 'Ibadah Jadi Utama',
@@ -175,7 +186,8 @@ return [
     'inc_kit'         => 'Kit perlengkapan ibadah',
     'inc_ziarah'      => 'Ziarah Makkan & Madinah',
 
-    'footer_desc'     => 'Super web app manajemen haji & umrah: audit trail bukti-audit, keuangan double-entry, kepatuhan berversi — PHP murni, siap cPanel.',
+    'footer_desc'     => 'Super web app manajemen haji & umrah oleh PT MHUTU GLOBAL SISTEM: audit trail bukti-audit, keuangan double-entry, kepatuhan berversi — PHP murni, siap cPanel.',
+    'footer_legal'    => 'dikelola oleh PT MHUTU GLOBAL SISTEM',
     'footer_menu'     => 'Menu',
     'footer_contact'  => 'Kontak',
     'footer_trust'    => 'Kenapa Kami',
