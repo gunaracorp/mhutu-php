@@ -3,6 +3,82 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
+## [2.0.0] — 2026-12-30 — MUSAFIR TERATUR
+
+Batch 3 selesai penuh: **Rooming, Bus & Bagasi**. *Musafir* (مسافر) = musafir
+perjalanan — seluruh logistik fisik keberangkatan kini terkendali sistem:
+kamar, kursi bus, dan koper jamaah semuanya punya jejak digital tamper-evident.
+
+### Mengapa naik ke versi MAYOR (1.2.0 → 2.0.0)? — tetap bertahap
+
+Kenaikan versi tidak pernah melompat tanpa alasan. Alasan (penyebab) v2.0.0:
+
+1. **Cakupan modul baru yang utuh** — 3 modul operasional fisik (rooming, bus,
+   bagasi QR) berdiri di atas 4 tabel blueprint baru yang untuk pertama kalinya
+   dipakai end-to-end di UI (`room_assignments`, `bus_assignments`, `bag_tags`,
+   `bag_scans`) — perubahan perilaku aplikasi yang signifikan, bukan tambalan.
+2. **Alur kerja operasional berubah permanen** — urutan kerja harian kini:
+   Dokumen → Kesiapan → **Rooming → Bus → Bagasi** → Manifest → CSV; panel admin
+   bertambah 3 halaman + 1 halaman cetak, sehingga pengguna lama perlu tahu ini
+   adalah "MHUTU generasi berbeda" (2.x), bukan pembaruan kecil.
+3. **Komponen infrastruktur baru**: QR generator ISO 18004 murni-PHP (port dari
+   proyek KOMPRESA gunaracorp) — kemampuan platform baru yang nanti dipakai ulang
+   (boarding manifest, portal jamaah).
+4. **Tetap bertahap** — perjalanan versi: `v1.0.0` (fondasi 85 tabel) → `v1.1.0`
+   (operasional harian) → `v1.2.0` (keuangan menyeluruh) → **`v2.0.0` (logistik
+   perjalanan)** → berikutnya `v3.0.0` (ekosistem agen & muhdin.id). Satu batch =
+   satu rilis = satu alasan. Tidak ada versi tanpa penyebab.
+
+### Ditambahkan
+- **Modul Rooming (kamar) — UI + logika lengkap:**
+  - Matriks penugasan kamar per kloter (tombol SIMPAN SEKALIAN), upsert per
+    jamaah, hotel default mengikuti paket.
+  - **Deteksi bentrok kapasitas**: penghuni melebihi kapasitas tipe
+    (Single 1 / Double 2 / Triple 3 / Quad 4) + deteksi **tipe kamar campur**.
+  - Rekap penghuni per kamar dengan chip status (OK / LEBIH / TIPE CAMPUR).
+- **Modul Bus & Seat Map:**
+  - Armada per kloter (busNo, plat, pengemudi, kapasitas) disimpan sebagai
+    baris `bus_assignments` dengan `bookingPilgrimId=0` — setia pada blueprint.
+  - **Seat map visual** per bus (grid kursi, kursi terisi emas + nama jamaah).
+  - **Deteksi bentrok kursi**: nomor kursi ganda dalam satu bus + kursi di luar
+    kapasitas armada.
+  - Penugasan kursi massal + validasi bus belum terdaftar (ditolak dengan alasan).
+- **Modul Bagasi QR:**
+  - **Bag tag per jamaah** (`bag_tags`) dengan kode `BT-yy-NNNNNN` dan payload
+    `mhutu-bag-v1|{code}|{departureId}|{pilgrimId}` — idempoten (jamaah yang
+    sudah punya tag tidak dibuat ulang).
+  - **Generator QR ISO 18004 murni-PHP** (`app/qrcode.php`, port KOMPRESA):
+    Reed–Solomon GF(2^8), 8 pola mask + penalti, PNG via GD — nol dependensi.
+  - **Halaman cetak massal** siap print (grid 2 kolom, QR base64, aman
+    page-break, tombol CETAK) di `/admin/operasional/bagasi/cetak/{depId}`.
+  - **Scan muat/keluar** (`bag_scans`) via kamera HP (**BarcodeDetector API**,
+    fallback input manual) — urutan dipatuhi: `dibuat → dimuat → dikeluarkan`;
+    scan dobel/urutan salah **ditolak dengan pesan jelas**; hasil scan dikirim
+    via sesi (tidak bocor di URL).
+  - Statistik tag & scan (dibuat/dimuat/dikeluarkan + total scan in/out).
+- **3 tombol aksi baru di papan operasional** (Rooming, Bus, Bagasi per kloter)
+  + urutan kerja operasional diperbarui.
+- **Migrasi formal `0004_batch3_logistik`**: sinkron schema + seed armada demo
+  (Bus A) untuk kloter pertama bila belum ada armada.
+- **5 aksi audit baru**: ROOM_ASSIGN_SAVE, BUS_FLEET_SAVE, BUS_ASSIGN_SAVE,
+  BAG_TAG_GENERATE, BAG_SCAN — semua masuk rantai hash tamper-evident.
+
+### Diubah
+- Panel admin kini **24 halaman** (3 modul Batch 3 + 1 halaman cetak).
+- README: 24 modul fitur, tabel panel admin, roadmap Batch 3 DONE, ringkasan
+  EN/AR diperbarui, struktur folder.
+- Codename rilis: MIZAN EMAS → **MUSAFIR TERATUR**.
+
+### Diperbaiki
+- Routing prefix `str_starts_with` pada halaman baru diganti regex tepat
+  (`^/operasional/rooming/\d+$` dst) agar jalur POST `/save`, `/generate`,
+  `/scan` tidak tertangkap handler view (bug ditemukan & dipatahkan oleh uji).
+
+### Catatan uji
+- Uji end-to-end lokal (SQLite + PHP 8.2): **Batch 3: 38 PASS / 0 FAIL**;
+  regresi Batch 1 = **29 PASS / 0 FAIL**, Batch 2 = **50 PASS / 0 FAIL**
+  — total **117 asersi** lulus dalam satu sesi uji yang sama.
+
 ## [1.2.0] — 2026-12-25 — MIZAN EMAS
 
 Batch 2 selesai penuh: **Keuangan Menyeluruh**. *Mizan* (ميزان) = timbangan —

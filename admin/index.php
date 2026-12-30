@@ -999,6 +999,121 @@ if ($route === '/logs') {
     exit;
 }
 
+/* ═══════════ ROOMING, BUS & BAGASI (Batch 3 — v2.0.0) ═══════════ */
+
+/* Rooming: matriks penugasan kamar per kloter */
+if (preg_match('~^/operasional/rooming/(\\d+)$~', $route, $__m)) {
+    $depId = (int)$__m[1];
+    $dep = departure_by_id($depId);
+    if (!$dep) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Kloter tidak ditemukan']);
+        exit;
+    }
+    admin_render('operasional-rooming.php', [
+        'dep' => $dep,
+        'matrix' => rooming_matrix($depId),
+        'conflicts' => room_conflicts($depId),
+        'title' => 'Rooming — ' . $dep['code'],
+    ]);
+    exit;
+}
+
+if ($route === '/operasional/rooming/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $depId = (int)($_POST['depId'] ?? 0);
+    if (!departure_by_id($depId)) {
+        admin_render('403.php', ['title' => 'Kloter tidak ditemukan']);
+        exit;
+    }
+    $rooms = (array)($_POST['room'] ?? []);
+    $res = rooming_save($depId, $rooms);
+    header('Location: ' . admin_url('/operasional/rooming/' . $depId . '?saved=' . $res['ok'] . ($res['fail'] ? '&err=' . $res['fail'] . ' baris ditolak' : '')));
+    exit;
+}
+
+/* Bus: armada + seat map */
+if (preg_match('~^/operasional/bus/(\\d+)$~', $route, $__m)) {
+    $depId = (int)$__m[1];
+    $dep = departure_by_id($depId);
+    if (!$dep) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Kloter tidak ditemukan']);
+        exit;
+    }
+    admin_render('operasional-bus.php', [
+        'dep' => $dep,
+        'matrix' => rooming_matrix($depId),
+        'fleet' => bus_fleet_of($depId),
+        'conflicts' => bus_conflicts($depId),
+        'title' => 'Bus & Kursi — ' . $dep['code'],
+    ]);
+    exit;
+}
+
+if ($route === '/operasional/bus/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $depId = (int)($_POST['depId'] ?? 0);
+    if (!departure_by_id($depId)) {
+        admin_render('403.php', ['title' => 'Kloter tidak ditemukan']);
+        exit;
+    }
+    $fleetRes = bus_fleet_save($depId, (array)($_POST['fleet'] ?? []));
+    $seatRes = bus_seats_save($depId, (array)($_POST['seat'] ?? []));
+    $err = $seatRes['fail'] ? ($fleetRes['ok'] . ' armada tersimpan, ' . $seatRes['fail'] . ' kursi ditolak: ' . implode('; ', array_slice($seatRes['notes'], 0, 3))) : '';
+    header('Location: ' . admin_url('/operasional/bus/' . $depId . '?saved=' . ($fleetRes['ok'] + $seatRes['ok']) . ($err ? '&err=' . rawurlencode($err) : '')));
+    exit;
+}
+
+/* Bagasi: tag QR + scan */
+if (str_starts_with($route, '/operasional/bagasi/cetak/')) {
+    $depId = (int)substr($route, strlen('/operasional/bagasi/cetak/'));
+    $dep = departure_by_id($depId);
+    if (!$dep) {
+        http_response_code(404);
+        exit('Kloter tidak ditemukan');
+    }
+    require __DIR__ . '/views/operasional-bagasi-cetak.php';
+    exit;
+}
+if (preg_match('~^/operasional/bagasi/(\\d+)$~', $route, $__m)) {
+    $depId = (int)$__m[1];
+    $dep = departure_by_id($depId);
+    if (!$dep) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Kloter tidak ditemukan']);
+        exit;
+    }
+    admin_render('operasional-bagasi.php', [
+        'dep' => $dep,
+        'tags' => bag_tags_of($depId),
+        'stats' => bag_stats($depId),
+        'hasil' => bag_last_scan_result(),
+        'title' => 'Bagasi QR — ' . $dep['code'],
+    ]);
+    exit;
+}
+
+if ($route === '/operasional/bagasi/generate' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $depId = (int)($_POST['depId'] ?? 0);
+    $res = bag_tags_generate($depId);
+    header('Location: ' . admin_url('/operasional/bagasi/' . $depId . '?generated=' . $res['made']));
+    exit;
+}
+
+if ($route === '/operasional/bagasi/scan' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $depId = (int)($_POST['depId'] ?? 0);
+    $code = trim((string)($_POST['code'] ?? ''));
+    $kind = (string)($_POST['kind'] ?? 'in');
+    $note = trim((string)($_POST['note'] ?? ''));
+    $res = bag_scan_add($code, $kind, $note);
+    bag_set_last_scan_result($code, $kind, $res);
+    header('Location: ' . admin_url('/operasional/bagasi/' . $depId . ($res === true ? '?scanned=' . rawurlencode($code) : '?err=' . rawurlencode((string)$res))));
+    exit;
+}
+
 /* ---------- 404 admin ---------- */
 http_response_code(404);
 admin_render('403.php', ['title' => 'Halaman admin tidak ditemukan']);

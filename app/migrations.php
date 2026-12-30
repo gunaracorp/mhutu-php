@@ -119,6 +119,27 @@ function migrations_list(): array
                 return 'fee_schedules bentuk blueprint + seed kurs SAR/USD + 5 channel fee + 2 PO valas demo';
             },
         ],
+        [
+            'mid'  => '0004_batch3_logistik',
+            'note' => 'Batch 3 rooming/bus/bagasi: sinkron schema + seed armada demo kloter 1 (bus_assignments bookingPilgrimId=0)',
+            'run'  => function (): string {
+                $pdo = db();
+                install_schema(); // semua tabel Batch 3 sudah ada sejak baseline — cukup sinkron
+                // Armada demo untuk kloter 1 hanya bila belum ada baris armada sama sekali
+                $nf = (int)$pdo->query('SELECT COUNT(*) c FROM bus_assignments')->fetch()['c'];
+                $added = 0;
+                if ($nf === 0) {
+                    $dep1 = (int)($pdo->query('SELECT MIN(id) i FROM departures')->fetch()['i'] ?? 0);
+                    if ($dep1 > 0) {
+                        $now = date('Y-m-d H:i:s');
+                        $st = $pdo->prepare('INSERT INTO bus_assignments (publicId, tenantId, departureId, bookingPilgrimId, busNo, seatNo, plateNo, driverName, capacity, assignedByName, assignedRole, createdAt, updatedAt) VALUES (?,?,?,?,?,0,?,?,?,?,?,?,?)');
+                        $st->execute(['bus_seed_1', 1, $dep1, 0, 'Bus A', 'B 1234 UMH', 'Ust. Hasyim (demo)', 28, 'migrasi 0004', 'SYSTEM', $now, $now]);
+                        $added++;
+                    }
+                }
+                return 'schema sinkron + ' . $added . ' armada demo';
+            },
+        ],
     ];
 }
 

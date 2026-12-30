@@ -2,8 +2,8 @@
 <div class="panel" style="border-left:4px solid var(--gold)">
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
     <div>
-      <h2 style="margin:0">Operasional Harian <span class="step-tag">BATCH 1</span></h2>
-      <p class="hint" style="margin:6px 0 0">Pusat kendali keberangkatan: checklist dokumen, papan kesiapan kloter, manifest berversi + checksum, dan ekspor CSV untuk bandara/hotel.</p>
+      <h2 style="margin:0">Operasional Harian <span class="step-tag">BATCH 1 + 3</span></h2>
+      <p class="hint" style="margin:6px 0 0">Pusat kendali keberangkatan: checklist dokumen, papan kesiapan, manifest berversi, rooming, bus & kursi, bagasi QR, dan ekspor CSV untuk bandara/hotel.</p>
     </div>
   </div>
 </div>
@@ -77,7 +77,10 @@
           <td style="display:flex;gap:6px;flex-wrap:wrap">
             <a class="btn btn-sm btn-ghost" href="<?= e(admin_url('/operasional/checklist/' . $r['id'])) ?>">Dokumen</a>
             <a class="btn btn-sm btn-ghost" href="<?= e(admin_url('/operasional/readiness/' . $r['id'])) ?>">Kesiapan</a>
-            <a class="btn btn-sm" href="<?= e(admin_url('/operasional/manifest/' . $r['id'])) ?>">Manifest</a>
+            <a class="btn btn-sm" href="<?= e(admin_url('/operasional/rooming/' . $r['id'])) ?>">Rooming</a>
+            <a class="btn btn-sm" href="<?= e(admin_url('/operasional/bus/' . $r['id'])) ?>">Bus</a>
+            <a class="btn btn-sm" href="<?= e(admin_url('/operasional/bagasi/' . $r['id'])) ?>">Bagasi</a>
+            <a class="btn btn-sm btn-ghost" href="<?= e(admin_url('/operasional/manifest/' . $r['id'])) ?>">Manifest</a>
             <a class="btn btn-sm btn-ok" href="<?= e(admin_url('/operasional/export/' . $r['id'])) ?>">CSV</a>
           </td>
         </tr>
@@ -90,6 +93,9 @@
   <p class="hint" style="margin-top:12px">
     Urutan kerja yang disarankan: <strong>Dokumen</strong> (verifikasi berkas jamaah) →
     <strong>Kesiapan</strong> (visa, tiket, hotel, manasik) →
+    <strong>Rooming</strong> (kamar &amp; deteksi bentrok kapasitas) →
+    <strong>Bus</strong> (armada &amp; seat map) →
+    <strong>Bagasi</strong> (tag QR + scan muat/keluar) →
     <strong>Manifest</strong> (snapshot resmi berversi) →
     <strong>CSV</strong> (kirim ke bandara/hotel). Semua aksi tercatat di audit trail tamper-evident.
   </p>

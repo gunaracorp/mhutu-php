@@ -16,9 +16,9 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Jakarta');
 
 define('MHUTU_ROOT', dirname(__DIR__));
-define('MHUTU_VERSION', '1.2.0');
-define('MHUTU_CODENAME', 'MIZAN EMAS');
-define('MHUTU_ASSET_VER', '1.2.0');
+define('MHUTU_VERSION', '2.0.0');
+define('MHUTU_CODENAME', 'MUSAFIR TERATUR');
+define('MHUTU_ASSET_VER', '2.0.0');
 define('MHUTU_LANGS', ['id', 'en', 'ar']);
 
 error_reporting(E_ALL);

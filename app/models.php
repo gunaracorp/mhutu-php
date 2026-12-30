@@ -1525,3 +1525,361 @@ function anomaly_resolve(int $id, string $status): void
         ->execute([$status, $_SESSION['admin_name'] ?? 'sistem', date('Y-m-d H:i:s'), $id]);
     audit('ANOMALY_RESOLVE', 'AnomalyFlag', $id, 'Status → ' . $status);
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   BATCH 3 — ROOMING, BUS & BAGASI (v2.0.0)
+   Kapasitas kamar per tipe; armada = baris bus_assignments dengan
+   bookingPilgrimId=0 (denormalisasi sesuai blueprint); bag tag QR
+   payload `mhutu-bag-v1|{code}|{departureId}|{pilgrimId}`.
+   ══════════════════════════════════════════════════════════════════ */
+
+const MHUTU_ROOM_CAP = ['SINGLE' => 1, 'DOUBLE' => 2, 'TRIPLE' => 3, 'QUAD' => 4];
+const MHUTU_ROOM_LABEL = ['SINGLE' => 'Single (1)', 'DOUBLE' => 'Double (2)', 'TRIPLE' => 'Triple (3)', 'QUAD' => 'Quad (4)'];
+
+/** Matriks jamaah kloter + penugasan kamar, bus, dan bag tag (satu query). */
+function rooming_matrix(int $depId): array
+{
+    $st = db()->prepare(
+        "SELECT bp.id AS bpId, bp.passengerType,
+                pl.id AS pilgrimId, pl.fullName, pl.gender, pl.passportMasked, pl.passportExpiry,
+                b.code AS bookingCode, b.status AS bookingStatus,
+                ra.roomNo, ra.roomType, ra.hotelName,
+                ba.busNo, ba.seatNo,
+                bt.code AS bagCode, bt.status AS bagStatus
+         FROM bookings b
+         JOIN booking_pilgrims bp ON bp.bookingId=b.id
+         JOIN pilgrims pl ON pl.id=bp.pilgrimId
+         LEFT JOIN room_assignments ra ON ra.bookingPilgrimId=bp.id
+         LEFT JOIN bus_assignments ba ON ba.bookingPilgrimId=bp.id
+         LEFT JOIN bag_tags bt ON bt.pilgrimId=bp.pilgrimId AND bt.departureId=?
+         WHERE b.departureId=?
+         ORDER BY b.id ASC, pl.id ASC"
+    );
+    $st->execute([$depId, $depId]);
+    return $st->fetchAll();
+}
+
+/** Konflik kamar: penghuni melebihi kapasitas tipe / tipe kamar campur. */
+function room_conflicts(int $depId): array
+{
+    $st = db()->prepare(
+        "SELECT ra.hotelName, ra.roomNo, COUNT(*) c,
+                GROUP_CONCAT(DISTINCT ra.roomType) types
+         FROM room_assignments ra
+         WHERE ra.departureId=? AND ra.bookingPilgrimId>0 AND ra.roomNo<>''
+         GROUP BY ra.hotelName, ra.roomNo"
+    );
+    $st->execute([$depId]);
+    $out = [];
+    foreach ($st->fetchAll() as $r) {
+        $types = array_filter(explode(',', (string)$r['types']));
+        $cap = 0;
+        foreach ($types as $t) {
+            $cap = max($cap, MHUTU_ROOM_CAP[$t] ?? 0);
+        }
+        if ($cap === 0) {
+            continue;
+        }
+        if ((int)$r['c'] > $cap) {
+            $out[] = ['kind' => 'kapasitas', 'ref' => trim((string)$r['hotelName']) . ' · Kamar ' . $r['roomNo'],
+                'detail' => (int)$r['c'] . ' penghuni melebihi kapasitas ' . $cap . ' (' . implode('/', $types) . ')'];
+        } elseif (count($types) > 1) {
+            $out[] = ['kind' => 'campur', 'ref' => trim((string)$r['hotelName']) . ' · Kamar ' . $r['roomNo'],
+                'detail' => 'Tipe kamar bercampur: ' . implode('/', $types)];
+        }
+    }
+    return $out;
+}
+
+/** Konflik bus: nomor kursi duplikat / di luar kapasitas armada. */
+function bus_conflicts(int $depId): array
+{
+    $fleet = bus_fleet_of($depId);
+    $out = [];
+    $st = db()->prepare(
+        "SELECT ba.busNo, ba.seatNo, COUNT(*) c FROM bus_assignments ba
+         WHERE ba.departureId=? AND ba.bookingPilgrimId>0 AND ba.busNo<>''
+         GROUP BY ba.busNo, ba.seatNo HAVING c>1"
+    );
+    $st->execute([$depId]);
+    foreach ($st->fetchAll() as $r) {
+        $out[] = ['kind' => 'duplikat', 'ref' => 'Bus ' . $r['busNo'],
+            'detail' => 'Kursi ' . (int)$r['seatNo'] . ' dipakai ' . (int)$r['c'] . ' jamaah'];
+    }
+    $st2 = db()->prepare(
+        "SELECT ba.busNo, ba.seatNo, pl.fullName FROM bus_assignments ba
+         JOIN booking_pilgrims bp ON bp.id=ba.bookingPilgrimId
+         JOIN pilgrims pl ON pl.id=bp.pilgrimId
+         WHERE ba.departureId=? AND ba.bookingPilgrimId>0 AND ba.busNo<>''"
+    );
+    $st2->execute([$depId]);
+    foreach ($st2->fetchAll() as $r) {
+        $cap = (int)($fleet[$r['busNo']]['capacity'] ?? 0);
+        if ($cap > 0 && ((int)$r['seatNo'] < 1 || (int)$r['seatNo'] > $cap)) {
+            $out[] = ['kind' => 'kapasitas', 'ref' => 'Bus ' . $r['busNo'],
+                'detail' => 'Kursi ' . (int)$r['seatNo'] . ' di luar kapasitas ' . $cap . ' — ' . $r['fullName']];
+        }
+    }
+    return $out;
+}
+
+/** Armada per kloter: baris bus_assignments dengan bookingPilgrimId=0, keyed busNo. */
+function bus_fleet_of(int $depId): array
+{
+    $st = db()->prepare(
+        "SELECT id, busNo, plateNo, driverName, capacity FROM bus_assignments
+         WHERE departureId=? AND bookingPilgrimId=0 ORDER BY busNo ASC, id ASC"
+    );
+    $st->execute([$depId]);
+    $out = [];
+    foreach ($st->fetchAll() as $r) {
+        $out[$r['busNo']] = $r;
+    }
+    return $out;
+}
+
+/** Simpan armada (busNo, plat, pengemudi, kapasitas) — upsert per busNo. */
+function bus_fleet_save(int $depId, array $fleet): array
+{
+    $now = date('Y-m-d H:i:s');
+    $who = (string)($_SESSION['admin_name'] ?? 'sistem');
+    $role = (string)($_SESSION['admin_role'] ?? 'ADMIN');
+    $ok = 0;
+    foreach ($fleet as $busNo => $f) {
+        $busNo = trim((string)$busNo);
+        if ($busNo === '') {
+            continue;
+        }
+        $cap = max(0, (int)($f['capacity'] ?? 0));
+        $plate = trim((string)($f['plateNo'] ?? ''));
+        $driver = trim((string)($f['driverName'] ?? ''));
+        $ex = db()->prepare('SELECT id FROM bus_assignments WHERE departureId=? AND bookingPilgrimId=0 AND busNo=? LIMIT 1');
+        $ex->execute([$depId, $busNo]);
+        $row = $ex->fetch();
+        if ($row) {
+            db()->prepare('UPDATE bus_assignments SET plateNo=?, driverName=?, capacity=?, assignedByName=?, assignedRole=?, updatedAt=? WHERE id=?')
+                ->execute([$plate, $driver, $cap, $who, $role, $now, (int)$row['id']]);
+        } else {
+            db()->prepare(
+                'INSERT INTO bus_assignments (publicId, tenantId, departureId, bookingPilgrimId, busNo, seatNo, plateNo, driverName, capacity, assignedByName, assignedRole, createdAt, updatedAt)
+                 VALUES (?,?,?,?,?,0,?,?,?,?,?,?,?)'
+            )->execute([public_id(), 1, $depId, 0, $busNo, $plate, $driver, $cap, $who, $role, $now, $now]);
+        }
+        $ok++;
+    }
+    audit('BUS_FLEET_SAVE', 'Departure', $depId, $ok . ' armada bus disimpan');
+    return ['ok' => $ok, 'fail' => 0];
+}
+
+/** Simpan penugasan kamar massal per baris jamaah (upsert per bookingPilgrimId). */
+function rooming_save(int $depId, array $rooms): array
+{
+    $now = date('Y-m-d H:i:s');
+    $who = (string)($_SESSION['admin_name'] ?? 'sistem');
+    $role = (string)($_SESSION['admin_role'] ?? 'ADMIN');
+    $ok = 0;
+    $fail = 0;
+    $st = db()->prepare('SELECT id FROM room_assignments WHERE bookingPilgrimId=? LIMIT 1');
+    foreach ($rooms as $bpId => $r) {
+        $bpId = (int)$bpId;
+        $roomNo = trim((string)($r['roomNo'] ?? ''));
+        $type = (string)($r['roomType'] ?? '');
+        $hotel = trim((string)($r['hotelName'] ?? ''));
+        if ($roomNo === '' && $hotel === '') {
+            continue; // kosongkan = tanpa penugasan (dibiarkan)
+        }
+        if (!isset(MHUTU_ROOM_CAP[$type])) {
+            $fail++;
+            continue;
+        }
+        $st->execute([$bpId]);
+        $ex = $st->fetch();
+        if ($ex) {
+            db()->prepare('UPDATE room_assignments SET roomNo=?, roomType=?, hotelName=?, assignedByName=?, assignedRole=?, updatedAt=? WHERE id=?')
+                ->execute([$roomNo, $type, $hotel, $who, $role, $now, (int)$ex['id']]);
+        } else {
+            db()->prepare(
+                'INSERT INTO room_assignments (publicId, tenantId, departureId, bookingPilgrimId, roomNo, roomType, hotelName, assignedByName, assignedRole, createdAt, updatedAt)
+                 VALUES (?,?,?,?,?,?,?,?,?,?,?)'
+            )->execute([public_id(), 1, $depId, $bpId, $roomNo, $type, $hotel, $who, $role, $now, $now]);
+        }
+        $ok++;
+    }
+    audit('ROOM_ASSIGN_SAVE', 'Departure', $depId, $ok . ' penugasan kamar disimpan' . ($fail ? ', ' . $fail . ' ditolak' : ''));
+    return ['ok' => $ok, 'fail' => $fail];
+}
+
+/** Simpan penugasan kursi bus massal (upsert per bookingPilgrimId). */
+function bus_seats_save(int $depId, array $seats): array
+{
+    $now = date('Y-m-d H:i:s');
+    $who = (string)($_SESSION['admin_name'] ?? 'sistem');
+    $role = (string)($_SESSION['admin_role'] ?? 'ADMIN');
+    $fleet = bus_fleet_of($depId);
+    $ok = 0;
+    $fail = 0;
+    $notes = [];
+    $st = db()->prepare('SELECT id FROM bus_assignments WHERE bookingPilgrimId=? LIMIT 1');
+    foreach ($seats as $bpId => $s) {
+        $bpId = (int)$bpId;
+        $busNo = trim((string)($s['busNo'] ?? ''));
+        $seatNo = (int)($s['seatNo'] ?? 0);
+        if ($busNo === '' && $seatNo === 0) {
+            continue;
+        }
+        if ($busNo !== '' && !isset($fleet[$busNo])) {
+            $fail++;
+            $notes[] = 'Bus ' . $busNo . ' belum terdaftar di armada';
+            continue;
+        }
+        $st->execute([$bpId]);
+        $ex = $st->fetch();
+        if ($ex) {
+            db()->prepare('UPDATE bus_assignments SET busNo=?, seatNo=?, assignedByName=?, assignedRole=?, updatedAt=? WHERE id=?')
+                ->execute([$busNo, $seatNo, $who, $role, $now, (int)$ex['id']]);
+        } else {
+            db()->prepare(
+                'INSERT INTO bus_assignments (publicId, tenantId, departureId, bookingPilgrimId, busNo, seatNo, plateNo, driverName, capacity, assignedByName, assignedRole, createdAt, updatedAt)
+                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)'
+            )->execute([public_id(), 1, $depId, $bpId, $busNo, $seatNo, '', '', 0, $who, $role, $now, $now]);
+        }
+        $ok++;
+    }
+    audit('BUS_ASSIGN_SAVE', 'Departure', $depId, $ok . ' penugasan kursi disimpan' . ($fail ? ', ' . $fail . ' ditolak' : ''));
+    return ['ok' => $ok, 'fail' => $fail, 'notes' => $notes];
+}
+
+/** Semua bag tag kloter + scan terakhir. */
+function bag_tags_of(int $depId): array
+{
+    $st = db()->prepare(
+        "SELECT bt.*, pl.fullName, pl.passportMasked,
+                (SELECT kind FROM bag_scans bs WHERE bs.tagId=bt.id ORDER BY id DESC LIMIT 1) lastScan,
+                (SELECT scannedAt FROM bag_scans bs WHERE bs.tagId=bt.id ORDER BY id DESC LIMIT 1) lastScanAt
+         FROM bag_tags bt
+         LEFT JOIN pilgrims pl ON pl.id=bt.pilgrimId
+         WHERE bt.departureId=?
+         ORDER BY bt.id ASC"
+    );
+    $st->execute([$depId]);
+    return $st->fetchAll();
+}
+
+/** Statistik bagasi kloter. */
+function bag_stats(int $depId): array
+{
+    $st = db()->prepare(
+        "SELECT status, COUNT(*) c FROM bag_tags WHERE departureId=? GROUP BY status"
+    );
+    $st->execute([$depId]);
+    $out = ['dibuat' => 0, 'dimuat' => 0, 'dikeluarkan' => 0];
+    foreach ($st->fetchAll() as $r) {
+        if (isset($out[$r['status']])) {
+            $out[$r['status']] = (int)$r['c'];
+        }
+    }
+    $st2 = db()->prepare(
+        "SELECT kind, COUNT(*) c FROM bag_scans bs JOIN bag_tags bt ON bt.id=bs.tagId WHERE bt.departureId=? GROUP BY kind"
+    );
+    $st2->execute([$depId]);
+    $out['scan_in'] = 0;
+    $out['scan_out'] = 0;
+    foreach ($st2->fetchAll() as $r) {
+        if ($r['kind'] === 'in') {
+            $out['scan_in'] = (int)$r['c'];
+        } elseif ($r['kind'] === 'out') {
+            $out['scan_out'] = (int)$r['c'];
+        }
+    }
+    return $out;
+}
+
+/** Buat bag tag untuk jamaah kloter yang belum punya (idempoten). */
+function bag_tags_generate(int $depId): array
+{
+    $now = date('Y-m-d H:i:s');
+    $made = 0;
+    $rows = departure_pilgrims($depId);
+    foreach ($rows as $r) {
+        $ex = db()->prepare('SELECT id FROM bag_tags WHERE departureId=? AND pilgrimId=? LIMIT 1');
+        $ex->execute([$depId, (int)$r['id']]);
+        if ($ex->fetch()) {
+            continue;
+        }
+        $code = '';
+        for ($i = 0; $i < 10; $i++) {
+            $cand = 'BT-' . date('y') . '-' . str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $q = db()->prepare('SELECT id FROM bag_tags WHERE code=? LIMIT 1');
+            $q->execute([$cand]);
+            if (!$q->fetch()) {
+                $code = $cand;
+                break;
+            }
+        }
+        if ($code === '') {
+            continue;
+        }
+        $payload = 'mhutu-bag-v1|' . $code . '|' . $depId . '|' . (int)$r['id'];
+        db()->prepare('INSERT INTO bag_tags (tenantId, departureId, pilgrimId, code, qrPayload, status, createdAt) VALUES (?,?,?,?,?,?,?)')
+            ->execute([1, $depId, (int)$r['id'], $code, $payload, 'dibuat', $now]);
+        $made++;
+    }
+    audit('BAG_TAG_GENERATE', 'Departure', $depId, $made . ' bag tag baru dibuat');
+    return ['made' => $made];
+}
+
+/** Pindai bagasi: muat (in) / keluar (out) — status dipatuhi, semua tercatat. */
+function bag_scan_add(string $code, string $kind, string $note = ''): bool|string
+{
+    if (!in_array($kind, ['in', 'out'], true)) {
+        return 'Jenis pemindaian tidak dikenal.';
+    }
+    $st = db()->prepare('SELECT * FROM bag_tags WHERE code=? LIMIT 1');
+    $st->execute([trim($code)]);
+    $tag = $st->fetch();
+    if (!$tag) {
+        return 'Tag tidak ditemukan: ' . $code;
+    }
+    $expect = $kind === 'in' ? 'dibuat' : 'dimuat';
+    $alsoOk = $kind === 'in' ? 'dikeluarkan' : null;
+    if ($tag['status'] !== $expect && ($alsoOk === null || $tag['status'] !== $alsoOk)) {
+        return 'Tag ' . $code . ' berstatus "' . $tag['status'] . '" — pemindaian ' . ($kind === 'in' ? 'MUAT' : 'KELUAR') . ' ditolak (urutan tidak sah).';
+    }
+    $now = date('Y-m-d H:i:s');
+    $newStatus = $kind === 'in' ? 'dimuat' : 'dikeluarkan';
+    db()->prepare('INSERT INTO bag_scans (tagId, kind, actorName, note, scannedAt) VALUES (?,?,?,?,?)')
+        ->execute([(int)$tag['id'], $kind, (string)($_SESSION['admin_name'] ?? 'sistem'), mb_substr(trim($note), 0, 190), $now]);
+    db()->prepare('UPDATE bag_tags SET status=? WHERE id=?')->execute([$newStatus, (int)$tag['id']]);
+    audit('BAG_SCAN', 'BagTag', (int)$tag['id'], strtoupper($kind) . ' — ' . $code . ' → ' . $newStatus);
+    return true;
+}
+
+/** Bag tag + nama jamaah berdasarkan kode (untuk hasil scan). */
+function bag_tag_by_code(string $code): ?array
+{
+    $st = db()->prepare(
+        'SELECT bt.*, pl.fullName FROM bag_tags bt LEFT JOIN pilgrims pl ON pl.id=bt.pilgrimId WHERE bt.code=? LIMIT 1'
+    );
+    $st->execute([trim($code)]);
+    $r = $st->fetch();
+    return $r ?: null;
+}
+
+/** Hasil pemindaian terakhir (disimpan di sesi agar tidak bocor via URL). */
+function bag_set_last_scan_result(string $code, string $kind, bool|string $res): void
+{
+    $tag = $res === true ? bag_tag_by_code($code) : null;
+    $_SESSION['bag_last_scan'] = [
+        'code' => $code, 'kind' => $kind, 'ok' => $res === true,
+        'msg' => $res === true
+            ? ('Tag ' . $code . ' — ' . ($kind === 'in' ? 'DIMUAT ke bus' : 'DIKELUARKAN dari bus') . ($tag['fullName'] ?? '' !== '' ? ' · ' . ($tag['fullName'] ?? '') : ''))
+            : (string)$res,
+    ];
+}
+
+function bag_last_scan_result(): ?array
+{
+    $r = $_SESSION['bag_last_scan'] ?? null;
+    unset($_SESSION['bag_last_scan']);
+    return $r;
+}
