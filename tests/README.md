@@ -17,6 +17,7 @@ php -S 127.0.0.1:8077 router.php
 bash tests/test-batch1-e2e.sh   # Operasional Harian — 29 asersi
 bash tests/test-batch2-e2e.sh   # Keuangan Menyeluruh — 50 asersi
 bash tests/test-batch3-e2e.sh   # Rooming, Bus & Bagasi — 38 asersi
+bash tests/test-batch4-e2e.sh   # Agen Power Up (komisi tiered, downline, SPT PPh 23) — 47 asersi
 ```
 
 ## Catatan penting

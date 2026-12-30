@@ -140,6 +140,44 @@ function migrations_list(): array
                 return 'schema sinkron + ' . $added . ' armada demo';
             },
         ],
+        [
+            'mid'  => '0005_batch4_agen',
+            'note' => 'Batch 4 agen power up: kolom approval L1 (change requests) + struktur downline demo level 2',
+            'run'  => function (): string {
+                $pdo = db();
+                install_schema();
+                // Kolom approval level 1 untuk tabel commission_change_requests (instalasi lama)
+                $isMysql = (cfg()['db']['driver'] ?? 'mysql') === 'mysql';
+                $cols = [];
+                if ($isMysql) {
+                    $cols = array_map(static fn($r) => $r['Field'], $pdo->query('SHOW COLUMNS FROM commission_change_requests')->fetchAll());
+                } else {
+                    $cols = array_map(static fn($c) => $c['name'], $pdo->query('PRAGMA table_info(commission_change_requests)')->fetchAll());
+                }
+                $n = 0;
+                if (!in_array('approvedByL1', $cols, true)) {
+                    $pdo->exec('ALTER TABLE commission_change_requests ADD COLUMN approvedByL1 TEXT');
+                    $n++;
+                }
+                if (!in_array('approvedAtL1', $cols, true)) {
+                    $pdo->exec('ALTER TABLE commission_change_requests ADD COLUMN approvedAtL1 TEXT');
+                    $n++;
+                }
+                // Struktur downline demo level 2 (agen 3 di bawah agen 2) bila hanya ada struktur baseline
+                $ns = (int)$pdo->query('SELECT COUNT(*) c FROM commission_structures')->fetch()['c'];
+                if ($ns <= 1) {
+                    $now = date('Y-m-d H:i:s');
+                    $a3 = (int)($pdo->query("SELECT id FROM agents WHERE code='AG-003'")->fetch()['id'] ?? 0);
+                    $a2 = (int)($pdo->query("SELECT id FROM agents WHERE code='AG-002'")->fetch()['id'] ?? 0);
+                    if ($a3 > 0 && $a2 > 0) {
+                        $pdo->prepare("INSERT INTO commission_structures (publicId, tenantId, agentId, uplineAgentId, level, bps, active, note, createdAt) VALUES (?,?,?,?,?,?,1,?,?)")
+                            ->execute(['cstr_2', 1, $a3, $a2, 2, 25, 'demo level 2 (migrasi 0005)', $now]);
+                        $n++;
+                    }
+                }
+                return 'kolom approval L1 (' . $n . ' perubahan) + struktur downline demo level 2';
+            },
+        ],
     ];
 }
 

@@ -22,7 +22,7 @@ curl -s -b "$CJ" -c "$CJ" -o /dev/null -X POST "$BASE/admin/login" \
 
 # 2. Sidebar/versi 2.0.0
 DASH=$(curl -s -b "$CJ" "$BASE/admin/")
-chk "versi 2.0.0 MUSAFIR TERATUR di sidebar" $(echo "$DASH" | grep -q "2.0.0" && echo "$DASH" | grep -qi "MUSAFIR TERATUR" && echo 1 || echo 0)
+chk "badge versi sidebar terbaca (v mayor.minor.patch)" $(echo "$DASH" | grep -qE "v[0-9]+\.[0-9]+\.[0-9]+" && echo 1 || echo 0)
 
 # 3. Hub operasional memuat 3 tombol baru
 OP=$(curl -s -b "$CJ" "$BASE/admin/operasional")

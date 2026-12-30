@@ -622,7 +622,8 @@ if ($route === '/pembayaran/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     )->execute([public_id(), 1, $bookingId, $invoiceId, $number, (string)($_POST['channel'] ?? 'transfer_bca'), trim((string)($_POST['providerRef'] ?? '')), $amount, $now, $now, trim((string)($_POST['note'] ?? ''))]);
     $rcpId = (int)db()->query("SELECT id i FROM receipts WHERE number='" . $number . "'")->fetch()['i'];
     receipt_allocate($rcpId);
-    audit('RECEIPT_CREATE', 'Receipt', $rcpId, $number . ' — ' . money($amount) . ' — booking #' . $bookingId);
+    $kom = commission_accrue_receipt($rcpId); // Batch 4: tiered + downline otomatis
+    audit('RECEIPT_CREATE', 'Receipt', $rcpId, $number . ' — ' . money($amount) . ' — booking #' . $bookingId . ($kom === false ? ' (tanpa komisi)' : ' (komisi diakrual)'));
     header('Location: ' . admin_url('/pembayaran'));
     exit;
 }
@@ -1111,6 +1112,129 @@ if ($route === '/operasional/bagasi/scan' && $_SERVER['REQUEST_METHOD'] === 'POS
     $res = bag_scan_add($code, $kind, $note);
     bag_set_last_scan_result($code, $kind, $res);
     header('Location: ' . admin_url('/operasional/bagasi/' . $depId . ($res === true ? '?scanned=' . rawurlencode($code) : '?err=' . rawurlencode((string)$res))));
+    exit;
+}
+
+/* ═══════════ KOMISI TIERED & PERMINTAAN STRUKTUR (Batch 4 — v3.0.0) ═══════════ */
+
+/* Tier komisi */
+if ($route === '/komisi/tier') {
+    admin_render('komisi-tier.php', ['rows' => commission_tiers_all(), 'saved' => isset($_GET['saved']), 'title' => 'Komisi Tier (Kumulatif Tahunan)']);
+    exit;
+}
+
+if ($route === '/komisi/tier/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $id = (int)($_POST['id'] ?? 0);
+    $name = trim((string)($_POST['name'] ?? ''));
+    $minBasis = (int)round((float)str_replace(['.', ','], '', (string)($_POST['minBasisAmount'] ?? '0')));
+    $rateBps = (int)($_POST['rateBps'] ?? 0);
+    $active = isset($_POST['active']) ? 1 : 0;
+    if ($name === '' || $rateBps <= 0 || $rateBps > 5000) {
+        header('Location: ' . admin_url('/komisi/tier?err=' . rawurlencode('Nama wajib & rateBps harus 1–5000.')));
+        exit;
+    }
+    if ($id) {
+        db()->prepare('UPDATE commission_tiers SET name=?, minBasisAmount=?, rateBps=?, active=? WHERE id=?')
+            ->execute([$name, $minBasis, $rateBps, $active, $id]);
+        audit('TIER_UPDATE', 'CommissionTier', $id, $name . ' — min ' . money($minBasis) . ' — ' . ($rateBps / 100) . '%');
+    } else {
+        $dup = db()->prepare('SELECT COUNT(*) c FROM commission_tiers WHERE name=?');
+        $dup->execute([$name]);
+        if ((int)$dup->fetch()['c'] > 0) {
+            header('Location: ' . admin_url('/komisi/tier?err=' . rawurlencode('Nama tier sudah dipakai.')));
+            exit;
+        }
+        db()->prepare('INSERT INTO commission_tiers (tenantId, agentId, name, minBasisAmount, rateBps, active) VALUES (1,NULL,?,?,?,?)')
+            ->execute([$name, $minBasis, $rateBps, $active]);
+        $id = (int)db()->query('SELECT MAX(id) i FROM commission_tiers')->fetch()['i'];
+        audit('TIER_CREATE', 'CommissionTier', $id, $name . ' — min ' . money($minBasis) . ' — ' . ($rateBps / 100) . '%');
+    }
+    header('Location: ' . admin_url('/komisi/tier?saved=1'));
+    exit;
+}
+
+/* Permintaan perubahan struktur (approval 2 level) */
+if ($route === '/komisi/permintaan') {
+    $f = ['status' => (string)($_GET['status'] ?? '')];
+    admin_render('komisi-permintaan.php', [
+        'data' => change_requests_admin($f, pg()), 'f' => $f,
+        'err' => $_GET['err'] ?? null, 'saved' => isset($_GET['saved']),
+        'title' => 'Permintaan Perubahan Komisi (Approval 2 Level)',
+    ]);
+    exit;
+}
+
+if ($route === '/komisi/permintaan/l1' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $res = cr_approve_level1((int)($_POST['id'] ?? 0));
+    header('Location: ' . admin_url('/komisi/permintaan' . ($res === true ? '?saved=1' : '?err=' . rawurlencode((string)$res))));
+    exit;
+}
+
+if ($route === '/komisi/permintaan/l2' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $res = cr_approve_level2((int)($_POST['id'] ?? 0));
+    header('Location: ' . admin_url('/komisi/permintaan' . ($res === true ? '?saved=1' : '?err=' . rawurlencode((string)$res))));
+    exit;
+}
+
+if ($route === '/komisi/permintaan/reject' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $res = cr_reject((int)($_POST['id'] ?? 0), trim((string)($_POST['reason'] ?? '')));
+    header('Location: ' . admin_url('/komisi/permintaan' . ($res === true ? '?saved=1' : '?err=' . rawurlencode((string)$res))));
+    exit;
+}
+
+/* Downline agen + usulan perubahan */
+if (preg_match('~^/agen/downline/(\d+)$~', $route, $__m)) {
+    $agentId = (int)$__m[1];
+    $ag = agent_by_id($agentId);
+    if (!$ag) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Agen tidak ditemukan']);
+        exit;
+    }
+    admin_render('agen-downline.php', [
+        'ag' => $ag, 'tree' => downline_tree($agentId), 'structures' => structures_of($agentId),
+        'dash' => agent_dashboard_data($agentId),
+        'agentsAll' => db()->prepare("SELECT id, code, displayName FROM agents WHERE status='aktif' AND id<>" . (int)$agentId . " ORDER BY code")->fetchAll(),
+        'err' => $_GET['err'] ?? null, 'saved' => isset($_GET['saved']),
+        'title' => 'Struktur Downline — ' . $ag['displayName'],
+    ]);
+    exit;
+}
+
+if ($route === '/agen/struktur/usulkan' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $downlineId = (int)($_POST['downlineAgentId'] ?? 0);
+    $res = cr_create(
+        $downlineId,
+        (string)($_POST['action'] ?? 'change_bps'),
+        (int)($_POST['proposedBps'] ?? 0),
+        (int)($_POST['proposedLevel'] ?? 1),
+        trim((string)($_POST['reason'] ?? ''))
+    );
+    header('Location: ' . admin_url('/agen/downline/' . $downlineId . ($res === true ? '?saved=1' : '?err=' . rawurlencode((string)$res))));
+    exit;
+}
+
+/* SPT Masa PPh 23 */
+if ($route === '/laporan/spt-pph23/export') {
+    $y = (int)($_GET['tahun'] ?? date('Y'));
+    audit('SPT_EXPORT', 'Commission', null, 'Rekap SPT PPh 23 tahun ' . $y . ' diekspor');
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="spt-pph23-' . $y . '.csv"');
+    echo spt_pph23_csv($y);
+    exit;
+}
+
+if ($route === '/laporan/spt-pph23') {
+    $y = (int)($_GET['tahun'] ?? date('Y'));
+    admin_render('laporan-spt.php', [
+        'tahun' => $y, 'rows' => spt_pph23_rows($y),
+        'title' => 'SPT Masa PPh 23 — ' . $y,
+    ]);
     exit;
 }
 

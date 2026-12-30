@@ -55,12 +55,21 @@ Legenda status: **DONE** · 🔄 berjalan · ⏳ terjadwal
 - [ ] Bag tag QR cetak massal (bag_tags, bag_scans; qrPayload `mhutu-bag-v1`)
 - [ ] Scan bagasi in/out (bag_scans) via kamera HP (BarcodeDetector API)
 
-## Batch 4 — Agen Power Up (2 minggu) ⏳
-- [ ] Komisi tiered otomatis dari commission_tiers (kumulatif tahun berjalan)
-- [ ] Struktur downline 3 level + usulan perubahan + approval 2 level
-      (commission_structures, commission_change_requests)
-- [ ] Portal agen: target vs realisasi tahunan (annualTargetAmount)
-- [ ] Rekap SPT Masa PPh 23 (potongan taxBps) — CSV siap upload DJP
+## Batch 4 — Agen Power Up (v3.0.0 — AMANAH EMAS) — **DONE**
+- [x] Komisi tiered otomatis dari commission_tiers (kumulatif tahun berjalan)
+      — akrual otomatis saat pembayaran direkonsiliasi, idempoten per receipt,
+      tier khusus agen menang atas global (Silver/Gold/Platinum seeded)
+- [x] Struktur downline 3 level + usulan perubahan + approval 2 level
+      (commission_structures, commission_change_requests) — share Downline
+      L1/L2/L3 otomatis, alasan wajib, jejak approvedByL1/approvedAtL1 + L2,
+      diterapkan otomatis setelah approval level 2
+- [x] Portal agen: target vs realisasi tahunan (annualTargetAmount) — progress
+      bar di daftar agen + halaman downline (KPI target/realisasi/komisi/tier)
+- [x] Rekap SPT Masa PPh 23 (potongan taxBps) — CSV UTF-8 BOM + titik-koma
+      siap proses DJP + baris TOTAL
+- [x] Migrasi formal 0005_batch4_agen + 8 aksi audit baru
+- [x] Uji end-to-end SQLite + PHP 8.2: Batch 4 = 47 PASS / 0 FAIL; regresi
+      berurutan B1 29 + B2 50 + B3 38 — total 164 asersi
 
 ## Batch 5 — Vault & Supplier 3-Way Match (3 minggu) ⏳
 - [ ] Upload dokumen jamaah → hash SHA-256 + blokir tipe berbahaya (vault_files)

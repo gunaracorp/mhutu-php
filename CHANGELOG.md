@@ -3,6 +3,89 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
+## [3.0.0] — 2026-12-30 — AMANAH EMAS
+
+Batch 4 selesai penuh: **Agen Power Up — mesin komisi ekosistem muhdin.id**.
+*Amanah* (أمانة) = amanah — setiap rupiah komisi jaringan kini dihitung dari
+aturan yang bisa dibaca, disetujui lewat tata kelola 2 level, dan dilaporkan
+ke pajak dengan satu klik.
+
+### Mengapa naik ke versi MAYOR (2.0.0 → 3.0.0)? — tetap bertahap
+
+Alasan (penyebab) v3.0.0, tidak ada versi tanpa alasan:
+
+1. **Mesin pendapatan berubah** — komisi kini diakrual **otomatis saat pembayaran
+   direkonsiliasi** (`commission_accrue_receipt`): mode tiered kumulatif tahun
+   berjalan, rate_bps, fixed, **plus distribusi jaringan downline 3 level**.
+   Cara PT MHUTU GLOBAL SISTEM dan mitranya (arofahajj.com, jaringan MOU
+   muhdin.id) menghasilkan dan membagi pendapatan berubah secara permanen —
+   ini perubahan perilaku bisnis inti, bukan fitur tambahan.
+2. **Tata kelola baru: approval 2 level** — perubahan bps/level struktur
+   komisi wajib lewat usulan tertulis → approval level 1 → approval level 2 →
+   diterapkan otomatis. Ketika aturan pembagian uang berubah, sistem kini
+   menuntut jejak keputusan dua pihak (mou/tata kelola MOU muhdin.id).
+3. **Kewajiban kepatuhan baru** — rekap **SPT Masa PPh 23** per agen (potongan
+   taxBps) + ekspor CSV siap proses DJP: sistem kini menyentuh domain
+   kewajiban perpajakan — tanggung jawab baru yang menyiratkan versi mayor.
+4. **Skema bertambah** — kolom approval L1/L2 di `commission_change_requests`
+   (migrasi formal 0005) dan semantik baru tabel `commission_tiers`/
+   `commission_structures` yang untuk pertama kalinya dipakai end-to-end.
+5. **Tetap bertahap** — `v1.0.0` fondasi → `v1.1.0` operasional harian →
+   `v1.2.0` keuangan menyeluruh → `v2.0.0` logistik perjalanan → **`v3.0.0`
+   ekosistem agen & muhdin.id**. Satu batch = satu rilis = satu penyebab.
+
+### Ditambahkan
+- **Komisi tiered kumulatif tahun berjalan** (`commission_tiers`):
+  - Tier dihitung dari **basis kumulatif pembayaran terakrual tahun ini**
+    (bukan per transaksi) — Silver/Gold/Platinum seeded, tier khusus agen
+    menang atas tier global, editor tier di admin (nama, min basis, bps).
+  - Akrual otomatis: setiap pembayaran yang direkonsiliasi langsung
+    menghasilkan komisi sesuai tier yang dicapai (contoh: bayar 1: basis 0 →
+    Silver 2%; bayar 2: basis 1,2 M → Gold 2,5%) — idempoten per receipt.
+- **Distribusi jaringan downline 3 level** (`commission_structures`):
+  - Semantik jelas: setiap baris struktur (downline, upline, level 1–3, bps)
+    memberi share `bps × basis` ke upline dari setiap penjualan downline;
+    share berlabel `Downline L1/L2/L3` di daftar komisi.
+  - Pohon jaringan visual 3 level per agen + halaman struktur.
+- **Approval 2 level untuk perubahan struktur komisi**
+  (`commission_change_requests`):
+  - Usulan bps/level dengan **alasan wajib** → status `menunggu_l1` →
+    `menunggu_l2` → `disetujui` (diterapkan otomatis) atau `ditolak`;
+    jejak nama & waktu per level (`approvedByL1/approvedAtL1`) + kolom L2.
+  - Guard validasi: bps 0–2000, level 1–3, alasan minimal 8 karakter.
+- **Portal agen: target vs realisasi tahunan** — KPI target/realisasi YTD/
+  komisi terakrual/tier saat ini + progress bar di daftar agen & halaman
+  downline (`agent_dashboard_data`).
+- **Rekap SPT Masa PPh 23** — per agen: bruto, tarif (taxBps), potongan,
+  netto + baris TOTAL; **ekspor CSV UTF-8 BOM + titik-koma** siap proses DJP.
+- **Menu admin baru**: Komisi Tier, Permintaan Komisi, SPT PPh 23.
+- **Migrasi formal `0005_batch4_agen`**: kolom approval L1 (ALTER dual-driver
+  MySQL/SQLite) + struktur downline demo level 2.
+- **8 aksi audit baru**: COMMISSION_ACCRUE, TIER_CREATE, TIER_UPDATE,
+  STRUCTURE_PROPOSE, STRUCTURE_APPROVE_1, STRUCTURE_APPROVE_2,
+  STRUCTURE_REJECT, SPT_EXPORT — rantai hash tetap utuh.
+
+### Diubah
+- **Panel admin kini 28 halaman** (3 modul Batch 4 + halaman downline) dan
+  sidebar 23 menu.
+- Pembayaran yang direkonsiliasi kini otomatis mengakrual komisi (audit
+  RECEIPT_CREATE mencantumkan status "(komisi diakrual)" / "(tanpa komisi)").
+- README: 28 modul fitur, roadmap Batch 4 DONE, tabel panel admin, ringkasan
+  EN/AR diperbarui.
+- Codename rilis: MUSAFIR TERATUR → **AMANAH EMAS**.
+
+### Diperbaiki
+- Kolom `tenantId` pada filter daftar permintaan perubahan kini selalu
+  kualifikasi alias tabel (menghindari ambiguous column pada JOIN).
+- Regresi: filter anomali terinjeksi alias `cr.` pada pembaruan sebelumnya —
+  dikembalikan & dilindungi oleh uji B2 (50 asersi) yang kembali hijau.
+
+### Catatan uji
+- Uji end-to-end lokal (SQLite + PHP 8.2): **Batch 4: 47 PASS / 0 FAIL**
+  (database baru); regresi satu sesi berurutan Batch 1 = 29 PASS, Batch 2 =
+  50 PASS, Batch 3 = 38 PASS — total **164 asersi** lulus; asersi SPT dibuat
+  tahan urutan antar-batch (rekap per agen mengikuti data nyata).
+
 ## [2.0.0] — 2026-12-30 — MUSAFIR TERATUR
 
 Batch 3 selesai penuh: **Rooming, Bus & Bagasi**. *Musafir* (مسافر) = musafir

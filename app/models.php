@@ -1883,3 +1883,394 @@ function bag_last_scan_result(): ?array
     unset($_SESSION['bag_last_scan']);
     return $r;
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   BATCH 4 — AGEN POWER UP (v3.0.0) — Ekosistem MOU muhdin.id
+   Komisi tiered kumulatif tahun berjalan, downline 3 level dengan
+   approval 2 level, target vs realisasi, dan rekap SPT Masa PPh 23.
+   ══════════════════════════════════════════════════════════════════ */
+
+/** Semua tier komisi aktif (global + khusus agen) urut basis menurun. */
+function commission_tiers_all(?int $agentId = null): array
+{
+    if ($agentId !== null) {
+        $st = db()->prepare("SELECT * FROM commission_tiers WHERE active=1 AND (agentId IS NULL OR agentId=?) ORDER BY minBasisAmount DESC, id ASC");
+        $st->execute([$agentId]);
+        return $st->fetchAll();
+    }
+    return db()->query("SELECT * FROM commission_tiers WHERE active=1 ORDER BY minBasisAmount DESC, id ASC")->fetchAll();
+}
+
+/** Basis kumulatif tahun berjalan untuk tier: SUM basis komisi puncak (bukan bagian downline) tahun ini. */
+function agent_basis_ytd(int $agentId, ?int $year = null): int
+{
+    $y = $year ?? (int)date('Y');
+    $st = db()->prepare(
+        "SELECT COALESCE(SUM(basisAmount),0) s FROM commissions
+         WHERE agentId=? AND status IN ('accrued','paid')
+           AND (tierName IS NULL OR tierName NOT LIKE 'Downline%')
+           AND accrualAt LIKE ?"
+    );
+    $st->execute([$agentId, $y . '-%']);
+    return (int)$st->fetch()['s'];
+}
+
+/** Realisasi penjualan tahun berjalan (netAmount booking berstatus sah). */
+function agent_sales_ytd(int $agentId, ?int $year = null): int
+{
+    $y = $year ?? (int)date('Y');
+    $st = db()->prepare(
+        "SELECT COALESCE(SUM(netAmount),0) s FROM bookings
+         WHERE agentId=? AND status IN ('confirmed','pending_payment','completed') AND createdAt LIKE ?"
+    );
+    $st->execute([$agentId, $y . '-%']);
+    return (int)$st->fetch()['s'];
+}
+
+/** Pilih tier untuk agen berdasar basis kumulatif tahun berjalan (tier khusus agen menang atas global). */
+function tier_pick(int $agentId): ?array
+{
+    $basis = agent_basis_ytd($agentId);
+    $special = [];
+    $global = [];
+    foreach (commission_tiers_all($agentId) as $t) {
+        if ($t['agentId'] !== null && (int)$t['agentId'] === $agentId) {
+            $special[] = $t;
+        } else {
+            $global[] = $t;
+        }
+    }
+    foreach (array_merge($special, $global) as $t) {
+        if ($basis >= (int)$t['minBasisAmount']) {
+            return $t;
+        }
+    }
+    return null;
+}
+
+/** Akrue komisi untuk satu receipt (idempoten): mode tiered/rate_bps/fixed + distribusi downline 3 level. */
+function commission_accrue_receipt(int $receiptId): array|bool
+{
+    $st = db()->prepare('SELECT * FROM receipts WHERE id=? LIMIT 1');
+    $st->execute([$receiptId]);
+    $rcp = $st->fetch();
+    if (!$rcp || (int)$rcp['amount'] <= 0) {
+        return false;
+    }
+    $ex = db()->prepare("SELECT COUNT(*) c FROM commissions WHERE receiptId=?");
+    $ex->execute([$receiptId]);
+    if ((int)$ex->fetch()['c'] > 0) {
+        return true; // sudah diakrual — idempoten
+    }
+    $stb = db()->prepare('SELECT id, code, agentId, netAmount FROM bookings WHERE id=? LIMIT 1');
+    $stb->execute([(int)$rcp['bookingId']]);
+    $bk = $stb->fetch();
+    if (!$bk || (int)($bk['agentId'] ?? 0) === 0) {
+        return false; // pembayaran tanpa agen — bukan tugas komisi
+    }
+    $agentId = (int)$bk['agentId'];
+    $sta = db()->prepare('SELECT * FROM agents WHERE id=? LIMIT 1');
+    $sta->execute([$agentId]);
+    $ag = $sta->fetch();
+    if (!$ag || $ag['status'] !== 'aktif') {
+        return false;
+    }
+    $now = date('Y-m-d H:i:s');
+    $basis = (int)$rcp['amount'];
+    $mode = (string)$ag['commissionMode'];
+    $rate = 0;
+    $amount = 0;
+    $tierName = null;
+    if ($mode === 'tiered') {
+        $tier = tier_pick($agentId);
+        $rate = (int)($tier['rateBps'] ?? 0);
+        $tierName = $tier['name'] ?? null;
+        $amount = (int)round($basis * $rate / 10000);
+    } elseif ($mode === 'fixed') {
+        // fixed diberikan sekali per booking (pada receipt pertama)
+        $exb = db()->prepare("SELECT COUNT(*) c FROM commissions WHERE bookingId=? AND agentId=?");
+        $exb->execute([(int)$bk['id'], $agentId]);
+        if ((int)$exb->fetch()['c'] > 0) {
+            return true;
+        }
+        $amount = (int)$ag['commissionFixedAmount'];
+    } else {
+        $rate = (int)$ag['commissionRateBps'];
+        $amount = (int)round($basis * $rate / 10000);
+    }
+    if ($amount > 0) {
+        $num = next_number('KMS');
+        db()->prepare(
+            "INSERT INTO commissions (publicId, tenantId, agentId, bookingId, receiptId, number, basisAmount, rateBps, amount, status, tierName, accrualAt, createdAt, updatedAt)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        )->execute([public_id(), 1, $agentId, (int)$bk['id'], $receiptId, $num, $basis, $rate, $amount, 'accrued', $tierName, $now, $now]);
+        audit('COMMISSION_ACCRUE', 'Commission', null, $num . ' — agen #' . $agentId . ' (' . $ag['code'] . ') — ' . money($amount) . ' · basis ' . money($basis) . ($tierName ? ' · tier ' . $tierName : ''));
+    }
+    // Distribusi jaringan (downline 3 level): setiap baris struktur milik agen penjual
+    // (agentId = downline, uplineAgentId = upline, level 1–3, bps) memberikan share
+    // sebesar bps ke upline terkait dari setiap penjualan agen tersebut.
+    $sts = db()->prepare('SELECT * FROM commission_structures WHERE agentId=? AND active=1 ORDER BY level ASC, id ASC');
+    $sts->execute([$agentId]);
+    foreach ($sts->fetchAll() as $sx) {
+        $uplineId = (int)$sx['uplineAgentId'];
+        if ($uplineId <= 0 || $uplineId === $agentId) {
+            continue;
+        }
+        $dBps = (int)$sx['bps'];
+        $dAmt = (int)round($basis * $dBps / 10000);
+        if ($dAmt <= 0) {
+            continue;
+        }
+        $dNum = next_number('KMS');
+        db()->prepare(
+            "INSERT INTO commissions (publicId, tenantId, agentId, bookingId, receiptId, number, basisAmount, rateBps, amount, status, tierName, accrualAt, createdAt, updatedAt)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        )->execute([public_id(), 1, $uplineId, (int)$bk['id'], $receiptId, $dNum, $basis, $dBps, $dAmt, 'accrued', 'Downline L' . (int)$sx['level'], $now, $now]);
+        audit('COMMISSION_ACCRUE', 'Commission', null, $dNum . ' — share downline L' . (int)$sx['level'] . ' ke agen #' . $uplineId . ' — ' . money($dAmt) . ' (bps ' . $dBps . ')');
+    }
+    return ['ok' => true];
+}
+
+/** Struktur downline aktif milik satu agen (sebagai downline). */
+function structures_of(int $agentId): array
+{
+    $st = db()->prepare(
+        "SELECT cs.*, a.displayName AS uplineName, a.code AS uplineCode
+         FROM commission_structures cs LEFT JOIN agents a ON a.id=cs.uplineAgentId
+         WHERE cs.agentId=? ORDER BY cs.level ASC, cs.id ASC"
+    );
+    $st->execute([$agentId]);
+    return $st->fetchAll();
+}
+
+/** Pohon downline sampai 3 level di bawah agen (agen = upline). */
+function downline_tree(int $agentId): array
+{
+    $tree = [];
+    $lvl1 = db()->prepare("SELECT cs.*, a.displayName, a.code, a.status FROM commission_structures cs JOIN agents a ON a.id=cs.agentId WHERE cs.uplineAgentId=? AND cs.level=1 AND cs.active=1 ORDER BY cs.id ASC");
+    $lvl1->execute([$agentId]);
+    foreach ($lvl1->fetchAll() as $r1) {
+        $node1 = $r1;
+        $node1['children'] = [];
+        $lvl2 = db()->prepare("SELECT cs.*, a.displayName, a.code, a.status FROM commission_structures cs JOIN agents a ON a.id=cs.agentId WHERE cs.uplineAgentId=? AND cs.level=2 AND cs.active=1 ORDER BY cs.id ASC");
+        $lvl2->execute([(int)$r1['agentId']]);
+        foreach ($lvl2->fetchAll() as $r2) {
+            $node2 = $r2;
+            $node2['children'] = [];
+            $lvl3 = db()->prepare("SELECT cs.*, a.displayName, a.code, a.status FROM commission_structures cs JOIN agents a ON a.id=cs.agentId WHERE cs.uplineAgentId=? AND cs.level=3 AND cs.active=1 ORDER BY cs.id ASC");
+            $lvl3->execute([(int)$r2['agentId']]);
+            $node2['children'] = $lvl3->fetchAll();
+            $node1['children'][] = $node2;
+        }
+        $tree[] = $node1;
+    }
+    return $tree;
+}
+
+/** Daftar permintaan perubahan struktur (approval 2 level). */
+function change_requests_admin(array $f = [], int $page = 1, int $per = 25): array
+{
+    $where = ['cr.tenantId=1'];
+    $args = [];
+    if (!empty($f['status'])) {
+        $where[] = 'cr.status=?';
+        $args[] = $f['status'];
+    }
+    $w = 'WHERE ' . implode(' AND ', $where);
+    $off = max(0, ($page - 1) * $per);
+    $st = db()->prepare(
+        "SELECT cr.*, a.displayName AS downlineName, a.code AS downlineCode, u.displayName AS uplineName, u.code AS uplineCode
+         FROM commission_change_requests cr
+         LEFT JOIN agents a ON a.id=cr.downlineAgentId
+         LEFT JOIN agents u ON u.id=cr.uplineAgentId
+         $w ORDER BY CASE cr.status WHEN 'menunggu_l1' THEN 0 WHEN 'menunggu_l2' THEN 1 ELSE 2 END, cr.id DESC
+         LIMIT $per OFFSET $off"
+    );
+    $st->execute($args);
+    $rows = $st->fetchAll();
+    $stc = db()->prepare("SELECT COUNT(*) c FROM commission_change_requests cr $w");
+    $stc->execute($args);
+    return ['rows' => $rows, 'total' => (int)$stc->fetch()['c']];
+}
+
+/** Usulkan perubahan struktur komisi (menunggu approval L1 → L2). */
+function cr_create(int $downlineAgentId, string $action, int $proposedBps, int $proposedLevel, string $reason): bool|string
+{
+    $action = strtolower($action);
+    if (!in_array($action, ['change_bps', 'change_level'], true)) {
+        return 'Aksi tidak dikenal (change_bps / change_level).';
+    }
+    if ($proposedBps < 0 || $proposedBps > 2000) {
+        return 'bps di luar rentang wajar (0–2000 = 0–20%).';
+    }
+    if ($proposedLevel < 1 || $proposedLevel > 3) {
+        return 'Level hanya 1–3 (downline maksimal 3 level).';
+    }
+    if (mb_strlen(trim($reason)) < 8) {
+        return 'Alasan wajib diisi (min. 8 karakter) — jejak keputusan.';
+    }
+    $st = db()->prepare('SELECT * FROM commission_structures WHERE agentId=? AND active=1 ORDER BY level ASC LIMIT 1');
+    $st->execute([$downlineAgentId]);
+    $cur = $st->fetch();
+    if (!$cur) {
+        return 'Agen ini belum punya struktur downline aktif.';
+    }
+    $now = date('Y-m-d H:i:s');
+    db()->prepare(
+        "INSERT INTO commission_change_requests (publicId, tenantId, downlineAgentId, uplineAgentId, action, currentBps, proposedBps, currentLevel, proposedLevel, reason, status, requestedBy, createdAt, updatedAt)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    )->execute([
+        public_id(), 1, $downlineAgentId, (int)$cur['uplineAgentId'], $action,
+        (int)$cur['bps'], $proposedBps, (int)$cur['level'], $proposedLevel,
+        mb_substr(trim($reason), 0, 500), 'menunggu_l1',
+        (string)($_SESSION['admin_name'] ?? 'sistem'), $now, $now,
+    ]);
+    audit('STRUCTURE_PROPOSE', 'CommissionStructure', $downlineAgentId, 'Usulan ' . ($action === 'change_bps' ? 'bps ' . (int)$cur['bps'] . '→' . $proposedBps : 'level ' . (int)$cur['level'] . '→' . $proposedLevel) . ' — menunggu L1');
+    return true;
+}
+
+/** Approval level 1: menunggu_l1 → menunggu_l2 (jejak nama & waktu L1 dicatat). */
+function cr_approve_level1(int $id): bool|string
+{
+    $st = db()->prepare('SELECT * FROM commission_change_requests WHERE id=? LIMIT 1');
+    $st->execute([$id]);
+    $cr = $st->fetch();
+    if (!$cr || $cr['status'] !== 'menunggu_l1') {
+        return 'Permintaan tidak ditemukan atau bukan tahap approval level 1.';
+    }
+    $now = date('Y-m-d H:i:s');
+    db()->prepare("UPDATE commission_change_requests SET status='menunggu_l2', approvedByL1=?, approvedAtL1=?, updatedAt=? WHERE id=?")
+        ->execute([(string)($_SESSION['admin_name'] ?? 'sistem'), $now, $now, $id]);
+    audit('STRUCTURE_APPROVE_1', 'CommissionChangeRequest', $id, 'Approval level 1 lulus → menunggu level 2');
+    return true;
+}
+
+/** Approval level 2: menunggu_l2 → disetujui + APPLY perubahan ke struktur aktif. */
+function cr_approve_level2(int $id): bool|string
+{
+    $st = db()->prepare('SELECT * FROM commission_change_requests WHERE id=? LIMIT 1');
+    $st->execute([$id]);
+    $cr = $st->fetch();
+    if (!$cr || $cr['status'] !== 'menunggu_l2') {
+        return 'Permintaan tidak ditemukan atau belum melewati approval level 1.';
+    }
+    $now = date('Y-m-d H:i:s');
+    db()->beginTransaction();
+    try {
+        db()->prepare("UPDATE commission_change_requests SET status='disetujui', approvedBy=?, approvedAt=?, updatedAt=? WHERE id=?")
+            ->execute([(string)($_SESSION['admin_name'] ?? 'sistem'), $now, $now, $id]);
+        $applyDetail = '';
+        if ($cr['action'] === 'change_bps') {
+            db()->prepare('UPDATE commission_structures SET bps=? WHERE agentId=? AND active=1')
+                ->execute([(int)$cr['proposedBps'], (int)$cr['downlineAgentId']]);
+            $applyDetail = 'bps ' . (int)$cr['currentBps'] . '→' . (int)$cr['proposedBps'];
+        } else {
+            db()->prepare('UPDATE commission_structures SET level=? WHERE agentId=? AND active=1')
+                ->execute([(int)$cr['proposedLevel'], (int)$cr['downlineAgentId']]);
+            $applyDetail = 'level ' . (int)$cr['currentLevel'] . '→' . (int)$cr['proposedLevel'];
+        }
+        db()->commit();
+        audit('STRUCTURE_APPROVE_2', 'CommissionChangeRequest', $id, 'Approval level 2 lulus — diterapkan: ' . $applyDetail);
+        return true;
+    } catch (Throwable $e) {
+        db()->rollBack();
+        return 'Gagal menerapkan perubahan: ' . $e->getMessage();
+    }
+}
+
+/** Tolak permintaan perubahan (dari tahap mana pun). */
+function cr_reject(int $id, string $reason = ''): bool|string
+{
+    $st = db()->prepare('SELECT status FROM commission_change_requests WHERE id=? LIMIT 1');
+    $st->execute([$id]);
+    $cr = $st->fetch();
+    if (!$cr || in_array($cr['status'], ['disetujui', 'ditolak'], true)) {
+        return 'Permintaan sudah selesai/ditolak.';
+    }
+    $now = date('Y-m-d H:i:s');
+    db()->prepare("UPDATE commission_change_requests SET status='ditolak', reason=reason || ' — DITOLAK: ' || ?, approvedBy=?, approvedAt=?, updatedAt=? WHERE id=?")
+        ->execute([mb_substr(trim($reason), 0, 190), (string)($_SESSION['admin_name'] ?? 'sistem'), $now, $now, $id]);
+    audit('STRUCTURE_REJECT', 'CommissionChangeRequest', $id, 'Permintaan perubahan struktur ditolak');
+    return true;
+}
+
+/** Ringkasan portal agen: target vs realisasi tahunan + komisi + downline. */
+function agent_dashboard_data(int $agentId): array
+{
+    $ag = agent_by_id($agentId);
+    if (!$ag) {
+        return [];
+    }
+    $target = (int)$ag['annualTargetAmount'];
+    $sales = agent_sales_ytd($agentId);
+    $basis = agent_basis_ytd($agentId);
+    $tier = tier_pick($agentId);
+    $stc = db()->prepare("SELECT COALESCE(SUM(amount),0) s, COUNT(*) n FROM commissions WHERE agentId=? AND status IN ('accrued','paid') AND accrualAt LIKE ?");
+    $stc->execute([$agentId, date('Y') . '-%']);
+    $row = $stc->fetch();
+    $down = db()->prepare("SELECT COUNT(*) c FROM commission_structures WHERE uplineAgentId=? AND active=1");
+    $down->execute([$agentId]);
+    return [
+        'target' => $target,
+        'sales' => $sales,
+        'pct' => $target > 0 ? min(200, (int)round($sales / $target * 100)) : 0,
+        'basis' => $basis,
+        'tier' => $tier,
+        'commissionTotal' => (int)$row['s'],
+        'commissionCount' => (int)$row['n'],
+        'downlineCount' => (int)$down->fetch()['c'],
+    ];
+}
+
+/** Rekap SPT Masa PPh 23 per agen untuk satu tahun (baris siap CSV DJP). */
+function spt_pph23_rows(?int $year = null): array
+{
+    $y = $year ?? (int)date('Y');
+    $st = db()->prepare(
+        "SELECT a.id, a.code, a.displayName, a.npwp, a.taxBps,
+                COALESCE(SUM(c.amount),0) gross,
+                COALESCE(SUM(c.basisAmount),0) basis,
+                COUNT(c.id) n
+         FROM agents a
+         LEFT JOIN commissions c ON c.agentId=a.id AND c.status IN ('accrued','paid') AND c.accrualAt LIKE ?
+         WHERE a.status='aktif'
+         GROUP BY a.id
+         ORDER BY a.code ASC"
+    );
+    $st->execute([$y . '-%']);
+    $out = [];
+    foreach ($st->fetchAll() as $r) {
+        $gross = (int)$r['gross'];
+        if ($gross === 0) {
+            continue;
+        }
+        $tax = (int)round($gross * (int)$r['taxBps'] / 10000);
+        $out[] = [
+            'code' => $r['code'],
+            'nama' => $r['displayName'],
+            'npwp' => $r['npwp'] ?: '—',
+            'jumlahTransaksi' => (int)$r['n'],
+            'bruto' => $gross,
+            'taxBps' => (int)$r['taxBps'],
+            'potongan' => $tax,
+            'netto' => $gross - $tax,
+        ];
+    }
+    return $out;
+}
+
+/** CSV SPT Masa PPh 23 (UTF-8 BOM + separator titik-koma, siap olah ke DJP). */
+function spt_pph23_csv(?int $year = null): string
+{
+    $y = $year ?? (int)date('Y');
+    $out = "\xEF\xBB\xBF" . "SPT Masa PPh 23 — MHUTU (PT MHUTU GLOBAL SISTEM) — Tahun {$y}\n";
+    $out .= "Kode Agen;Nama Mitra;NPWP;Jumlah Transaksi;Komisi Bruto (Rp);Tarif PPh 23 (bps);Potongan PPh 23 (Rp);Komisi Netto (Rp)\n";
+    foreach (spt_pph23_rows($y) as $r) {
+        $out .= implode(';', [
+            csv_cell($r['code']), csv_cell($r['nama']), csv_cell($r['npwp']),
+            csv_cell((string)$r['jumlahTransaksi']), csv_cell((string)$r['bruto']),
+            csv_cell((string)$r['taxBps']), csv_cell((string)$r['potongan']), csv_cell((string)$r['netto']),
+        ]) . "\n";
+    }
+    return $out;
+}

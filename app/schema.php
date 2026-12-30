@@ -51,7 +51,7 @@ function mhutu_tables(): array
         'commission_tiers' => ['id ID', 'tenantId I', 'agentId IN', 'name S', 'minBasisAmount I', 'rateBps I', 'active B'],
         'commissions' => ['id ID', 'publicId S UNI', 'tenantId I', 'agentId I', 'bookingId I', 'receiptId IN', 'number S', 'basisAmount I', 'rateBps I', 'amount I', 'status S', 'tierName SN', 'accrualAt S', 'paidAt SN', 'payoutRef SN', 'journalRef SN', 'createdAt S', 'updatedAt S', '@idx=tenantId,status'],
         'commission_structures' => ['id ID', 'publicId S UNI', 'tenantId I', 'agentId I', 'uplineAgentId I', 'level I', 'bps I', 'active B', 'note SN', 'createdAt S'],
-        'commission_change_requests' => ['id ID', 'publicId S UNI', 'tenantId I', 'downlineAgentId I', 'uplineAgentId IN', 'action S', 'currentBps I', 'proposedBps I', 'currentLevel I', 'proposedLevel I', 'reason T', 'status S', 'requestedBy SN', 'approvedBy SN', 'approvedAt SN', 'createdAt S', 'updatedAt S'],
+        'commission_change_requests' => ['id ID', 'publicId S UNI', 'tenantId I', 'downlineAgentId I', 'uplineAgentId IN', 'action S', 'currentBps I', 'proposedBps I', 'currentLevel I', 'proposedLevel I', 'reason T', 'status S', 'requestedBy SN', 'approvedByL1 SN', 'approvedAtL1 SN', 'approvedBy SN', 'approvedAt SN', 'createdAt S', 'updatedAt S'],
 
         // ═══ PAKET & KEBERANGKATAN ═══
         'packages' => ['id ID', 'publicId S UNI', 'tenantId I', 'code S', 'slug S UNI', 'name S', 'name_en SN', 'name_ar SN', 'type S', 'description TN', 'description_en TN', 'description_ar TN', 'durationDays I', 'baseCurrency S', 'publishedPriceAmount I', 'hotelMakkah SN', 'hotelMadinah SN', 'airline SN', 'status S', 'createdAt S', 'updatedAt S', '@idx=tenantId,status'],
