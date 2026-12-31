@@ -69,6 +69,16 @@
             <option value="0" <?= setting('portal_public_on') !== '1' ? 'selected' : '' ?>>Nonaktif</option>
           </select>
         </label>
+        <label>Kanal OTP portal (Batch 6)
+          <select name="portal_otp_channel">
+            <option value="demo" <?= setting('portal_otp_channel', 'demo') !== 'wa' ? 'selected' : '' ?>>DEMO — kode tampil di halaman verifikasi</option>
+            <option value="wa" <?= setting('portal_otp_channel') === 'wa' ? 'selected' : '' ?>>WhatsApp gateway</option>
+          </select>
+        </label>
+        <label>URL gateway WhatsApp (POST JSON {phone, message})
+          <input name="wa_gateway_url" placeholder="https://gateway-contoh.id/kirim" value="<?= e(setting('wa_gateway_url')) ?>">
+        </label>
+        <p class="hint">Mode DEMO hanya untuk masa uji/demo — produksi WAJIB pakai gateway WhatsApp dengan pepper <code>otp_pepper</code> unik di <code>config.php</code>.</p>
         <p class="hint">Versi aplikasi: <strong>MHUTU v<?= MHUTU_VERSION ?> (<?= e(MHUTU_CODENAME) ?>)</strong> · PHP <?= PHP_VERSION ?> · driver DB <?= e(db_driver()) ?></p>
       </div>
     </div>

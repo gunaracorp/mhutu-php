@@ -90,10 +90,23 @@ Legenda status: **DONE** · 🔄 berjalan · ⏳ terjadwal
 
 > Uji: `tests/test-batch5-e2e.sh` — 55 asersi end-to-end (vault + match + gudang + audit).
 
-## Batch 6 — Portal Jamaah OTP (1 minggu) ⏳
-- [ ] Login OTP WhatsApp/email (portal_otps, codeHash + expiry + attempts)
-- [ ] Halaman status lengkap: dokumen, tagihan, itinerary, rooming, bagasi
-- [ ] QR boarding manifest jamaah
+## Batch 6 — Portal Jamaah OTP (1 minggu) ✅ v3.2.0
+- [x] Login OTP 6 digit (portal_otps: codeHash SHA-256+pepper, expiry 10 menit,
+      attempts ≤5, sekali pakai, batas 5 permintaan/nomor/jam) — telepon dicocokkan
+      PENUH dengan jamaah booking; kanal demo (kode tampil sekali) atau WhatsApp
+      gateway (`wa_gateway_url` di Pengaturan); nomor tak pernah lewat URL
+      → `/portal` → `/portal/verify` → sesi portal terpisah dari admin
+- [x] Halaman status lengkap read-only `/portal/status`: itinerary (paket/kloter/
+      hotel/maskapai), jamaah & dokumen (chip 6 dokumen + vault), tagihan
+      (invoice + bukti bayar + progress bar + sisa), rooming, bus & kursi,
+      bagasi (tag + status)
+- [x] QR boarding pass jamaah `/portal/boarding` — per jamaah, siap cetak,
+      payload `mhutu-board-v1|booking|kloter|bp|nama|checksum8` anti-palsu
+- [x] Monitor admin `/admin/portal-log` (statistik 24 jam + OTP terakhir + jejak
+      audit portal) + panel dashboard Batch 6 + kanal OTP di Pengaturan
+
+> Uji: `tests/test-batch6-e2e.sh` — 60 asersi end-to-end (alur OTP penuh + status
+> 7 seksi + boarding QR + proteksi sesi + monitor admin).
 
 ## Batch 7 — HRIS & Payroll (3 minggu) ⏳
 - [ ] Master karyawan + absensi + cuti (employees, attendance_records, leave_requests)

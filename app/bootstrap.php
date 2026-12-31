@@ -16,9 +16,9 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Jakarta');
 
 define('MHUTU_ROOT', dirname(__DIR__));
-define('MHUTU_VERSION', '3.1.0');
-define('MHUTU_CODENAME', 'AMANAH BERBUKTI');
-define('MHUTU_ASSET_VER', '3.1.0');
+define('MHUTU_VERSION', '3.2.0');
+define('MHUTU_CODENAME', 'JAMAAH TERHUBUNG');
+define('MHUTU_ASSET_VER', '3.2.0');
 define('MHUTU_LANGS', ['id', 'en', 'ar']);
 
 error_reporting(E_ALL);
@@ -246,6 +246,11 @@ function default_settings(): array
         'currency'         => 'IDR',
         'audit_chain_on'   => '1',
         'portal_public_on' => '1',
+
+        // Portal jamaah OTP (Batch 6) — 'demo' = kode tampil di halaman verifikasi
+        // (tanpa gateway WhatsApp); 'wa' = dikirim via gateway (wa_gateway_url).
+        'portal_otp_channel' => 'demo',
+        'wa_gateway_url'     => '',
     ];
 }
 

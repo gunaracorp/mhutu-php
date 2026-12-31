@@ -13,7 +13,7 @@
 [![MySQL](https://img.shields.io/badge/DB-MySQL%20%7C%20SQLite-4479A1?logo=mysql&logoColor=white&style=for-the-badge)](#-arsitektur)
 [![cPanel Ready](https://img.shields.io/badge/Deploy-cPanel%20Git%201--Klik-F06A6A?logo=cpanel&logoColor=white&style=for-the-badge)](#-deployment-cpanel-git-auto-deploy)
 [![License MIT](https://img.shields.io/badge/License-MIT-black?logo=opensourceinitiative&logoColor=white&style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/v3.1.0-AMANAH%20BERBUKTI-e8c96a?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/v3.2.0-JAMAAH%20TERHUBUNG-e8c96a?style=for-the-badge)](CHANGELOG.md)
 
 **Bahasa dokumentasi:** 🇮🇩 Indonesia (utama) · 🇬🇧 [English](#-english-quick-summary) · 🇸🇦 [العربية](#-ملخص-سريع-بالعربية)
 
@@ -146,7 +146,7 @@ MHUTU **bukan proyek anonim** — badan hukum dan kemitraannya resmi:
 | 20 | **Agen & Komisi** | ✅ Penuh | 3 mode komisi (bps/fixed/**tiered kumulatif**) — akrual otomatis saat pembayaran direkonsiliasi, share downline 3 level, target vs realisasi, PPh 23 |
 | 21 | **Audit Trail** | ✅ Penuh | Rantai hash SHA-256 + verifikator integritas + 20+ jenis aksi tercatat |
 | 22 | **Keamanan Pengguna** | ✅ Penuh | bcrypt, throttle login, idle timeout, peran (5 role), riwayat sandi (data) |
-| 23 | **Portal Jamaah** | ✅ Penuh | Cek status publik via kode + 4 digit telepon, sisa tagihan real-time |
+| 23 | **Portal Jamaah OTP & QR Boarding** ⭐ v3.2.0 | ✅ Penuh | **Login OTP 6 digit (hash SHA-256+pepper, sekali pakai, 10 menit, terkunci 5× salah, batas 5 req/jam) · telepon dicocokkan PENUH · halaman status 7 seksi: dokumen, tagihan + progress bar, itinerary, rooming, bus, bagasi · QR boarding pass ber-checksum siap cetak · monitor admin OTP + audit portal** |
 | 24 | **API Publik REST** | ✅ Penuh | 5 endpoint JSON, rate limit 120/menit, API key opsional |
 | 25 | **Pembelian 3-Way Match** ⭐ v3.1.0 | ✅ Penuh | **PO bergaris (nilai = Σ qty×harga, tak bisa diketik) · Goods Receipt parsial/penuh dengan guard over-receipt · faktur supplier bergaris · mesin match explainable per garis (cocok/parsial/selisih + alasan) · faktur SELISIH diblokir dari pembayaran · bayar = jurnal otomatis AUTO_SUPPLIER_PAY** |
 | 26 | **Gudang & Mutasi Stok** ⭐ v3.1.0 | ✅ Penuh | **Satu pintu mutasi MASUK/KELUAR/MUTASI antar gudang (2 jejak 1 referensi)/PENYESUAIAN · stok tak pernah minus · balanceAfter tiap baris · gudang bertambah · stok rendah ditandai** |
@@ -340,7 +340,7 @@ php -S localhost:8000 router.php
 | URL | Fungsi |
 |---|---|
 | `https://domain/` | Landing animasi + katalog paket |
-| `https://domain/portal` | Portal cek status jamaah |
+| `https://domain/portal` | Portal jamaah OTP (login kode booking + OTP 6 digit) |
 | `https://domain/admin` | Panel admin (login pakai akun installer) |
 | `https://domain/api/health` | API status |
 | `https://domain/cek-mhutu.php` | Diagnosa server (hapus setelah yakin) |
@@ -415,7 +415,35 @@ SQLite, `data/uploads/`, `data/logs/`, `data/cache/`, `.git/`.
 
 ---
 
-## 🕌 Portal Jamaah
+## 🕌 Portal Jamaah OTP (v3.2.0 — JAMAAH TERHUBUNG)
+
+Halaman publik `/portal` kini memakai **login OTP 6 digit** — tanpa password,
+tanpa ribet, tapi jauh lebih kuat dari sekadar cek 4 digit:
+
+1. **Langkah 1 — Masuk**: jamaah memasukkan **kode booking + nomor telepon**.
+   Telepon dicocokkan **PENUH** (dinormalisasi 62→0) dengan salah satu jamaah
+   di booking — bukan 4 digit terakhir seperti portal lama.
+2. **Langkah 2 — OTP**: kode 6 digit dikirim via **WhatsApp gateway**
+   (produksi) atau ditampilkan di halaman verifikasi dalam **mode demo**
+   (uji/demo tanpa gateway). OTP disimpan sebagai **hash SHA-256 + pepper**,
+   sekali pakai, kedaluwarsa 10 menit, **terkunci setelah 5 kali salah**,
+   maksimal **5 permintaan per nomor per jam**.
+3. **Langkah 3 — Status lengkap** (`/portal/status`, hanya baca):
+   - **Rencana perjalanan** — paket, kloter, tanggal, hotel Makkah/Madinah, maskapai
+   - **Jamaah & dokumen** — chip status 6 dokumen per jamaah + dokumen ber-hash di vault
+   - **Tagihan & pembayaran** — invoice, bukti bayar, progress bar terbayar, sisa tagihan
+   - **Rooming** — nomor kamar, tipe, hotel · **Bus & kursi** · **Bagasi** — kode tag
+   - **QR boarding pass** (`/portal/boarding`) — per jamaah, siap cetak, QR ber-checksum
+     8 hex anti-pemalsuan (payload `mhutu-board-v1|booking|kloter|bp|nama|checksum`)
+
+> Privasi: data yang tampil hanya milik jamaah yang lolos OTP; nomor telepon
+> tidak pernah lewat URL; sesi portal terpisah dari sesi admin; seluruh
+> aktivitas (request, verifikasi, gagal, terkunci) masuk **audit trail
+> tamper-evident**; monitor di `/admin/portal-log`.
+
+---
+
+## 🕌 Portal Jamaah (versi lama 1.0—3.1, sudah diganti OTP)
 
 Halaman publik `/portal`: jamaah memasukkan **kode booking + nomor telepon**
 (sistem mencocokkan 4 digit terakhir) dan langsung melihat:
@@ -478,7 +506,7 @@ Dari fondasi (selesai) menuju super web app penuh — detail tiap batch:
 | 3 | Rooming, bus & bagasi QR | ✅ **v2.0.0** |
 | 4 | Agen power up (tiered, downline, approval 2 level, SPT PPh 23) | ✅ **v3.0.0** |
 | 5 | Vault dokumen + supplier 3-way match | ✅ **v3.1.0** |
-| 6 | Portal jamaah OTP | ⏳ |
+| 6 | Portal jamaah OTP | ✅ **v3.2.0** |
 | 7 | HRIS & payroll | ⏳ |
 | 8 | Aset & penyusutan | ⏳ |
 | 9 | SaaS multi-tenant penuh | ⏳ |
@@ -621,7 +649,7 @@ Setiap perubahan penting dicatat di [CHANGELOG.md](CHANGELOG.md).
 
 ### 🕋 Dibangun dengan niat yang benar, untuk amanah yang bisa dibuktikan
 
-**MHUTU v3.1.0 — AMANAH BERBUKTI** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
+**MHUTU v3.2.0 — JAMAAH TERHUBUNG** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
 
 *One language. One server. One click. Zero drama.*
 
@@ -647,6 +675,7 @@ blueprint into **85 MySQL/SQLite tables**. Highlights:
 **rooming with capacity-conflict detection, bus fleet & visual seat map, QR bag tags with load/unload scans (v2.0.0)**,
 **cumulative commission tiers auto-accrued on reconciliation, 3-level downline distribution, two-level change approvals, annual target vs actual portal, SPT PPh 23 withholding recap with DJP-ready CSV export (v3.0.0)**,
 **SHA-256 document vault with dangerous-type blocking & re-verification on every download, line-item purchase orders with goods receipts, supplier invoices and an explainable 3-way match engine (matched/partial/discrepancy — discrepancy blocks payment), supplier payments with auto journal, warehouse stock movements with balanceAfter, cross-warehouse transfers, and physical count adjustments (v3.1.0)**,
+**pilgrim portal with 6-digit OTP sign-in (SHA-256+pepper hashed, single-use, 10-minute expiry, locks after 5 wrong tries, 5 requests/phone/hour), full phone match, 7-section read-only status page (documents, billing with progress bar, itinerary, rooming, bus, baggage), printable checksummed QR boarding passes, admin OTP monitor (v3.2.0)**,
   double-entry journals, **general ledger with running balance per account,
   documented manual FX rates & revaluation with auto journal, payment-channel fee
   schedules with instant calculator, deterministic 6-pattern anomaly detection (v1.2.0)**,
@@ -670,7 +699,7 @@ no npm, no composer, no DevOps. Full guide: [docs/PANDUAN-CPANEL-GIT.md](docs/PA
 - **سجل تدقيق مضاد للتلاعب** بسلاسل هاش SHA-256 مع تحقق حي من السلامة
 - **محاسبة قيد مزدوج حقيقية** — يرفض النظام القيود غير المتوازنة
 - **محرك امتثال موثّق بالإصدارات** (الاختصاص، الجهة المصدرة، تواريخ السريان والمراجعة)
-- **28 وحدة**: الحجاج، الباقات، الرحلات، **العمليات اليومية (v1.1.0: قائمة الوثائق، لوحة الجاهزية، بيان الإقلاع الإصداري مع تشيكسم SHA-256 وكشف التعارضات التلقائي، تصدير CSV)**، الحجوزات، الفواتير + **محرر بنود متعدد (v1.2.0)**، التسوية، القيود المزدوجة، **توزيع الغرف مع كشف تعارضات السعة، أسطول الحافلات وخريطة المقاعد، بطاقات أمتعة QR مع مسح تحميل/تنزيل (v2.0.0)**، **عمولات متدرجة تراكمية تُستحق تلقائياً عند التسوية، شبكة توزيع ثلاثية المستويات، موافقات تغيير على مستويين، بوابة الهدف مقابل الإنجاز السنوي، ملخص استقطاع ضريبة المادة 23 مع تصدير CSV جاهز (v3.0.0)**، **خزينة وثائق بعلامة التجزئة SHA-256 مع حظر الأنواع الخطرة وإعادة التحقق عند كل تنزيل، أوامر شراء متعددة البنود مع استلام البضائع وفواتير الموردين ومحرك مطابقة ثلاثي مفسّر (مطابق/جزئي/مخالف — المخالف يُحظر من الدفع)، مدفوعات الموردين بقيود تلقائية، حركات مخزون بأرصدة محفوظة وتحويلات بين المستودعات وتعديلات الجرد (v3.1.0)**، **دفتر الأستاذ العام برصيد جارٍ، أسعار صرف يدوية موثقة وإعادة تقييم بقيود تلقائية، جداول رسوم قنوات الدفع مع حاسبة فورية، كشف شذوذ حتمي بستة أنماط (v1.2.0)**،
+- **28 وحدة**: الحجاج، الباقات، الرحلات، **العمليات اليومية (v1.1.0: قائمة الوثائق، لوحة الجاهزية، بيان الإقلاع الإصداري مع تشيكسم SHA-256 وكشف التعارضات التلقائي، تصدير CSV)**، الحجوزات، الفواتير + **محرر بنود متعدد (v1.2.0)**، التسوية، القيود المزدوجة، **توزيع الغرف مع كشف تعارضات السعة، أسطول الحافلات وخريطة المقاعد، بطاقات أمتعة QR مع مسح تحميل/تنزيل (v2.0.0)**، **عمولات متدرجة تراكمية تُستحق تلقائياً عند التسوية، شبكة توزيع ثلاثية المستويات، موافقات تغيير على مستويين، بوابة الهدف مقابل الإنجاز السنوي، ملخص استقطاع ضريبة المادة 23 مع تصدير CSV جاهز (v3.0.0)**، **خزينة وثائق بعلامة التجزئة SHA-256 مع حظر الأنواع الخطرة وإعادة التحقق عند كل تنزيل، أوامر شراء متعددة البنود مع استلام البضائع وفواتير الموردين ومحرك مطابقة ثلاثي مفسّر (مطابق/جزئي/مخالف — المخالف يُحظر من الدفع)، مدفوعات الموردين بقيود تلقائية، حركات مخزون بأرصدة محفوظة وتحويلات بين المستودعات وتعديلات الجرد (v3.1.0)**، **بوابة الحاج بدخول OTP من 6 أرقام (هاش SHA-256 + فلفلة، استخدام واحد، انتهاء 10 دقائق، قفل بعد 5 محاولات، 5 طلبات/رقم/ساعة)، مطابقة الهاتف الكاملة، صفحة حالة من 7 أقسام للقراءة فقط (المستندات، الفواتير مع شريط التقدم، خط سير الرحلة، الغرف، الحافلات، الأمتعة)، بطاقات صعود قابلة للطباعة بمجموع تحقق، مراقب OTP للمشرف (v3.2.0)**، **دفتر الأستاذ العام برصيد جارٍ، أسعار صرف يدوية موثقة وإعادة تقييم بقيود تلقائية، جداول رسوم قنوات الدفع مع حاسبة فورية، كشف شذوذ حتمي بستة أنماط (v1.2.0)**،
   الوكلاء والعمولات، سجل التدقيق، الأمان، بوابة الحاج، REST API، أساس SaaS متعدد المستأجرين
 - **الهوية القانونية**: تطوير وتشغيل **PT MHUTU GLOBAL SISTEM**؛ مذكرة تفاهم رسمية مع **muhdin.id** لخدمة جميع الأعضاء من المنبع إلى المصلب؛ النظام المعتمد لـ **arofahajj.com**
 - **نشر بنقرة واحدة عبر cPanel Git** مع أرشيف الإصدارات والتراجع الفوري

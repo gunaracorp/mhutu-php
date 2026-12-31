@@ -72,6 +72,11 @@ function render(string $view, array $vars = [], string $layout = 'layout'): void
 {
     $view = preg_replace('~\.php$~', '', $view); // terima 'home' atau 'home.php'
     extract($vars, EXTR_SKIP);
+    if ($layout === '') {
+        // Halaman mandiri (mis. boarding pass cetak) — tanpa layout storefront
+        require __DIR__ . '/views/' . $view . '.php';
+        return;
+    }
     ob_start();
     require __DIR__ . '/views/' . $view . '.php';
     $content = ob_get_clean();
@@ -113,13 +118,101 @@ switch (true) {
         ]);
         break;
 
+    /* ---------- Portal Jamaah OTP (Batch 6) ---------- */
+
     case $path === '/portal':
         render('portal.php', [
-            'meta' => ['title' => 'Portal Jamaah — ' . setting('site_name'), 'desc' => 'Cek status booking & pembayaran'],
-            'result' => null,
-            'error' => null,
+            'meta' => ['title' => 'Portal Jamaah — ' . setting('site_name'), 'desc' => 'Masuk dengan kode booking & OTP: status dokumen, tagihan, itinerary, rooming, bagasi, QR boarding'],
+            'err'  => match ($_GET['err'] ?? '') {
+                'sesi'  => 'Sesi portal Anda sudah berakhir. Silakan masuk kembali.',
+                'input' => 'Lengkapi kode booking dan nomor telepon (minimal 8 digit).',
+                'booking' => 'Kode booking tidak ditemukan atau sudah dibatalkan.',
+                'phone' => 'Nomor telepon tidak cocok dengan jamaah mana pun di booking tersebut.',
+                'limit' => 'Batas 5 permintaan OTP per jam terlewati. Coba lagi nanti atau hubungi kami via WhatsApp.',
+                'wa_gagal' => 'Gagal mengirim OTP via WhatsApp. Coba lagi atau hubungi kami.',
+                'kedaluwarsa' => 'Kode OTP kedaluwarsa. Minta kode baru.',
+                'terkunci' => 'OTP dikunci setelah 5 kali salah. Minta kode baru.',
+                'salah' => 'Kode OTP salah.',
+                default => null,
+            },
+            'channel' => portal_channel(),
         ]);
         break;
+
+    case $path === '/portal/otp' && $_SERVER['REQUEST_METHOD'] === 'POST':
+        csrf_guard();
+        $res = portal_otp_request((string)($_POST['code'] ?? ''), (string)($_POST['phone'] ?? ''));
+        header('Location: ' . u($res['ok'] ? '/portal/verify' : '/portal?err=' . $res['error']));
+        exit;
+
+    case $path === '/portal/verify' && $_SERVER['REQUEST_METHOD'] === 'GET':
+        if (portal_logged_in()) {
+            header('Location: ' . u('/portal/status'));
+            exit;
+        }
+        $ctx = $_SESSION['portal_otp_ctx'] ?? null;
+        if (!is_array($ctx) || (int)($ctx['exp'] ?? 0) < time()) {
+            header('Location: ' . u('/portal?err=sesi'));
+            exit;
+        }
+        $demo = null;
+        if (($_SESSION['portal_demo_exp'] ?? 0) > time() && !empty($_SESSION['portal_demo_code'])) {
+            $demo = (string)$_SESSION['portal_demo_code']; // mode demo: kode tampil sekali
+            unset($_SESSION['portal_demo_code'], $_SESSION['portal_demo_exp']);
+        }
+        render('portal-verify.php', [
+            'meta' => ['title' => 'Verifikasi OTP — Portal Jamaah — ' . setting('site_name'), 'desc' => 'Masukkan 6 digit kode OTP'],
+            'ctx' => $ctx, 'demo' => $demo,
+            'err' => match ($_GET['err'] ?? '') {
+                'salah' => 'Kode OTP salah. ' . ((int)($_GET['sisa'] ?? 5)) . ' kesempatan tersisa sebelum kode dikunci.',
+                'terkunci' => 'OTP dikunci setelah 5 kali salah. Minta kode baru.',
+                'kedaluwarsa' => 'Kode OTP kedaluwarsa. Minta kode baru.',
+                default => null,
+            },
+        ]);
+        break;
+
+    case $path === '/portal/verify' && $_SERVER['REQUEST_METHOD'] === 'POST':
+        csrf_guard();
+        $ctx = $_SESSION['portal_otp_ctx'] ?? null;
+        if (!is_array($ctx) || (int)($ctx['exp'] ?? 0) < time()) {
+            header('Location: ' . u('/portal?err=sesi'));
+            exit;
+        }
+        $res = portal_otp_verify((string)$ctx['code'], (string)$ctx['phone'], (string)($_POST['otp'] ?? ''));
+        if ($res['ok']) {
+            unset($_SESSION['portal_otp_ctx']);
+            header('Location: ' . u('/portal/status'));
+        } else {
+            $loc = '/portal/verify';
+            if ($res['error'] === 'salah') {
+                $loc .= '?err=salah&sisa=' . (int)($res['sisa'] ?? 0);
+            } else {
+                $loc .= '?err=' . $res['error'];
+            }
+            header('Location: ' . u($loc));
+        }
+        exit;
+
+    case $path === '/portal/status':
+        portal_require();
+        render('portal-status.php', [
+            'meta' => ['title' => 'Status Perjalanan — Portal Jamaah — ' . setting('site_name'), 'desc' => 'Status lengkap perjalanan ibadah Anda'],
+            'pack' => portal_pack((int)$_SESSION['portal']['bookingId']),
+        ]);
+        break;
+
+    case $path === '/portal/boarding':
+        portal_require();
+        render('portal-boarding.php', [
+            'pack' => portal_pack((int)$_SESSION['portal']['bookingId']),
+        ], '');
+        break;
+
+    case $path === '/portal/logout':
+        portal_logout();
+        header('Location: ' . u('/portal?keluar=1'));
+        exit;
 
     case $path === '/kontak':
         $sent = false;

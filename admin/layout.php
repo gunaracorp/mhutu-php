@@ -15,6 +15,7 @@ $statsNav = [
     ['/kurs', 'exchange', 'Kurs & Revaluasi'],
     ['/fee', 'repeat', 'Fee Pembayaran'],
     ['/anomali', 'alert', 'Anomali'],
+    ['/portal-log', 'eye', 'Portal Jamaah'],
     ['/vault', 'upload', 'Vault Dokumen'],
     ['/pembelian', 'cart', 'Pembelian & Supplier'],
     ['/gudang', 'box', 'Gudang & Inventori'],

@@ -270,6 +270,73 @@ function migrations_list(): array
                 return 'sinkron schema + Gudang Jeddah +' . ($n > 1 ? ' PO bergaris demo lengkap (PO-2026-0003 + GR + SINV cocok)' : 'tanpa PO baru (sudah ada)');
             },
         ],
+        [
+            'mid'  => '0007_batch6_portal_otp',
+            'note' => 'Batch 6 portal jamaah OTP: kolom bookingCode/channel/requestIp di portal_otps + rooming/bus/bagasi demo booking pertama',
+            'run'  => function (): string {
+                $pdo = db();
+                install_schema(); // instalasi baru langsung dapat kolom baru dari baseline
+                $n = 0;
+                $nAlter = 0;
+                $now = date('Y-m-d H:i:s');
+                // Instalasi lama: tabel portal_otps sudah ada tanpa kolom baru → ALTER terjaga
+                $isMysql = (cfg()['db']['driver'] ?? 'mysql') === 'mysql';
+                $cols = [];
+                if ($isMysql) {
+                    $cols = array_map(static fn($r) => $r['Field'], $pdo->query('SHOW COLUMNS FROM portal_otps')->fetchAll());
+                } else {
+                    $cols = array_map(static fn($c) => $c['name'], $pdo->query('PRAGMA table_info(portal_otps)')->fetchAll());
+                }
+                foreach (['bookingCode' => 'TEXT', 'channel' => "TEXT DEFAULT 'demo'", 'requestIp' => 'TEXT'] as $col => $ddl) {
+                    if (!in_array($col, $cols, true)) {
+                        $pdo->exec('ALTER TABLE portal_otps ADD COLUMN ' . $col . ' ' . $ddl);
+                        $nAlter++;
+                    }
+                }
+                // Data demo portal: rooming + bus + tag bagasi untuk booking pertama (MHU-{tahun}-0001)
+                // hanya bila belum ada penugasan sama sekali agar instalasi berisi tidak disentuh.
+                $b1 = $pdo->query("SELECT id, departureId FROM bookings WHERE code LIKE 'MHU-%-0001' LIMIT 1")->fetch();
+                if ($b1) {
+                    $bid = (int)$b1['id'];
+                    $bpid = (int)($pdo->query('SELECT MIN(id) i FROM booking_pilgrims WHERE bookingId=' . $bid)->fetch()['i'] ?? 0);
+                    $nroom = (int)$pdo->query('SELECT COUNT(*) c FROM room_assignments WHERE bookingPilgrimId=' . $bpid)->fetch()['c'];
+                    $nbus  = (int)$pdo->query('SELECT COUNT(*) c FROM bus_assignments WHERE bookingPilgrimId=' . $bpid)->fetch()['c'];
+                    $nbag  = (int)$pdo->query('SELECT COUNT(*) c FROM bag_tags WHERE departureId=' . (int)$b1['departureId'])->fetch()['c'];
+                    if ($bpid > 0 && $nroom === 0) {
+                        insert_ignore('room_assignments', [
+                            'publicId' => 'room_seed_p1', 'tenantId' => 1, 'departureId' => (int)$b1['departureId'],
+                            'bookingPilgrimId' => $bpid, 'roomNo' => '304', 'roomType' => 'QUAD',
+                            'hotelName' => 'Swiss Al Maqam / setara', 'assignedByName' => 'migrasi 0007', 'assignedRole' => 'SYSTEM',
+                            'createdAt' => $now, 'updatedAt' => $now,
+                        ]);
+                        $n++;
+                    }
+                    if ($bpid > 0 && $nbus === 0) {
+                        insert_ignore('bus_assignments', [
+                            'publicId' => 'bus_seed_p1', 'tenantId' => 1, 'departureId' => (int)$b1['departureId'],
+                            'bookingPilgrimId' => $bpid, 'busNo' => 'Bus A', 'seatNo' => 12, 'plateNo' => 'B 1234 UMH',
+                            'driverName' => 'Ust. Hasyim (demo)', 'capacity' => 28,
+                            'assignedByName' => 'migrasi 0007', 'assignedRole' => 'SYSTEM',
+                            'createdAt' => $now, 'updatedAt' => $now,
+                        ]);
+                        $n++;
+                    }
+                    if ($bpid > 0 && $nbag === 0) {
+                        $pl1 = (int)($pdo->query('SELECT pilgrimId FROM booking_pilgrims WHERE id=' . $bpid)->fetch()['pilgrimId'] ?? 0);
+                        if ($pl1 > 0) {
+                            insert_ignore('bag_tags', [
+                                'tenantId' => 1, 'departureId' => (int)$b1['departureId'], 'pilgrimId' => $pl1,
+                                'code' => 'BT-' . date('Y') . '-0001',
+                                'qrPayload' => 'mhutu-bag-v1|BT-' . date('Y') . '-0001|' . (int)$b1['departureId'] . '|' . $pl1,
+                                'status' => 'dibuat', 'createdAt' => $now,
+                            ]);
+                            $n++;
+                        }
+                    }
+                }
+                return 'kolom portal_otps (' . $nAlter . ' ALTER) + ' . $n . ' data demo rooming/bus/bagasi booking pertama';
+            },
+        ],
     ];
 }
 

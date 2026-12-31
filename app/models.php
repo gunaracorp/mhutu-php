@@ -950,48 +950,311 @@ function csv_jamaah(int $depId): ?string
     return "\xEF\xBB\xBF" . implode("\r\n", $rows) . "\r\n";
 }
 
-/* ================= PORTAL JAMAAH (publik) ================= */
+/* ================= PORTAL JAMAAH OTP (Batch 6 — v3.2.0 JAMAAH TERHUBUNG) =================
+   Jamaah masuk dengan KODE BOOKING + OTP 6 digit (WhatsApp gateway atau mode demo).
+   Prinsip keamanan: kode OTP disimpan sebagai hash SHA-256 + pepper (tidak pernah
+   polos), sekali pakai, kedaluwarsa 10 menit, terkunci setelah 5 kali salah,
+   maksimal 5 permintaan per nomor per jam, dan hanya jamaah dengan nomor telepon
+   yang COCOK PENUH di dalam booking yang bisa meminta OTP. */
 
-function portal_check(string $code, string $phone): ?array
+function portal_channel(): string
 {
-    $st = db()->prepare(
-        "SELECT b.id, b.code, b.status, b.netAmount, d.code AS depCode, d.departureDate,
-                p.name AS pkgName, p.durationDays, p.hotelMakkah, p.hotelMadinah, p.airline
-         FROM bookings b
-         LEFT JOIN departures d ON d.id=b.departureId
-         LEFT JOIN packages p ON p.id=d.packageId
-         WHERE b.code=? LIMIT 1"
-    );
-    $st->execute([trim($code)]);
-    $b = $st->fetch();
-    if (!$b) {
-        return null;
+    return setting('portal_otp_channel', 'demo') === 'wa' ? 'wa' : 'demo';
+}
+
+function portal_otp_pepper(): string
+{
+    $p = (string)(cfg()['otp_pepper'] ?? '');
+    return $p !== '' ? $p : 'mhutu-otp-pepper-v1';
+}
+
+/** Normalisasi nomor: hanya digit; awalan 62 → 0 (mis. +62 812… → 0812…). */
+function portal_norm_phone(string $s): string
+{
+    $d = preg_replace('/\D+/', '', $s) ?? '';
+    if (str_starts_with($d, '62') && strlen($d) > 10) {
+        $d = '0' . substr($d, 2);
     }
-    // Verifikasi nomor telepon salah satu jamaah dalam booking
+    return $d;
+}
+
+/** Telepon tersamar untuk tampilan/audit: 0812•••••001. */
+function portal_mask_phone(string $s): string
+{
+    $d = portal_norm_phone($s);
+    if (strlen($d) < 8) {
+        return '•••';
+    }
+    return substr($d, 0, 4) . '•••••' . substr($d, -3);
+}
+
+/** Kirim OTP via gateway WhatsApp (setting wa_gateway_url). false bila gagal/tak dikonfigurasi. */
+function portal_otp_send(string $digits, string $otp): bool
+{
+    $url = setting('wa_gateway_url');
+    if ($url === '') {
+        return false;
+    }
+    $text = 'Kode masuk portal MHUTU Anda: ' . $otp . ' (berlaku 10 menit). Jangan bagikan kode ini kepada siapa pun.';
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 8,
+        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS     => json_encode(['phone' => $digits, 'message' => $text], JSON_UNESCAPED_UNICODE),
+    ]);
+    $res = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    curl_close($ch);
+    return is_string($res) && $code >= 200 && $code < 400;
+}
+
+/** Langkah 1 — minta OTP untuk kombinasi kode booking + nomor telepon jamaah. */
+function portal_otp_request(string $code, string $phone): array
+{
+    $code   = strtoupper(trim($code));
+    $digits = portal_norm_phone($phone);
+    if ($code === '' || strlen($digits) < 8) {
+        return ['ok' => false, 'error' => 'input'];
+    }
+    $st = db()->prepare("SELECT id, status FROM bookings WHERE code=? LIMIT 1");
+    $st->execute([$code]);
+    $b = $st->fetch();
+    if (!$b || $b['status'] === 'cancelled') {
+        return ['ok' => false, 'error' => 'booking'];
+    }
+    // Telepon harus cocok PENUH dengan salah satu jamaah di booking (lebih kuat dari 4 digit lama)
     $st2 = db()->prepare(
-        "SELECT pl.fullName, pl.phone, bp.passengerType
-         FROM booking_pilgrims bp JOIN pilgrims pl ON pl.id=bp.pilgrimId
-         WHERE bp.bookingId=?"
+        "SELECT pl.phone FROM booking_pilgrims bp JOIN pilgrims pl ON pl.id=bp.pilgrimId WHERE bp.bookingId=?"
     );
     $st2->execute([(int)$b['id']]);
-    $pilgrims = $st2->fetchAll();
-    $digits = static fn(string $s) => preg_replace('/\D+/', '', $s) ?? '';
     $match = false;
-    $names = [];
-    foreach ($pilgrims as $pl) {
-        $names[] = $pl['fullName'];
-        if ($digits($pl['phone']) !== '' && str_ends_with($digits($pl['phone']), substr($digits($phone), -4)) && strlen($digits($phone)) >= 4) {
+    foreach ($st2->fetchAll() as $pl) {
+        if (portal_norm_phone((string)$pl['phone']) === $digits) {
             $match = true;
         }
     }
     if (!$match) {
-        return null;
+        return ['ok' => false, 'error' => 'phone'];
     }
-    $b['jamaah'] = $names;
-    $paid = (int)db()->query("SELECT COALESCE(SUM(amount),0) s FROM receipts WHERE bookingId=" . (int)$b['id'] . " AND verificationStatus IN ('reconciled','pending_reconciliation')")->fetch()['s'];
-    $b['paidAmount'] = $paid;
-    $b['outstanding'] = max(0, (int)$b['netAmount'] - $paid);
-    return $b;
+    // Batas laju: maksimal 5 permintaan OTP per nomor per jam
+    $st3 = db()->prepare("SELECT COUNT(*) c FROM portal_otps WHERE phone=? AND createdAt > ?");
+    $st3->execute([$digits, date('Y-m-d H:i:s', time() - 3600)]);
+    if ((int)$st3->fetch()['c'] >= 5) {
+        audit('PORTAL_OTP_LIMIT', 'PortalOtp', null, 'Batas 5 permintaan/jam terlewati untuk ' . portal_mask_phone($digits));
+        return ['ok' => false, 'error' => 'limit'];
+    }
+    // OTP lama yang masih hidup untuk kombinasi sama → matikan (ganti kode baru)
+    db()->prepare(
+        "UPDATE portal_otps SET consumedAt=? WHERE phone=? AND bookingCode=? AND consumedAt IS NULL AND expiresAt > ?"
+    )->execute([date('Y-m-d H:i:s'), $digits, $code, date('Y-m-d H:i:s')]);
+
+    $otp     = (string)random_int(100000, 999999);
+    $channel = portal_channel();
+    if ($channel === 'wa' && !portal_otp_send($digits, $otp)) {
+        return ['ok' => false, 'error' => 'wa_gagal'];
+    }
+    db()->prepare(
+        "INSERT INTO portal_otps (tenantId, phone, bookingCode, codeHash, channel, expiresAt, attempts, consumedAt, requestIp, createdAt)
+         VALUES (1,?,?,?,?,?,0,NULL,?,?)"
+    )->execute([
+        $digits, $code, hash('sha256', $otp . portal_otp_pepper()), $channel,
+        date('Y-m-d H:i:s', time() + 600), (string)($_SERVER['REMOTE_ADDR'] ?? ''), date('Y-m-d H:i:s'),
+    ]);
+    if ($channel === 'demo') {
+        // Mode demo (tanpa gateway WhatsApp): kode tampil SEKALI di halaman verifikasi
+        $_SESSION['portal_demo_code'] = $otp;
+        $_SESSION['portal_demo_exp']  = time() + 600;
+    }
+    // Konteks OTP di sesi — nomor telepon TIDAK PERNAH lewat URL/log akses
+    $_SESSION['portal_otp_ctx'] = ['code' => $code, 'phone' => $digits, 'masked' => portal_mask_phone($digits), 'exp' => time() + 600];
+    audit('PORTAL_OTP_REQUEST', 'PortalOtp', null, $code . ' → ' . portal_mask_phone($digits) . ' (' . $channel . ')');
+    return ['ok' => true, 'masked' => portal_mask_phone($digits), 'bookingCode' => $code, 'channel' => $channel];
+}
+
+/** Langkah 2 — verifikasi OTP; sukses → sesi portal jamaah dibuat (terpisah dari sesi admin). */
+function portal_otp_verify(string $code, string $phone, string $otp): array
+{
+    $code   = strtoupper(trim($code));
+    $digits = portal_norm_phone($phone);
+    $otp    = trim($otp);
+    $st = db()->prepare(
+        "SELECT * FROM portal_otps WHERE phone=? AND bookingCode=? AND consumedAt IS NULL AND expiresAt > ? ORDER BY id DESC LIMIT 1"
+    );
+    $st->execute([$digits, $code, date('Y-m-d H:i:s')]);
+    $row = $st->fetch();
+    if (!$row) {
+        return ['ok' => false, 'error' => 'kedaluwarsa'];
+    }
+    if (!hash_equals((string)$row['codeHash'], hash('sha256', $otp . portal_otp_pepper()))) {
+        $attempts = (int)$row['attempts'] + 1;
+        if ($attempts >= 5) {
+            db()->prepare("UPDATE portal_otps SET attempts=?, consumedAt=? WHERE id=?")
+                ->execute([$attempts, date('Y-m-d H:i:s'), (int)$row['id']]);
+            audit('PORTAL_OTP_LOCKED', 'PortalOtp', (int)$row['id'], $code . ' → ' . portal_mask_phone($digits) . ' — 5 kali salah, kode dikunci');
+            return ['ok' => false, 'error' => 'terkunci'];
+        }
+        db()->prepare("UPDATE portal_otps SET attempts=? WHERE id=?")->execute([$attempts, (int)$row['id']]);
+        audit('PORTAL_OTP_VERIFY_FAIL', 'PortalOtp', (int)$row['id'], $code . ' → ' . portal_mask_phone($digits) . ' — OTP salah (' . $attempts . '/5)');
+        return ['ok' => false, 'error' => 'salah', 'sisa' => 5 - $attempts];
+    }
+    db()->prepare("UPDATE portal_otps SET consumedAt=? WHERE id=?")->execute([date('Y-m-d H:i:s'), (int)$row['id']]);
+    $st2 = db()->prepare("SELECT id, code, tenantId FROM bookings WHERE code=? LIMIT 1");
+    $st2->execute([$code]);
+    $b = $st2->fetch();
+    if (!$b) {
+        return ['ok' => false, 'error' => 'booking'];
+    }
+    session_regenerate_id(true);
+    unset($_SESSION['portal_demo_code'], $_SESSION['portal_demo_exp']);
+    $_SESSION['portal'] = [
+        'bookingId' => (int)$b['id'],
+        'code'      => (string)$b['code'],
+        'tenantId'  => (int)$b['tenantId'],
+        'phoneMask' => portal_mask_phone($digits),
+        'at'        => date('Y-m-d H:i:s'),
+    ];
+    audit('PORTAL_OTP_VERIFY_OK', 'PortalOtp', (int)$row['id'], $code . ' → ' . portal_mask_phone($digits) . ' — masuk portal');
+    return ['ok' => true, 'bookingId' => (int)$b['id']];
+}
+
+function portal_logged_in(): bool
+{
+    if (empty($_SESSION['portal']['bookingId'])) {
+        return false;
+    }
+    $st = db()->prepare("SELECT COUNT(*) c FROM bookings WHERE id=? AND status != 'cancelled'");
+    $st->execute([(int)$_SESSION['portal']['bookingId']]);
+    return (int)$st->fetch()['c'] === 1;
+}
+
+function portal_require(): void
+{
+    if (!portal_logged_in()) {
+        header('Location: ' . u('/portal?err=sesi'));
+        exit;
+    }
+}
+
+function portal_logout(): void
+{
+    unset($_SESSION['portal'], $_SESSION['portal_demo_code'], $_SESSION['portal_demo_exp']);
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_regenerate_id(true);
+    }
+}
+
+/** Payload QR boarding pass jamaah + checksum 8 hex agar tidak bisa dipalsukan seadanya. */
+function portal_board_payload(string $bookingCode, string $depCode, int $bpId, string $name): string
+{
+    $core = 'mhutu-board-v1|' . $bookingCode . '|' . $depCode . '|' . $bpId . '|' . $name;
+    return $core . '|' . substr(hash('sha256', $core . portal_otp_pepper()), 0, 8);
+}
+
+/** Data lengkap satu booking untuk halaman status portal (jamaah, dokumen, tagihan, rooming, bus, bagasi). */
+function portal_pack(int $bookingId): array
+{
+    $st = db()->prepare(
+        "SELECT b.*, d.code AS depCode, d.departureDate, d.returnDate, d.status AS depStatus,
+                p.name AS pkgName, p.durationDays, p.hotelMakkah, p.hotelMadinah, p.airline, p.code AS pkgCode
+         FROM bookings b
+         LEFT JOIN departures d ON d.id=b.departureId
+         LEFT JOIN packages p ON p.id=d.packageId
+         WHERE b.id=? LIMIT 1"
+    );
+    $st->execute([$bookingId]);
+    $b = $st->fetch();
+    if (!$b) {
+        return [];
+    }
+    $st2 = db()->prepare(
+        "SELECT bp.id AS bpId, bp.passengerType, bp.priceAmount, bp.status AS bpStatus,
+                pl.id AS pilgrimId, pl.fullName, pl.gender, pl.passportMasked, pl.passportExpiry, pl.phone
+         FROM booking_pilgrims bp JOIN pilgrims pl ON pl.id=bp.pilgrimId
+         WHERE bp.bookingId=? ORDER BY bp.id"
+    );
+    $st2->execute([$bookingId]);
+    $pilgrims = [];
+    foreach ($st2->fetchAll() as $pl) {
+        $pid  = (int)$pl['pilgrimId'];
+        $bpId = (int)$pl['bpId'];
+        $sd = db()->prepare("SELECT docType, status, expiryDate FROM document_items WHERE pilgrimId=? ORDER BY docType");
+        $sd->execute([$pid]);
+        $sv = db()->prepare("SELECT COUNT(*) c FROM vault_files WHERE pilgrimId=?");
+        $sv->execute([$pid]);
+        $sr = db()->prepare("SELECT roomNo, roomType, hotelName FROM room_assignments WHERE bookingPilgrimId=? LIMIT 1");
+        $sr->execute([$bpId]);
+        $sb = db()->prepare("SELECT busNo, seatNo, plateNo, driverName FROM bus_assignments WHERE bookingPilgrimId=? LIMIT 1");
+        $sb->execute([$bpId]);
+        $sg = db()->prepare("SELECT code, status FROM bag_tags WHERE pilgrimId=? ORDER BY id");
+        $sg->execute([$pid]);
+        $pilgrims[] = [
+            'bpId'          => $bpId,
+            'passengerType' => $pl['passengerType'],
+            'priceAmount'   => (int)$pl['priceAmount'],
+            'bpStatus'      => $pl['bpStatus'],
+            'pilgrimId'     => $pid,
+            'fullName'      => $pl['fullName'],
+            'gender'        => $pl['gender'],
+            'passportMasked' => $pl['passportMasked'],
+            'passportExpiry' => $pl['passportExpiry'],
+            'docs'          => $sd->fetchAll(),
+            'vaultCount'    => (int)$sv->fetch()['c'],
+            'room'          => $sr->fetch() ?: null,
+            'bus'           => $sb->fetch() ?: null,
+            'bags'          => $sg->fetchAll(),
+            'boardPayload'  => portal_board_payload((string)$b['code'], (string)($b['depCode'] ?? ''), $bpId, (string)$pl['fullName']),
+        ];
+    }
+    $si = db()->prepare("SELECT * FROM invoices WHERE bookingId=? ORDER BY id");
+    $si->execute([$bookingId]);
+    $invoices = [];
+    foreach ($si->fetchAll() as $inv) {
+        $sl = db()->prepare("SELECT lineNo, description, quantity, unitPriceAmount, lineTotalAmount FROM invoice_lines WHERE invoiceId=? ORDER BY lineNo");
+        $sl->execute([(int)$inv['id']]);
+        $inv['lines'] = $sl->fetchAll();
+        $invoices[] = $inv;
+    }
+    $sr2 = db()->prepare("SELECT number, channel, amount, currency, receivedAt, verificationStatus FROM receipts WHERE bookingId=? ORDER BY receivedAt");
+    $sr2->execute([$bookingId]);
+    $receipts = $sr2->fetchAll();
+    $paid = 0;
+    foreach ($receipts as $r) {
+        if (in_array($r['verificationStatus'], ['reconciled', 'pending_reconciliation'], true)) {
+            $paid += (int)$r['amount'];
+        }
+    }
+    return [
+        'booking'     => $b,
+        'pilgrims'    => $pilgrims,
+        'invoices'    => $invoices,
+        'receipts'    => $receipts,
+        'paid'        => $paid,
+        'outstanding' => max(0, (int)$b['netAmount'] - $paid),
+    ];
+}
+
+/** Statistik portal untuk dashboard admin & halaman monitor. */
+function portal_dashboard_stats(): array
+{
+    try {
+        $since = date('Y-m-d H:i:s', time() - 86400);
+        $g = static function (string $sql, array $args = []): int {
+            $st = db()->prepare($sql);
+            $st->execute($args);
+            return (int)$st->fetch()['c'];
+        };
+        return [
+            'req24'  => $g("SELECT COUNT(*) c FROM portal_otps WHERE createdAt > ?", [$since]),
+            'aktif'  => $g("SELECT COUNT(*) c FROM portal_otps WHERE consumedAt IS NULL AND expiresAt > ?", [date('Y-m-d H:i:s')]),
+            'ok24'   => $g("SELECT COUNT(*) c FROM audit_events WHERE actionCode='PORTAL_OTP_VERIFY_OK' AND occurredAt > ?", [$since]),
+            'fail24' => $g("SELECT COUNT(*) c FROM audit_events WHERE actionCode IN ('PORTAL_OTP_VERIFY_FAIL','PORTAL_OTP_LOCKED') AND occurredAt > ?", [$since]),
+            'total'  => $g("SELECT COUNT(*) c FROM portal_otps"),
+        ];
+    } catch (Throwable) {
+        return ['req24' => 0, 'aktif' => 0, 'ok24' => 0, 'fail24' => 0, 'total' => 0];
+    }
 }
 
 /* ================= FAQ & TESTIMONI (seed JSON) ================= */

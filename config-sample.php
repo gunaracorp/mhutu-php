@@ -39,6 +39,10 @@ return [
     // Timeout sesi panel admin menit idle — default 60
     'admin_idle_minutes' => 60,
 
+    // Pepper untuk hash OTP portal & payload QR boarding (Batch 6).
+    // WAJIB diganti dengan string acak sendiri di production (mis. 32+ karakter acak).
+    'otp_pepper' => 'ubah-saya-di-production-' . 'ganti-dengan-string-acak',
+
     // Lingkungan aplikasi: 'production' (default) atau 'staging'.
     // Staging = seluruh halaman otomatis noindex (header + banner merah admin)
     'app_env' => 'production',

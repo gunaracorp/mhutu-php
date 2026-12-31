@@ -110,5 +110,6 @@ curl https://mhutu.web.id/api/health
 ## Hal yang TIDAK diekspos (by design)
 
 - Data pribadi jamaah (paspor, telepon, alamat) — hanya portal jamaah
-  dengan verifikasi 4 digit terakhir telepon di `/portal`.
+  dengan login OTP 6 digit di `/portal` (telepon dicocokkan penuh, kode
+  ber-hash, terkunci 5× salah, batas 5 permintaan/jam).
 - Data keuangan, komisi, audit — khusus panel admin.

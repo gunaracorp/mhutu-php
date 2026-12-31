@@ -3,6 +3,107 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
+## [3.2.0] — 2027-01-01 — JAMAAH TERHUBUNG
+
+Batch 6 selesai penuh: **Portal Jamaah OTP**. Untuk pertama kalinya jamaah melihat
+sendiri seluruh status perjalanannya — dokumen, tagihan, itinerary, kamar, bus,
+bagasi, hingga QR boarding pass — langsung dari sistem yang sama yang dipakai staf.
+Yang jamaah lihat bukan lagi versi cerita, tapi **data yang sama satu sumber kebenaran**.
+
+### Mengapa versi MINOR (3.1.0 → 3.2.0), bukan MAYOR? — tetap bertahap
+
+Disiplin MHUTU: **tidak ada kenaikan versi tanpa alasan tertulis**. Batch 6
+menempati versi MINOR (bukan 4.0.0) karena empat penyebab berikut:
+
+1. **Modul aditif, bukan perubahan mesin inti** — mesin keuangan (double-entry,
+   rekonsiliasi, komisi) dan mesin operasional (readiness, manifest, QR bagasi)
+   **tidak berubah perilaku sama sekali**. Batch 6 hanya *membuka jendela* ke
+   data yang sudah dihasilkan modul lama. Bandingkan dengan v3.0.0 yang mengubah
+   cara uang diakrual — itu MAYOR; ini jendela, bukan mesin baru.
+2. **Kewajiban kepatuhan baru: NOL — malah memperkuat yang sudah ada.** Portal
+   menerapkan prinsip hak akses subjek data (UU PDP No. 27/2022 Pasal 11: subjek
+   berhak mengakses datanya sendiri) TANPA menambah kewajiban formal baru: tidak
+   ada laporan regulator baru, tidak ada perubahan struktur pajak, tidak ada
+   perubahan pola jurnal. Data yang tampil di portal hanya milik jamaah yang
+   berhasil memverifikasi OTP — *sharing kecil, kontrol besar*.
+3. **Skema bertambah 3 kolom, bukan 3 tabel** — `portal_otps` (sudah ada sejak
+   baseline) diperluas `bookingCode`, `channel`, `requestIp` via migrasi 0007
+   dengan ALTER terjaga (idempoten, tidak merusak instalasi lama). Tidak ada
+   tabel baru, tidak ada perubahan tabel lama yang memecah kompatibilitas.
+4. **Tetap bertahap** — `v3.0.0` ekosistem agen → `v3.1.0` pengadaan & gudang →
+   **`v3.2.0` portal jamaah**. Satu batch = satu rilis = satu penyebab. Kenaikan
+   MAYOR berikutnya tetap disiapkan untuk batch yang mengubah cara sistem
+   menghasilkan uang atau memenuhi hukum (kandidat: Batch 9 SaaS multi-tenant).
+
+### Ditambahkan
+
+- **Login OTP 6 digit** (`/portal` → `/portal/verify`):
+  - Jamaah memasukkan **kode booking + nomor telepon**; telepon dicocokkan
+    **PENUH** (bukan 4 digit terakhir seperti portal lama) dengan salah satu
+    jamaah di booking — upgrade keamanan signifikan.
+  - OTP disimpan sebagai **hash SHA-256 + pepper** (`otp_pepper` di config) —
+    kode polos tidak pernah ada di database; sekali pakai; kedaluwarsa 10 menit.
+  - **Terkunci setelah 5 kali salah** (attempts tercatat per baris) + **batas
+    laju 5 permintaan per nomor per jam**; OTP lama otomatis mati saat kode baru
+    diminta untuk kombinasi sama.
+  - Dua kanal kirim: **mode demo** (kode tampil sekali di halaman verifikasi —
+    untuk uji/demo tanpa gateway) dan **WhatsApp gateway** (POST JSON ke URL
+    gateway yang diatur di Pengaturan admin). Kanal + IP peminta tercatat.
+  - **Nomor telepon tidak pernah lewat URL** — konteks OTP disimpan di sesi;
+    sesi portal sepenuhnya terpisah dari sesi admin; `session_regenerate_id`
+    saat masuk dan keluar; seluruh form ber-CSRF.
+- **Halaman status lengkap jamaah** (`/portal/status`) — semua data dari tabel
+  sistem yang sama (bukan snapshot statis):
+  - **Rencana perjalanan**: paket, kloter, tanggal berangkat/pulang, hotel
+    Makkah/Madinah, maskapai.
+  - **Jamaah & dokumen**: kartu per jamaah dengan chip status 6 dokumen
+    (paspor, visa, foto, KTP, vaksin, manasik) + jumlah dokumen ber-hash di vault.
+  - **Tagihan & pembayaran**: invoice + bukti bayar + progress bar terbayar
+    (dihitung dari `receipts` terekonsiliasi) + sisa tagihan.
+  - **Rooming**: nomor kamar, tipe (Single/Double/Triple/Quad), hotel — per jamaah.
+  - **Bus & kursi**: nomor bus, kursi, plat — per jamaah.
+  - **Bagasi**: kode tag bagasi + status (dibuat/dimuad/dikeluarkan).
+  - Interaksi jamaah **hanya baca** — tidak ada tombol yang bisa mengubah data
+    operasional/keuangan (prinsip: jamaah melihat, staf memutuskan).
+- **QR boarding pass jamaah** (`/portal/boarding`): satu boarding pass per
+  jamaah, siap cetak (CSS `@media print`, satu kartu tidak terpotong halaman),
+  berisi QR payload `mhutu-board-v1|booking|kloter|bpId|nama|checksum8` —
+  checksum SHA-256 8 hex dengan pepper yang sama sehingga QR tangan-tangan
+  tempelan tidak valid. Berfungsi untuk check-in bandara, hotel, dan bus kloter.
+- **Monitor admin** (`/admin/portal-log`, sidebar baru "Portal Jamaah"):
+  statistik 24 jam (permintaan, masuk sukses, gagal/terkunci, OTP aktif),
+  tabel 50 OTP terakhir (telepon tersamar, status chip), dan 15 jejak audit
+  portal terbaru — semuanya mengalir ke rantai hash tamper-evident yang sama.
+- **Panel dashboard "Portal Jamaah Terhubung"** (Batch 6) dengan 4 KPI.
+- **Pengaturan admin baru**: kanal OTP (`demo`/`wa`) + URL gateway WhatsApp —
+  tersimpan lewat halaman Pengaturan yang sudah ada (audit `SETTINGS_SAVE`).
+- **Migrasi 0007** — sinkron kolom `portal_otps` + data demo rooming/bus/bagasi
+  untuk booking pertama (idempoten; instalasi berisi tidak disentuh).
+- **i18n penuh 3 bahasa** (ID/EN/AR) untuk seluruh halaman portal baru,
+  termasuk dukungan RTL untuk teks Arab.
+- **Uji end-to-end** `tests/test-batch6-e2e.sh` — 60 asersi: alur OTP lengkap
+  (salah 5× → terkunci, batas 5/jam, sekali pakai), sesi portal terproteksi,
+  status lengkap 7 seksi, boarding pass QR, monitor admin, dan jejak audit.
+
+### Dihapus
+
+- Pemeriksaan cepat lama "kode booking + 4 digit terakhir telepon" di `/portal`
+  (tanpa OTP) — digantikan alur OTP yang jauh lebih kuat. Fungsi `portal_check()`
+  lengkap dengan panggilan SQL-nya dibuang dari codebase (tidak ada pemanggil).
+
+### Keamanan (ringkas)
+
+| Mekanisme | Nilai |
+|---|---|
+| Penyimpanan OTP | hash SHA-256 + pepper (`otp_pepper` config) |
+| Umur OTP | 10 menit, sekali pakai, mati saat ganti baru |
+| Batas percobaan | 5 salah → kode terkunci (audit `PORTAL_OTP_LOCKED`) |
+| Batas laju | 5 permintaan/nomor/jam (audit `PORTAL_OTP_LIMIT`) |
+| Pencocokan telepon | penuh + normalisasi 62→0, bukan 4 digit |
+| Sesi | terpisah dari admin, regenerate saat masuk/keluar |
+| CSRF | wajib di semua POST portal |
+| QR boarding | checksum 8 hex ber-pepper — anti tempelan palsu |
+
 ## [3.1.0] — 2027-01-01 — AMANAH BERBUKTI
 
 Batch 5 selesai penuh: **Vault Dokumen + Supplier 3-Way Match + Gudang**.

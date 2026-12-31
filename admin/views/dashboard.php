@@ -26,6 +26,21 @@
   </p>
 </div>
 
+<div class="panel">
+  <h2>Portal Jamaah Terhubung <span class="step-tag">BATCH 6</span></h2>
+  <?php $p6 = $portal6 ?? []; ?>
+  <div class="cards">
+    <div class="kpi blue"><div class="kpi-l">OTP 24 Jam</div><div class="kpi-n"><?= (int)($p6['req24'] ?? 0) ?></div><div class="kpi-s">permintaan kode masuk</div></div>
+    <div class="kpi green"><div class="kpi-l">Masuk Sukses</div><div class="kpi-n"><?= (int)($p6['ok24'] ?? 0) ?></div><div class="kpi-s">verifikasi OTP OK</div></div>
+    <div class="kpi red"><div class="kpi-l">Gagal / Terkunci</div><div class="kpi-n"><?= (int)($p6['fail24'] ?? 0) ?></div><div class="kpi-s">5x salah = kode dikunci</div></div>
+    <div class="kpi gold"><div class="kpi-l">OTP Aktif</div><div class="kpi-n"><?= (int)($p6['aktif'] ?? 0) ?></div><div class="kpi-s">menunggu diverifikasi</div></div>
+  </div>
+  <p class="hint">
+    <a href="<?= e(admin_url('/portal-log')) ?>">Monitor Portal Jamaah</a> ·
+    <a href="<?= e(admin_url('/pengaturan')) ?>">Kanal OTP (demo / WhatsApp gateway)</a>
+  </p>
+</div>
+
 <div class="grid-2">
   <div class="panel">
     <h2>Tren Booking 14 Hari <span class="step-tag">grafik otomatis</span></h2>

@@ -123,7 +123,7 @@ function mhutu_tables(): array
         'broadcast_messages' => ['id ID', 'tenantId I', 'channel S', 'audience SN', 'title S', 'body T', 'status S', 'sentAt SN', 'sentCount I', 'createdAt S'],
         'sop_documents' => ['id ID', 'publicId S UNI', 'tenantId I', 'code S', 'title S', 'category S', 'version S', 'fileUrl SN', 'ownerRole SN', 'effectiveFrom SN', 'status S', 'createdAt S', 'updatedAt S'],
         'action_drafts' => ['id ID', 'tenantId I', 'kind S', 'refType SN', 'refId SN', 'title S', 'payloadJson TN', 'status S', 'createdBy SN', 'createdAt S', 'updatedAt S'],
-        'portal_otps' => ['id ID', 'tenantId I', 'phone S', 'codeHash S', 'expiresAt S', 'attempts I', 'consumedAt SN', 'createdAt S'],
+        'portal_otps' => ['id ID', 'tenantId I', 'phone S', 'bookingCode S', 'codeHash S', 'channel S', 'expiresAt S', 'attempts I', 'consumedAt SN', 'requestIp SN', 'createdAt S', '@idx=phone,bookingCode'],
         'retention_runs' => ['id ID', 'publicId S UNI', 'tenantId I', 'kind S', 'cutoffDate SN', 'archivedCount I', 'status S', 'payloadSha256 SN', 'createdBy SN', 'createdAt S'],
         'annual_plans' => ['id ID', 'publicId S UNI', 'tenantId I', 'year I', 'title S', 'status S', 'createdByName SN', 'createdAt S', 'updatedAt S'],
         'annual_plan_targets' => ['id ID', 'planId I', 'lens S', 'metric S', 'targetAmount I', 'targetCount I', 'period S'],

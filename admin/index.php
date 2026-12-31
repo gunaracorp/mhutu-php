@@ -110,6 +110,7 @@ if ($route === '/' || $route === '') {
         'auditBaru' => recent_audit(8),
         'chain' => audit_verify_chain(),
         'proc5' => procurement_dashboard_stats(),
+        'portal6' => portal_dashboard_stats(),
         'title' => 'Dashboard',
     ]);
     exit;
@@ -1252,6 +1253,7 @@ if ($route === '/pengaturan') {
             'site_name', 'site_long', 'tagline_id', 'tagline_en', 'tagline_ar', 'phone', 'wa_number', 'email', 'address',
             'instagram', 'facebook', 'tiktok', 'youtube', 'ga4_id', 'gsc_verification', 'api_key',
             'stat_pilgrims', 'stat_agents', 'stat_packages', 'default_lang', 'maintenance', 'audit_chain_on', 'portal_public_on',
+            'portal_otp_channel', 'wa_gateway_url',
         ];
         foreach ($allowed as $k) {
             if (isset($_POST[$k])) {
@@ -1511,6 +1513,36 @@ if ($route === '/laporan/spt-pph23') {
     admin_render('laporan-spt.php', [
         'tahun' => $y, 'rows' => spt_pph23_rows($y),
         'title' => 'SPT Masa PPh 23 — ' . $y,
+    ]);
+    exit;
+}
+
+/* ---------- Portal Jamaah — monitor OTP (Batch 6) ---------- */
+if ($route === '/portal-log') {
+    $otps = [];
+    try {
+        $rows = db()->query(
+            "SELECT id, phone, bookingCode, channel, attempts, consumedAt, expiresAt, createdAt
+             FROM portal_otps ORDER BY id DESC LIMIT 50"
+        )->fetchAll();
+        $now = date('Y-m-d H:i:s');
+        foreach ($rows as $r) {
+            $r['state'] = $r['consumedAt'] !== null ? 'dipakai' : ((string)$r['expiresAt'] > $now ? 'aktif' : 'kedaluwarsa');
+            $otps[] = $r;
+        }
+    } catch (Throwable) {
+    }
+    $audits = [];
+    try {
+        $audits = db()->query(
+            "SELECT actorName, actorRole, actionCode, summary, occurredAt FROM audit_events
+             WHERE substr(actionCode, 1, 7) = 'PORTAL_' ORDER BY id DESC LIMIT 15"
+        )->fetchAll();
+    } catch (Throwable) {
+    }
+    admin_render('portal-log', [
+        'stats' => portal_dashboard_stats(), 'otps' => $otps, 'audits' => $audits,
+        'title' => 'Portal Jamaah (OTP)',
     ]);
     exit;
 }

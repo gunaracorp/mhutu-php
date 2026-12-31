@@ -19,6 +19,7 @@ bash tests/test-batch2-e2e.sh   # Keuangan Menyeluruh — 50 asersi
 bash tests/test-batch3-e2e.sh   # Rooming, Bus & Bagasi — 38 asersi
 bash tests/test-batch4-e2e.sh   # Agen Power Up (komisi tiered, downline, SPT PPh 23) — 47 asersi
 bash tests/test-batch5-e2e.sh   # Vault + 3-Way Match + Gudang — 67 asersi
+bash tests/test-batch6-e2e.sh   # Portal Jamaah OTP (login OTP, status 7 seksi, QR boarding) — 60 asersi
 ```
 
 ## Catatan penting
