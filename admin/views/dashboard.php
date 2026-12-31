@@ -8,6 +8,24 @@
   <div class="kpi"><div class="kpi-l">Invoice Lunas</div><div class="kpi-n"><?= (int)($s['invoice_lunas'] ?? 0) ?>/<?= (int)($s['invoice_total'] ?? 0) ?></div><div class="kpi-s">event audit: <?= (int)($s['audit_events'] ?? 0) ?></div></div>
 </div>
 
+<div class="panel">
+  <h2>Pengadaan & Amanah Berbukti <span class="step-tag">BATCH 5</span></h2>
+  <?php $p5 = $proc5 ?? []; ?>
+  <div class="cards">
+    <div class="kpi blue"><div class="kpi-l">PO Terbuka</div><div class="kpi-n"><?= (int)($p5['po_terbuka'] ?? 0) ?></div><div class="kpi-s">dari <?= (int)($p5['po_total'] ?? 0) ?> PO</div></div>
+    <div class="kpi green"><div class="kpi-l">Faktur Cocok</div><div class="kpi-n"><?= (int)($p5['inv_cocok'] ?? 0) ?></div><div class="kpi-s">3-way match penuh</div></div>
+    <div class="kpi red"><div class="kpi-l">Faktur Selisih</div><div class="kpi-n"><?= (int)($p5['inv_selisih'] ?? 0) ?></div><div class="kpi-s">diblokir dari pembayaran</div></div>
+    <div class="kpi gold"><div class="kpi-l">Dokumen Vault</div><div class="kpi-n"><?= (int)($p5['vault_total'] ?? 0) ?></div><div class="kpi-s">hash SHA-256 terjaga</div></div>
+    <div class="kpi red"><div class="kpi-l">Stok Rendah</div><div class="kpi-n"><?= (int)($p5['stok_low'] ?? 0) ?></div><div class="kpi-s">item ≤ titik pesan</div></div>
+  </div>
+  <p class="hint">
+    <a href="<?= e(admin_url('/vault')) ?>">Vault Dokumen</a> ·
+    <a href="<?= e(admin_url('/pembelian')) ?>">Pembelian & 3-Way Match</a> ·
+    <a href="<?= e(admin_url('/gudang')) ?>">Gudang & Inventori</a> ·
+    <a href="<?= e(admin_url('/gudang/opname')) ?>">Stock Opname</a>
+  </p>
+</div>
+
 <div class="grid-2">
   <div class="panel">
     <h2>Tren Booking 14 Hari <span class="step-tag">grafik otomatis</span></h2>

@@ -3,6 +3,126 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
+## [3.1.0] — 2027-01-01 — AMANAH BERBUKTI
+
+Batch 5 selesai penuh: **Vault Dokumen + Supplier 3-Way Match + Gudang**.
+Setiap rupiah yang keluar ke supplier kini berdiri di atas **tiga bukti yang
+harus cocok** — PO bergaris → barang diterima (GR) → faktur supplier — dan
+setiap dokumen jamaah tersimpan dengan identitas hash SHA-256 yang diverifikasi
+ulang setiap kali diunduh. *Amanah berbukti* = kejujuran yang tidak perlu
+diklaim, karena tinggal dibuka dan ditunjuk.
+
+### Mengapa versi MINOR (3.0.0 → 3.1.0), bukan MAYOR? — tetap bertahap
+
+Disiplin MHUTU: **tidak ada kenaikan versi tanpa alasan tertulis**. Batch 5
+menempati versi MINOR (bukan 4.0.0) karena empat penyebab berikut:
+
+1. **Modul aditif, bukan perubahan mesin inti** — cara pendapatan dihasilkan
+   dan dibagi (mesin komisi tiered + downline v3.0.0, rekonsiliasi pembayaran
+   v1.2.0) **tidak berubah sama sekali**. Batch 5 menambah domain baru
+   (pengadaan, gudang, arsip dokumen) *di samping* domain yang sudah ada.
+   Bandingkan dengan v3.0.0 yang mengubah perilaku bisnis inti (komisi diakrual
+   otomatis saat rekonsiliasi) — itu MAYOR; ini pelengkap.
+2. **Tidak ada kewajiban kepatuhan baru** — v3.0.0 menyentuh kewajiban pajak
+   (SPT Masa PPh 23) sehingga menyiratkan tanggung jawab legal baru. Batch 5
+   memperkuat kepatuhan yang sudah ada (audit trail, double-entry) tanpa
+   menambah kewajiban formal kepada regulator.
+3. **Skema tidak bertambah** — seluruh 13 tabel Batch 5 (vault_files,
+   supplier_order_lines, goods_receipts(+lines), supplier_invoices(+lines),
+   supplier_payments, warehouses, inventory_items, stock_movements,
+   stock_opnames(+lines)) **sudah ada sejak baseline 85 tabel**. Migrasi 0006
+   hanya menyinkronkan schema + menebalkan data demo — tidak ada perubahan
+   struktur yang merusak instalasi lama.
+4. **Tetap bertahap** — `v1.0.0` fondasi → `v1.1.0` operasional harian →
+   `v1.2.0` keuangan menyeluruh → `v2.0.0` logistik perjalanan → `v3.0.0`
+   ekosistem agen → **`v3.1.0` pengadaan & gudang**. Satu batch = satu rilis =
+   satu penyebab. Kenaikan ke MAYOR berikutnya disiapkan untuk batch yang
+   memang mengubah cara sistem menghasilkan uang atau memenuhi hukum
+   (kandidat: Batch 9 SaaS multi-tenant penuh).
+
+### Ditambahkan
+
+- **Vault dokumen jamaah** (`vault_files`) — halaman admin `/admin/vault`:
+  - Upload dokumen (paspor, visa, foto, vaksin, KTP, KK, buku nikah, surat
+    sehat, tiket, kontrak) → **hash SHA-256 dihitung dari isi berkas** dan
+    disimpan sebagai identitas dokumen, terikat ke jamaah (opsional).
+  - **Blokir tipe berbahaya sebelum menyentuh disk**: 38 ekstensi dilarang
+    keras (php, phtml, phar, exe, bat, sh, js, html, svg, htaccess, dll.) +
+    daftar putih 18 ekstensi dokumen/gambar; MIME diperiksa via `finfo`;
+    ukuran dibatasi 1 B – 10 MB.
+  - **Verifikasi integritas saat diunduh**: `hash_file()` dibandingkan dengan
+    hash tercatat — berkas yang diubah diam-diam di penyimpanan → unduhan
+    diblokir + audit `VAULT_HASH_MISMATCH`. Unduhan mode attachment +
+    `X-Content-Type-Options: nosniff`.
+  - Alur verifikasi staf: menunggu_verifikasi → terverifikasi / ditolak;
+    hapus dokumen hanya menghapus berkas fisik bila hash tak dipakai baris
+    lain (dupe file tidak menggandakan penyimpanan); **jejak audit tidak
+    pernah ikut terhapus**.
+- **Pembelian 3-way match** — halaman `/admin/pembelian`:
+  - **PO bergaris** (`supplier_order_lines`): nilai PO = Σ(qty × harga satuan)
+    — dihitung sistem, tidak bisa diketik manual; garis dapat terikat item
+    inventori; garis kosong diabaikan; validasi qty & harga > 0.
+  - **Goods Receipt** (`goods_receipts`, `goods_receipt_lines`): terima
+    parsial atau penuh per garis; **guard over-receipt** (kumulatif GR >
+    qty PO → ditolak dengan sisa yang dijelaskan); barang diterima yang
+    terikat item otomatis menjadi mutasi stok MASUK; PO penuh → status
+    `fulfilled` otomatis.
+  - **Faktur supplier bergaris** (`supplier_invoices`, `supplier_invoice_lines`):
+    nomor faktur duplikat ditolak; setiap penyimpanan faktur langsung
+    mengeksekusi 3-way match.
+  - **Mesin 3-way match explainable** (`three_way_match`): cocokkan tiap
+    garis faktur → garis PO (uraian dinormalisasi) → total barang diterima.
+    Verdict per garis: `cocok` / `parsial` (barang diterima belum penuh) /
+    `selisih` (uraian tak ada di PO, qty lebih, **harga satuan lebih**,
+    atau faktur tanpa garis). Verdict akhir = yang terburuk. Semua alasan
+    ditulis di `matchDetail` (JSON) dan ditampilkan sebagai papan penjelasan
+    per garis di halaman PO — auditor membaca alasan, bukan menebak angka.
+  - **Pembayaran supplier** (`supplier_payments`) dengan jurnal otomatis
+    `AUTO_SUPPLIER_PAY`: utang supplier (2-2100) debit, bank (1-1200) atau
+    kas (1-1100) credit — seimbang dijamin `journal_post`; **faktur
+    berstatus SELISIH diblokir dari pembayaran**; nominal melebihi sisa
+    tagihan ditolak; status faktur: tercatat → dibayar_sebagian → dibayar.
+- **Gudang & inventori** — halaman `/admin/gudang`:
+  - Master item (`inventory_items`) dengan stok rendah (≤ titik pesan)
+    ditandai merah.
+  - **Satu pintu mutasi** (`stock_move`): MASUK, KELUAR, **MUTASI antar
+    gudang** (satu tombol → dua jejak berpasangan `MUTASI_KELUAR` +
+    `MUTASI_MASUK` dengan satu nomor referensi TRANSFER), PENYESUAIAN.
+    Stok tidak pernah minus — keluar melebihi saldo ditolak dengan sisa
+    yang disebut; setiap mutasi menyimpan `balanceAfter`.
+  - Gudang baru dapat ditambahkan (kode unik, aktif/nonaktif).
+- **Stock opname** — halaman `/admin/gudang/opname`:
+  - Hitung fisik per gudang (`stock_opnames`, `stock_opname_lines`) →
+    selisih sistem-vs-fisik otomatis menjadi mutasi **PENYESUAIAN** dengan
+    saldo akhir eksplisit (`stock_move_set`) — bukan edit diam-diam.
+  - Detail opname menampilkan tiga angka jujur berdampingan: sistem, fisik,
+    selisih (+/−).
+- **Panel dashboard Batch 5** — "Pengadaan & Amanah Berbukti": PO terbuka,
+  faktur cocok/selisih, dokumen vault, stok rendah.
+- **Migrasi 0006** — sinkron schema + seed demo lengkap idempoten: Gudang
+  Jeddah + PO-2026-0003 bergaris (kit 50 × 150rb, koper 10 × 650rb) +
+  GR-2026-0001 penuh + faktur SINV-2026-0001 berstatus **cocok** + mutasi
+  stok MASUK (kit 250→300, koper 80→90).
+- **Menu admin baru**: Vault Dokumen, Pembelian & Supplier, Gudang &
+  Inventori, Stock Opname.
+
+### Uji (tests/test-batch5-e2e.sh — 55 asersi)
+
+- Vault: unggah PNG sah → hash tercatat & berkas fisik ada; unggah `*.php`
+  → DITOLAK (tipe berbahaya); unggah `*.exe` → DITOLAK; unduh → konten
+  identik hash; sahkan/ditolak/hapus tercatat di audit.
+- 3-way match: PO baru bergaris → GR parsial → faktur parsial (verdict +
+  alasan per garis); GR penuh → faktur harga satuan lebih tinggi → SELISIH;
+  bayar faktur SELISIH → diblokir; bayar faktur parsial → jurnal
+  AUTO_SUPPLIER_PAY seimbang tercatat.
+- Gudang: gudang baru; KELUAR melebihi stok ditolak; KELUAR/MASUK
+  `balanceAfter` benar; MUTASI dua jejak satu referensi; opname selisih
+  −15 → PENYESUAIAN + saldo sistem ikut benar.
+- Audit: PO_CREATE, GR_CREATE, SINVOICE_CREATE, MATCH_RUN,
+  SUPPLIER_PAYMENT_CREATE, VAULT_UPLOAD, VAULT_BLOCKED, VAULT_VERIFY,
+  VAULT_DELETE, WAREHOUSE_CREATE, STOCK_MOVE, STOCK_TRANSFER, OPNAME_CREATE
+  — rantai hash tetap UTUH.
+
 ## [3.0.0] — 2026-12-30 — AMANAH EMAS
 
 Batch 4 selesai penuh: **Agen Power Up — mesin komisi ekosistem muhdin.id**.

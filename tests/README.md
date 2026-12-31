@@ -18,10 +18,13 @@ bash tests/test-batch1-e2e.sh   # Operasional Harian — 29 asersi
 bash tests/test-batch2-e2e.sh   # Keuangan Menyeluruh — 50 asersi
 bash tests/test-batch3-e2e.sh   # Rooming, Bus & Bagasi — 38 asersi
 bash tests/test-batch4-e2e.sh   # Agen Power Up (komisi tiered, downline, SPT PPh 23) — 47 asersi
+bash tests/test-batch5-e2e.sh   # Vault + 3-Way Match + Gudang — 67 asersi
 ```
 
 ## Catatan penting
 
+- `test-batch5-e2e.sh` **mengubah data** (PO baru, GR, faktur, mutasi stok, opname). Untuk hasil konsisten,
+  reset database demo sebelum menjalankan: hapus `data/mhutu.sqlite` lalu seed ulang + buat akun admin uji.
 - `test-batch2-e2e.sh` **mengubah data** (revaluasi mengunci kurs PO, anomali
   menambah bendera, invoice #2 diubah). Untuk hasil konsisten, reset database
   demo sebelum menjalankan: hapus `data/mhutu.sqlite` lalu seed ulang.

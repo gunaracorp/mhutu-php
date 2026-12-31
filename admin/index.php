@@ -109,6 +109,7 @@ if ($route === '/' || $route === '') {
         'trend' => admin_trend_14(),
         'auditBaru' => recent_audit(8),
         'chain' => audit_verify_chain(),
+        'proc5' => procurement_dashboard_stats(),
         'title' => 'Dashboard',
     ]);
     exit;
@@ -849,6 +850,282 @@ if ($route === '/anomali') {
         'data' => anomaly_flags_admin($f, pg()), 'f' => $f, 'counts' => $counts,
         'scanned' => isset($_GET['scanned']) ? (int)$_GET['scanned'] : null,
         'title' => 'Deteksi Anomali',
+    ]);
+    exit;
+}
+
+
+/* ═══════════ VAULT DOKUMEN (Batch 5) ═══════════ */
+
+if ($route === '/vault/upload' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $pilgrimId = (int)($_POST['pilgrimId'] ?? 0);
+    $res = vault_upload($_FILES['file'] ?? [], $pilgrimId, (string)($_POST['docType'] ?? 'lainnya'), (string)($_POST['title'] ?? ''));
+    audit('VAULT_UPLOAD_TRY', 'VaultFile', null, 'Percobaan upload: ' . (is_string($res) ? 'DITOLAK — ' . $res : 'diterima'));
+    $msg = $res === true ? 'ok' : rawurlencode((string)$res);
+    header('Location: ' . admin_url('/vault?msg=' . $msg));
+    exit;
+}
+
+if ($route === '/vault/verify' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $res = vault_verify((int)($_POST['id'] ?? 0), (string)($_POST['status'] ?? 'terverifikasi'));
+    header('Location: ' . admin_url('/vault' . ($res === true ? '' : '?msg=' . rawurlencode((string)$res))));
+    exit;
+}
+
+if ($route === '/vault/delete' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $res = vault_file_delete((int)($_POST['id'] ?? 0));
+    header('Location: ' . admin_url('/vault' . ($res === true ? '' : '?msg=' . rawurlencode((string)$res))));
+    exit;
+}
+
+if (preg_match('~^/vault/download/(\d+)$~', $route, $__m) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $res = vault_download((int)$__m[1]);
+    if ($res !== true) {
+        http_response_code(404);
+        exit(e((string)$res));
+    }
+    exit;
+}
+
+if ($route === '/vault') {
+    $f = [
+        'docType'   => (string)($_GET['docType'] ?? ''),
+        'status'    => (string)($_GET['status'] ?? ''),
+        'q'         => trim((string)($_GET['q'] ?? '')),
+        'pilgrimId' => (int)($_GET['pilgrimId'] ?? 0),
+    ];
+    $pilgrims = db()->query("SELECT id, fullName FROM pilgrims WHERE tenantId=1 ORDER BY fullName ASC LIMIT 200")->fetchAll();
+    admin_render('vault.php', [
+        'data' => vault_admin($f, pg()), 'f' => $f, 'stats' => vault_stats(),
+        'docTypes' => vault_doc_types(), 'pilgrims' => $pilgrims,
+        'msg' => isset($_GET['msg']) ? (string)$_GET['msg'] : null,
+        'title' => 'Vault Dokumen',
+    ]);
+    exit;
+}
+
+/* ═══════════ PEMBELIAN — PO, GR, FAKTUR & 3-WAY MATCH (Batch 5) ═══════════ */
+
+if ($route === '/pembelian/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $lines = [];
+    $descs = (array)($_POST['desc'] ?? []);
+    $qtys  = (array)($_POST['qty'] ?? []);
+    $units = (array)($_POST['unit'] ?? []);
+    $items = (array)($_POST['item'] ?? []);
+    $n = max(count($descs), count($qtys), count($units), count($items));
+    for ($i = 0; $i < $n; $i++) {
+        $lines[] = [
+            'description'     => (string)($descs[$i] ?? ''),
+            'qty'             => (string)($qtys[$i] ?? ''),
+            'unitPriceAmount' => (string)($units[$i] ?? ''),
+            'inventoryItemId' => (int)($items[$i] ?? 0),
+        ];
+    }
+    $res = po_create(
+        (int)($_POST['supplierId'] ?? 0),
+        (string)($_POST['serviceDesc'] ?? ''),
+        (string)($_POST['currency'] ?? 'IDR'),
+        $lines,
+        trim((string)($_POST['promisedAt'] ?? '')) !== '' ? (string)$_POST['promisedAt'] : null,
+        (string)($_POST['evidenceNote'] ?? '')
+    );
+    if (is_array($res)) {
+        header('Location: ' . admin_url('/pembelian/' . (int)$res['id'] . '?msg=ok'));
+        exit;
+    }
+    header('Location: ' . admin_url('/pembelian?msg=' . rawurlencode((string)$res)));
+    exit;
+}
+
+if ($route === '/pembelian/new') {
+    $suppliers = db()->query("SELECT id, code, displayName FROM suppliers WHERE tenantId=1 AND status='aktif' ORDER BY code ASC")->fetchAll();
+    $items = db()->query("SELECT id, sku, name, unit FROM inventory_items WHERE tenantId=1 ORDER BY sku ASC")->fetchAll();
+    admin_render('pembelian-form.php', ['suppliers' => $suppliers, 'items' => $items, 'title' => 'PO Baru Bergaris']);
+    exit;
+}
+
+if (preg_match('~^/pembelian/(\d+)/gr$~', $route, $__m) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $poId = (int)$__m[1];
+    $qtyByLine = [];
+    foreach ((array)($_POST['grqty'] ?? []) as $lineId => $qty) {
+        $qtyByLine[(int)$lineId] = (string)$qty;
+    }
+    $res = po_gr_create($poId, $qtyByLine, (string)($_POST['receivedAt'] ?? date('Y-m-d')), (string)($_POST['note'] ?? ''));
+    header('Location: ' . admin_url('/pembelian/' . $poId . ($res === true ? '?msg=gr_ok' : '?msg=' . rawurlencode((string)$res))));
+    exit;
+}
+
+if (preg_match('~^/pembelian/(\d+)/invoice$~', $route, $__m) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $poId = (int)$__m[1];
+    $lines = [];
+    $descs = (array)($_POST['desc'] ?? []);
+    $qtys  = (array)($_POST['qty'] ?? []);
+    $amts  = (array)($_POST['amount'] ?? []);
+    $n = max(count($descs), count($qtys), count($amts));
+    for ($i = 0; $i < $n; $i++) {
+        $lines[] = ['description' => (string)($descs[$i] ?? ''), 'qty' => (string)($qtys[$i] ?? ''), 'amount' => (string)($amts[$i] ?? '')];
+    }
+    $res = po_invoice_create($poId, (string)($_POST['number'] ?? ''), (string)($_POST['invoiceDate'] ?? date('Y-m-d')), $lines, (string)($_POST['note'] ?? ''));
+    header('Location: ' . admin_url('/pembelian/' . $poId . ($res === true ? '?msg=inv_ok' : '?msg=' . rawurlencode((string)$res))));
+    exit;
+}
+
+if ($route === '/pembelian/invoice/match' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $invId = (int)($_POST['invoiceId'] ?? 0);
+    $inv = supplier_invoice_by_id($invId);
+    $res = three_way_match($invId);
+    $back = '/pembelian';
+    if ($inv) {
+        $back = '/pembelian/' . (int)$inv['supplierOrderId'] . ($res === true || is_array($res) ? '?msg=match_ok' : '?msg=' . rawurlencode((string)$res));
+    }
+    header('Location: ' . admin_url($back));
+    exit;
+}
+
+if ($route === '/pembelian/invoice/pay' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $invId = (int)($_POST['invoiceId'] ?? 0);
+    $inv = supplier_invoice_by_id($invId);
+    $amount = (int)round((float)str_replace(['.', ','], '', (string)($_POST['amount'] ?? '0')));
+    $res = supplier_payment_create($invId, $amount, (string)($_POST['method'] ?? 'transfer_bca'), (string)($_POST['paidAt'] ?? date('Y-m-d')), (string)($_POST['note'] ?? ''));
+    $back = '/pembelian';
+    if ($inv) {
+        $back = '/pembelian/' . (int)$inv['supplierOrderId'] . ($res === true ? '?msg=pay_ok' : '?msg=' . rawurlencode((string)$res));
+    }
+    header('Location: ' . admin_url($back));
+    exit;
+}
+
+if (preg_match('~^/pembelian/(\d+)$~', $route, $__m) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $poId = (int)$__m[1];
+    $po = po_by_id($poId);
+    if (!$po) {
+        header('Location: ' . admin_url('/pembelian'));
+        exit;
+    }
+    $lines = po_lines($poId);
+    $grQty = gr_qty_by_order_line($poId);
+    admin_render('pembelian-detail.php', [
+        'po' => $po, 'lines' => $lines, 'grQty' => $grQty,
+        'grs' => po_grs($poId), 'invoices' => po_invoices($poId),
+        'msg' => isset($_GET['msg']) ? (string)$_GET['msg'] : null,
+        'title' => 'Detail PO ' . $po['number'],
+    ]);
+    exit;
+}
+
+if ($route === '/pembelian') {
+    $f = ['status' => (string)($_GET['status'] ?? ''), 'q' => trim((string)($_GET['q'] ?? ''))];
+    $stats = procurement_dashboard_stats();
+    admin_render('pembelian.php', [
+        'data' => po_admin($f, pg()), 'f' => $f, 'stats' => $stats,
+        'msg' => isset($_GET['msg']) ? (string)$_GET['msg'] : null,
+        'title' => 'Pembelian & Supplier',
+    ]);
+    exit;
+}
+
+/* ═══════════ GUDANG & INVENTORI (Batch 5) ═══════════ */
+
+if ($route === '/gudang/warehouse/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $res = warehouse_save((int)($_POST['id'] ?? 0), (string)($_POST['code'] ?? ''), (string)($_POST['name'] ?? ''), isset($_POST['active']));
+    header('Location: ' . admin_url('/gudang' . ($res === true ? '?msg=wh_ok' : '?msg=' . rawurlencode((string)$res))));
+    exit;
+}
+
+if ($route === '/gudang/mutasi' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $itemId = (int)($_POST['itemId'] ?? 0);
+    $kind = (string)($_POST['kind'] ?? 'KELUAR');
+    $qty = (int)round((float)str_replace(['.', ','], '', (string)($_POST['qty'] ?? '0')));
+    $whId = (int)($_POST['warehouseId'] ?? 0) ?: null;
+    $note = (string)($_POST['note'] ?? '');
+    // Mutasi antar gudang: satu tombol → dua jejak (KELUAR dari gudang asal, MASUK ke gudang tujuan)
+    if ($kind === 'MUTASI') {
+        $whTo = (int)($_POST['warehouseTo'] ?? 0);
+        $whFrom = $whId;
+        if (!$whFrom || !$whTo || $whFrom === $whTo) {
+            header('Location: ' . admin_url('/gudang?msg=' . rawurlencode('Mutasi antar gudang butuh gudang asal dan tujuan yang berbeda.')));
+            exit;
+        }
+        $inv = db()->prepare('SELECT qtyOnHand FROM inventory_items WHERE id=? LIMIT 1');
+        $inv->execute([$itemId]);
+        $balance = (int)($inv->fetch()['qtyOnHand'] ?? 0);
+        if ($qty > $balance) {
+            header('Location: ' . admin_url('/gudang?msg=' . rawurlencode('Stok tidak cukup untuk mutasi.')));
+            exit;
+        }
+        $ref = 'TRF-' . date('ymdHis');
+        $r1 = stock_move($itemId, 'MUTASI_KELUAR', $qty, $whFrom, 'Mutasi keluar → ' . $note, 'TRANSFER', $ref);
+        if ($r1 !== true) {
+            header('Location: ' . admin_url('/gudang?msg=' . rawurlencode((string)$r1)));
+            exit;
+        }
+        $r2 = stock_move($itemId, 'MUTASI_MASUK', $qty, $whTo, 'Mutasi masuk — ' . $note, 'TRANSFER', $ref);
+        audit('STOCK_TRANSFER', 'StockMovement', $itemId, 'Mutasi ' . $qty . ' pcs gudang#' . $whFrom . ' → gudang#' . $whTo . ' (ref ' . $ref . ')' . ($r2 === true ? '' : ' — MASUK gagal: ' . (string)$r2));
+        header('Location: ' . admin_url('/gudang?msg=' . rawurlencode($r2 === true ? 'Mutasi tercatat dua sisi dengan ref ' . $ref : (string)$r2)));
+        exit;
+    }
+    $res = stock_move($itemId, $kind, $qty, $whId, $note);
+    audit('STOCK_MOVE', 'StockMovement', $itemId, $kind . ' ' . $qty . ' pcs' . ($res === true ? ' — ' . mb_substr($note, 0, 80) : ' — GAGAL: ' . (string)$res));
+    header('Location: ' . admin_url('/gudang' . ($res === true ? '?msg=mv_ok' : '?msg=' . rawurlencode((string)$res))));
+    exit;
+}
+
+if (preg_match('~^/gudang/opname/(\d+)$~', $route, $__m) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $opn = stock_opname_by_id((int)$__m[1]);
+    if (!$opn) {
+        header('Location: ' . admin_url('/gudang/opname'));
+        exit;
+    }
+    $lines = stock_opname_lines_of((int)$opn['id']);
+    admin_render('opname-detail.php', ['opn' => $opn, 'lines' => $lines, 'title' => 'Opname ' . $opn['number']]);
+    exit;
+}
+
+if ($route === '/gudang/opname/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $counted = [];
+    foreach ((array)($_POST['counted'] ?? []) as $itemId => $qty) {
+        $counted[(int)$itemId] = (string)$qty;
+    }
+    $res = stock_opname_create((int)($_POST['warehouseId'] ?? 0), $counted, (string)($_POST['note'] ?? ''));
+    header('Location: ' . admin_url('/gudang/opname' . ($res === true ? '?msg=ok' : '?msg=' . rawurlencode((string)$res))));
+    exit;
+}
+
+if ($route === '/gudang/opname') {
+    $data = stock_opnames_admin([], pg());
+    admin_render('opname.php', [
+        'data' => $data,
+        'warehouses' => warehouses_all(true),
+        'items' => db()->query("SELECT id, sku, name, unit, qtyOnHand FROM inventory_items WHERE tenantId=1 ORDER BY sku ASC")->fetchAll(),
+        'msg' => isset($_GET['msg']) ? (string)$_GET['msg'] : null,
+        'title' => 'Stock Opname',
+    ]);
+    exit;
+}
+
+if ($route === '/gudang') {
+    $f = ['q' => trim((string)($_GET['q'] ?? '')), 'low' => isset($_GET['low'])];
+    $stats = procurement_dashboard_stats();
+    $itemId = (int)($_GET['item'] ?? 0);
+    admin_render('gudang.php', [
+        'data' => inventory_admin($f, pg()), 'f' => $f, 'stats' => $stats,
+        'warehouses' => warehouses_all(),
+        'movements' => stock_movements_admin(50),
+        'itemMoves' => $itemId > 0 ? stock_movements_of($itemId, 20) : [],
+        'itemId' => $itemId,
+        'msg' => isset($_GET['msg']) ? (string)$_GET['msg'] : null,
+        'title' => 'Gudang & Inventori',
     ]);
     exit;
 }

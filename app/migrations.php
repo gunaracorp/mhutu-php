@@ -178,6 +178,98 @@ function migrations_list(): array
                 return 'kolom approval L1 (' . $n . ' perubahan) + struktur downline demo level 2';
             },
         ],
+        [
+            'mid'  => '0006_batch5_vault_procmatch',
+            'note' => 'Batch 5 vault + 3-way match + gudang: sinkron schema + Gudang Jeddah + PO bergaris demo lengkap (GR + faktur cocok)',
+            'run'  => function (): string {
+                $pdo = db();
+                install_schema(); // semua tabel Batch 5 sudah ada sejak baseline — cukup sinkron
+                $n = 0;
+                $now = date('Y-m-d H:i:s');
+                // Gudang kedua (Jeddah) bila hanya ada satu gudang
+                $nw = (int)$pdo->query('SELECT COUNT(*) c FROM warehouses')->fetch()['c'];
+                if ($nw <= 1) {
+                    insert_ignore('warehouses', ['tenantId' => 1, 'code' => 'GDG-JED', 'name' => 'Gudang Jeddah', 'active' => 1, 'createdAt' => $now]);
+                    $n++;
+                }
+                // PO bergaris demo lengkap (PO → GR → faktur cocok) bila belum ada garis PO sama sekali
+                $nl = (int)$pdo->query('SELECT COUNT(*) c FROM supplier_order_lines')->fetch()['c'];
+                if ($nl === 0) {
+                    $sid = (int)($pdo->query("SELECT id FROM suppliers WHERE code='SUP-005'")->fetch()['id'] ?? 0);
+                    $kit = (int)($pdo->query("SELECT id FROM inventory_items WHERE sku='KIT-UMRAH-STD'")->fetch()['id'] ?? 0);
+                    $kop = (int)($pdo->query("SELECT id FROM inventory_items WHERE sku='KOPER-32IN'")->fetch()['id'] ?? 0);
+                    $gjkt = (int)($pdo->query("SELECT id FROM warehouses WHERE code='GDG-JKT'")->fetch()['id'] ?? 0);
+                    if ($sid > 0 && $kit > 0 && $kop > 0) {
+                        // PO IDR 14.000.000: kit 50 × 150rb + koper 10 × 650rb
+                        insert_ignore('supplier_orders', [
+                            'publicId' => 'po_seed_b5', 'tenantId' => 1, 'supplierId' => $sid, 'departureId' => null,
+                            'number' => 'PO-2026-0003', 'serviceDesc' => 'Kit & koper jamaah kloter demo (PO bergaris 3-way match)',
+                            'currency' => 'IDR', 'amount' => 14000000, 'rateToIdr' => 1, 'status' => 'fulfilled',
+                            'promisedAt' => null, 'fulfilledAt' => $now, 'evidenceNote' => 'Demo Batch 5 — PO bergaris dengan GR penuh dan faktur yang cocok',
+                            'createdAt' => $now, 'updatedAt' => $now,
+                        ]);
+                        $oid = (int)($pdo->query("SELECT id FROM supplier_orders WHERE tenantId=1 AND number='PO-2026-0003'")->fetch()['id'] ?? 0);
+                        if ($oid > 0) {
+                            insert_ignore('supplier_order_lines', ['orderId' => $oid, 'description' => 'Kit Umrah Standar', 'qty' => 50, 'unitPriceAmount' => 150000, 'inventoryItemId' => $kit]);
+                            insert_ignore('supplier_order_lines', ['orderId' => $oid, 'description' => 'Koper 32 inci', 'qty' => 10, 'unitPriceAmount' => 650000, 'inventoryItemId' => $kop]);
+                            $l1 = (int)($pdo->query('SELECT id FROM supplier_order_lines WHERE orderId=' . $oid . ' AND description=\'Kit Umrah Standar\'')->fetch()['id'] ?? 0);
+                            $l2 = (int)($pdo->query('SELECT id FROM supplier_order_lines WHERE orderId=' . $oid . ' AND description=\'Koper 32 inci\'')->fetch()['id'] ?? 0);
+                            // GR penuh
+                            insert_ignore('goods_receipts', [
+                                'publicId' => 'gr_seed_b5', 'tenantId' => 1, 'supplierOrderId' => $oid,
+                                'number' => 'GR-2026-0001', 'receivedAt' => date('Y-m-d'), 'status' => 'selesai',
+                                'note' => 'Demo Batch 5 — seluruh garis diterima lengkap',
+                                'createdByName' => 'migrasi 0006', 'createdAt' => $now,
+                            ]);
+                            $gid = (int)($pdo->query("SELECT id FROM goods_receipts WHERE tenantId=1 AND number='GR-2026-0001'")->fetch()['id'] ?? 0);
+                            if ($gid > 0) {
+                                insert_ignore('goods_receipt_lines', ['goodsReceiptId' => $gid, 'orderLineId' => $l1, 'description' => 'Kit Umrah Standar', 'qty' => 50, 'inventoryItemId' => $kit]);
+                                insert_ignore('goods_receipt_lines', ['goodsReceiptId' => $gid, 'orderLineId' => $l2, 'description' => 'Koper 32 inci', 'qty' => 10, 'inventoryItemId' => $kop]);
+                                // stok MASUK + update saldo (dipanggil hanya bila belum ada movement GR-2026-0001)
+                                $mv = (int)$pdo->query("SELECT COUNT(*) c FROM stock_movements WHERE refType='GR' AND refId='GR-2026-0001'")->fetch()['c'];
+                                if ($mv === 0) {
+                                    $stm = $pdo->prepare('INSERT INTO stock_movements (tenantId, itemId, kind, qty, balanceAfter, warehouseId, refType, refId, note, actorName, occurredAt) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+                                    foreach ([[$kit, 50, 'Kit Umrah Standar'], [$kop, 10, 'Koper 32 inci']] as [$iid, $qty, $nm]) {
+                                        $cur = (int)$pdo->query('SELECT qtyOnHand FROM inventory_items WHERE id=' . $iid)->fetch()['qtyOnHand'];
+                                        $after = $cur + $qty;
+                                        $stm->execute([1, $iid, 'MASUK', $qty, $after, $gjkt ?: null, 'GR', 'GR-2026-0001', 'GR ' . $nm . ' — migrasi 0006', 'migrasi 0006', $now]);
+                                        $pdo->prepare('UPDATE inventory_items SET qtyOnHand=?, updatedAt=? WHERE id=?')->execute([$after, $now, $iid]);
+                                    }
+                                }
+                            }
+                            // Faktur supplier cocok (harga satuan sama dengan PO)
+                            $detail = [
+                                'checkedAt' => $now,
+                                'poNumber'  => 'PO-2026-0003',
+                                'grCount'   => 1,
+                                'verdict'   => 'cocok',
+                                'lines'     => [
+                                    ['uraian' => 'Kit Umrah Standar', 'fakturQty' => 50, 'fakturJumlah' => 7500000, 'poQty' => 50, 'hargaPo' => 7500000, 'diterima' => 50, 'status' => 'cocok', 'alasan' => 'Qty faktur ≤ qty PO, harga satuan ≤ PO, barang diterima lengkap.'],
+                                    ['uraian' => 'Koper 32 inci', 'fakturQty' => 10, 'fakturJumlah' => 6500000, 'poQty' => 10, 'hargaPo' => 6500000, 'diterima' => 10, 'status' => 'cocok', 'alasan' => 'Qty faktur ≤ qty PO, harga satuan ≤ PO, barang diterima lengkap.'],
+                                ],
+                                'totals' => ['faktur' => 14000000, 'po' => 14000000, 'diterima' => 60],
+                            ];
+                            insert_ignore('supplier_invoices', [
+                                'publicId' => 'sinv_seed_b5', 'tenantId' => 1, 'supplierId' => $sid, 'supplierOrderId' => $oid,
+                                'number' => 'SINV-2026-0001', 'invoiceDate' => date('Y-m-d'), 'dueDate' => null,
+                                'currency' => 'IDR', 'amount' => 14000000, 'paidAmount' => 0, 'status' => 'tercatat',
+                                'matchStatus' => 'cocok',
+                                'matchDetail' => json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                                'note' => 'Demo Batch 5 — faktur cocok tiga bukti; siap dibayar dari halaman PO',
+                                'createdAt' => $now, 'updatedAt' => $now,
+                            ]);
+                            $iid2 = (int)($pdo->query("SELECT id FROM supplier_invoices WHERE tenantId=1 AND number='SINV-2026-0001'")->fetch()['id'] ?? 0);
+                            if ($iid2 > 0) {
+                                insert_ignore('supplier_invoice_lines', ['supplierInvoiceId' => $iid2, 'description' => 'Kit Umrah Standar', 'qty' => 50, 'amount' => 7500000]);
+                                insert_ignore('supplier_invoice_lines', ['supplierInvoiceId' => $iid2, 'description' => 'Koper 32 inci', 'qty' => 10, 'amount' => 6500000]);
+                            }
+                            $n++;
+                        }
+                    }
+                }
+                return 'sinkron schema + Gudang Jeddah +' . ($n > 1 ? ' PO bergaris demo lengkap (PO-2026-0003 + GR + SINV cocok)' : 'tanpa PO baru (sudah ada)');
+            },
+        ],
     ];
 }
 

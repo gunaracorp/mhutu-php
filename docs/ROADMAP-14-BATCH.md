@@ -71,11 +71,24 @@ Legenda status: **DONE** · 🔄 berjalan · ⏳ terjadwal
 - [x] Uji end-to-end SQLite + PHP 8.2: Batch 4 = 47 PASS / 0 FAIL; regresi
       berurutan B1 29 + B2 50 + B3 38 — total 164 asersi
 
-## Batch 5 — Vault & Supplier 3-Way Match (3 minggu) ⏳
-- [ ] Upload dokumen jamaah → hash SHA-256 + blokir tipe berbahaya (vault_files)
-- [ ] PO bergaris (supplier_order_lines) + Goods Receipt + Faktur Supplier
+## Batch 5 — Vault & Supplier 3-Way Match (3 minggu) ✅ v3.1.0 — AMANAH BERBUKTI
+- [x] Upload dokumen jamaah → hash SHA-256 + blokir tipe berbahaya (vault_files)
+      → `/admin/vault`: 38 ekstensi dilarang + daftar putih 18 ekstensi + MIME finfo,
+      hash = identitas berkas, verifikasi ulang setiap unduhan (INTEGRITAS GAGAL =
+      diblokir + audit VAULT_HASH_MISMATCH), verifikasi staf 3 status, hapus aman
+      (berkas fisik hanya hilang bila hash tak dipakai baris lain)
+- [x] PO bergaris (supplier_order_lines) + Goods Receipt + Faktur Supplier
       + Pembayaran → status 3-way match explainable (matchDetail)
-- [ ] Mutasi antar gudang + stock opname (warehouses, stock_movements, stock_opnames)
+      → `/admin/pembelian`: nilai PO = Σ qty×harga dihitung sistem; guard
+      over-receipt; mesin match per garis (cocok/parsial/selisih + alasan yang
+      bisa dibaca); faktur SELISIH diblokir dari pembayaran; bayar = jurnal
+      otomatis AUTO_SUPPLIER_PAY (2-2100 debit, 1-1200/1-1100 credit)
+- [x] Mutasi antar gudang + stock opname (warehouses, stock_movements, stock_opnames)
+      → `/admin/gudang` + `/admin/gudang/opname`: satu pintu mutasi MASUK/KELUAR/
+      MUTASI (2 jejak 1 referensi TRANSFER)/PENYESUAIAN; stok tak pernah minus;
+      balanceAfter tiap baris; opname → selisih otomatis jadi PENYESUAIAN berjejak
+
+> Uji: `tests/test-batch5-e2e.sh` — 55 asersi end-to-end (vault + match + gudang + audit).
 
 ## Batch 6 — Portal Jamaah OTP (1 minggu) ⏳
 - [ ] Login OTP WhatsApp/email (portal_otps, codeHash + expiry + attempts)

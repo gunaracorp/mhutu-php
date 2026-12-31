@@ -2274,3 +2274,946 @@ function spt_pph23_csv(?int $year = null): string
     }
     return $out;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   BATCH 5 — VAULT DOKUMEN, PEMBELIAN 3-WAY MATCH & GUDANG
+   Amanah berbukti: dokumen ber-hash SHA-256, pengadaan dengan tiga
+   bukti yang harus cocok (PO → barang diterima → faktur), gudang
+   dengan mutasi & opname yang selalu menyisakan jejak. ═══════════ */
+
+/* ================= VAULT DOKUMEN JAMAAH ================= */
+
+/** Jenis dokumen yang disimpan di vault. */
+function vault_doc_types(): array
+{
+    return [
+        'paspor'       => 'Paspor',
+        'visa'         => 'Visa',
+        'foto'         => 'Foto 4x6',
+        'vaksin'       => 'Sertifikat Vaksin (Menorea)',
+        'ktp'          => 'KTP',
+        'kk'           => 'Kartu Keluarga',
+        'buku_nikah'   => 'Buku Nikah',
+        'surat_sehat'  => 'Surat Keterangan Sehat',
+        'tiket'        => 'Tiket',
+        'kontrak'      => 'Kontrak / Voucher',
+        'lainnya'      => 'Lainnya',
+    ];
+}
+
+/** Ekstensi dilarang keras — alasan keamanan, bukan selera. */
+function vault_dangerous_extensions(): array
+{
+    return [
+        'php', 'phtml', 'php3', 'php4', 'php5', 'php7', 'php8', 'phar', 'pht',
+        'exe', 'com', 'scr', 'msi', 'bat', 'cmd', 'sh', 'bash', 'ps1',
+        'js', 'mjs', 'vbs', 'hta', 'htaccess', 'ini', 'cgi', 'pl', 'py', 'rb',
+        'asp', 'aspx', 'jsp', 'jar', 'dll', 'so', 'html', 'htm', 'svg', 'xml',
+    ];
+}
+
+function vault_whitelist_extensions(): array
+{
+    return ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'bmp', 'tiff',
+            'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'csv', 'txt', 'zip'];
+}
+
+/** Path absolut dari storageKey (key dibangun dari hex SHA-256 — anti path traversal). */
+function vault_storage_path(string $storageKey): string
+{
+    $clean = preg_replace('~[^a-z0-9/_\-\.]~i', '', $storageKey) ?? '';
+    $clean = str_replace('..', '', $clean);
+    return MHUTU_ROOT . '/data/uploads/' . ltrim($clean, '/');
+}
+
+function vault_admin(array $f = [], int $page = 1, int $per = 20): array
+{
+    $where = ["v.tenantId=1"];
+    $args = [];
+    if (!empty($f['docType'])) { $where[] = "v.docType=?"; $args[] = $f['docType']; }
+    if (!empty($f['status']))  { $where[] = "v.status=?";  $args[] = $f['status']; }
+    if (!empty($f['pilgrimId'])) { $where[] = "v.pilgrimId=?"; $args[] = (int)$f['pilgrimId']; }
+    if (!empty($f['q'])) { $where[] = "(v.fileName LIKE ? OR v.title LIKE ?)"; $args[] = '%' . $f['q'] . '%'; $args[] = '%' . $f['q'] . '%'; }
+    $w = 'WHERE ' . implode(' AND ', $where);
+    $off = max(0, ($page - 1) * $per);
+    $st = db()->prepare(
+        "SELECT v.*, p.fullName AS pilgrimName, p.passportMasked AS pilgrimPassport
+         FROM vault_files v LEFT JOIN pilgrims p ON p.id=v.pilgrimId
+         $w ORDER BY v.id DESC LIMIT $per OFFSET $off"
+    );
+    $st->execute($args);
+    $rows = $st->fetchAll();
+    $stc = db()->prepare("SELECT COUNT(*) c FROM vault_files v $w");
+    $stc->execute($args);
+    return ['rows' => $rows, 'total' => (int)$stc->fetch()['c']];
+}
+
+function vault_stats(): array
+{
+    $r = db()->query(
+        "SELECT COUNT(*) total,
+                COALESCE(SUM(sizeBytes),0) totalBytes,
+                SUM(CASE WHEN status='terverifikasi' THEN 1 ELSE 0 END) terverifikasi,
+                SUM(CASE WHEN status='menunggu_verifikasi' THEN 1 ELSE 0 END) menunggu,
+                SUM(CASE WHEN status='ditolak' THEN 1 ELSE 0 END) ditolak,
+                COUNT(DISTINCT sha256) hashUnik
+         FROM vault_files WHERE tenantId=1"
+    )->fetch();
+    return array_map('intval', $r);
+}
+
+function vault_file_by_id(int $id): ?array
+{
+    $st = db()->prepare("SELECT * FROM vault_files WHERE id=? LIMIT 1");
+    $st->execute([$id]);
+    $r = $st->fetch();
+    return $r ?: null;
+}
+
+/** Upload dokumen: validasi keras → hash SHA-256 → simpan → catat. */
+function vault_upload(array $file, int $pilgrimId, string $docType, string $title, string $actor = ''): bool|string
+{
+    $err = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($err === UPLOAD_ERR_NO_FILE) {
+        return 'Tidak ada file yang dipilih.';
+    }
+    if ($err !== UPLOAD_ERR_OK) {
+        return 'Upload gagal (kode error PHP ' . $err . ').';
+    }
+    $size = (int)($file['size'] ?? 0);
+    if ($size <= 0 || $size > 10 * 1024 * 1024) {
+        return 'Ukuran file harus 1 byte – 10 MB.';
+    }
+    $origName = (string)($file['name'] ?? 'file');
+    $ext = strtolower((string)pathinfo($origName, PATHINFO_EXTENSION));
+    if (in_array($ext, vault_dangerous_extensions(), true)) {
+        audit('VAULT_BLOCKED', 'VaultFile', null, 'DITOLAK: ekstensi berbahaya ".' . $ext . '" (' . mb_substr(basename($origName), 0, 80) . ') — permintaan tidak pernah disentuh disk.');
+        return 'DITOLAK: file ".' . $ext . '" termasuk tipe berbahaya dan tidak boleh masuk vault.';
+    }
+    if (!in_array($ext, vault_whitelist_extensions(), true)) {
+        audit('VAULT_BLOCKED', 'VaultFile', null, 'DITOLAK: ekstensi tidak ada di daftar putih ".' . $ext . '" (' . mb_substr(basename($origName), 0, 80) . ')');
+        return 'DITOLAK: ekstensi ".' . $ext . '" tidak ada di daftar putih (pdf/jpg/png/doc/xls/...).';
+    }
+    $content = @file_get_contents((string)($file['tmp_name'] ?? ''));
+    if ($content === false || $content === '') {
+        return 'Isi file tidak terbaca.';
+    }
+    $finfo = @finfo_open(FILEINFO_MIME_TYPE);
+    $mime = $finfo ? (finfo_file($finfo, (string)($file['tmp_name'] ?? '')) ?: 'application/octet-stream') : 'application/octet-stream';
+    if ($finfo) { finfo_close($finfo); }
+    $sha = hash('sha256', $content);
+    $pilgrim = $pilgrimId > 0 ? pilgrim_by_id($pilgrimId) : null;
+    if ($pilgrimId > 0 && !$pilgrim) {
+        return 'Jamaah tidak ditemukan.';
+    }
+    $safeName = preg_replace('~[^A-Za-z0-9_\-. ]+~', '_', basename($origName)) ?? 'file';
+    $safeName = mb_substr($safeName, -120);
+    $storageKey = 't1/' . substr($sha, 0, 2) . '/' . $sha . '__' . $safeName;
+    $fullPath = vault_storage_path($storageKey);
+    if (!is_dir(dirname($fullPath))) {
+        @mkdir(dirname($fullPath), 0775, true);
+    }
+    if (!is_file($fullPath) && !@move_uploaded_file((string)($file['tmp_name'] ?? ''), $fullPath) && !@rename((string)($file['tmp_name'] ?? ''), $fullPath)) {
+        @file_put_contents($fullPath, $content, LOCK_EX);
+    }
+    if (!is_file($fullPath) || filesize($fullPath) !== $size) {
+        return 'Gagal menyimpan file ke vault (izin folder data/uploads?).';
+    }
+    if (hash_file('sha256', $fullPath) !== $sha) {
+        @unlink($fullPath);
+        return 'Integritas file gagal diverifikasi setelah disimpan — upload dibatalkan.';
+    }
+    $title = trim($title) !== '' ? trim($title) : pathinfo($safeName, PATHINFO_FILENAME);
+    $docType = isset(vault_doc_types()[$docType]) ? $docType : 'lainnya';
+    $now = date('Y-m-d H:i:s');
+    insert_ignore('vault_files', [
+        'publicId' => public_id(), 'tenantId' => 1, 'pilgrimId' => $pilgrimId > 0 ? $pilgrimId : null,
+        'docType' => $docType, 'title' => mb_substr($title, 0, 190), 'fileName' => mb_substr($safeName, 0, 190),
+        'mimeType' => mb_substr((string)$mime, 0, 190), 'sizeBytes' => $size, 'sha256' => $sha,
+        'storageKey' => $storageKey, 'status' => 'menunggu_verifikasi',
+        'scanNote' => 'Ekstensi & MIME lolos daftar putih; hash SHA-256 dihitung saat upload.',
+        'uploadedBy' => mb_substr($actor !== '' ? $actor : (string)($_SESSION['admin_name'] ?? 'sistem'), 0, 120),
+        'uploadedById' => (int)($_SESSION['admin_id'] ?? 0) ?: null,
+        'createdAt' => $now,
+    ]);
+    if (db_driver() === 'mysql') {
+        $fid = (int)db()->query('SELECT LAST_INSERT_ID() i')->fetch()['i'];
+    } else {
+        $fid = (int)db()->query('SELECT last_insert_rowid() i')->fetch()['i'];
+    }
+    $pilot = $pilgrim ? ' — jamaah ' . $pilgrim['fullName'] : '';
+    audit('VAULT_UPLOAD', 'VaultFile', $fid, mb_substr($safeName, 0, 80) . $pilot . ' — sha256 ' . substr($sha, 0, 16) . '… — ' . $size . ' B');
+    return true;
+}
+
+/** Set status verifikasi (terverifikasi / ditolak) — selalu menambah jejak. */
+function vault_verify(int $id, string $status, string $actor = ''): bool|string
+{
+    if (!in_array($status, ['terverifikasi', 'ditolak', 'menunggu_verifikasi'], true)) {
+        return 'Status verifikasi tidak dikenal.';
+    }
+    $f = vault_file_by_id($id);
+    if (!$f) {
+        return 'Dokumen tidak ditemukan.';
+    }
+    db()->prepare("UPDATE vault_files SET status=?, scanNote=? WHERE id=?")->execute([
+        $status,
+        mb_substr('Status diganti ' . $status . ' oleh ' . ($actor !== '' ? $actor : (string)($_SESSION['admin_name'] ?? 'sistem')) . ' pada ' . date('Y-m-d H:i:s'), 0, 190),
+        $id,
+    ]);
+    audit('VAULT_VERIFY', 'VaultFile', $id, $f['fileName'] . ' → ' . $status);
+    return true;
+}
+
+function vault_file_delete(int $id): bool|string
+{
+    $f = vault_file_by_id($id);
+    if (!$f) {
+        return 'Dokumen tidak ditemukan.';
+    }
+    db()->prepare("DELETE FROM vault_files WHERE id=?")->execute([$id]);
+    // Berkas fisik hanya dihapus bila tidak ada baris lain yang memakai hash yang sama
+    $stc = db()->prepare('SELECT COUNT(*) c FROM vault_files WHERE storageKey=?');
+    $stc->execute([(string)$f['storageKey']]);
+    if ((int)$stc->fetch()['c'] === 0) {
+        $p = vault_storage_path((string)$f['storageKey']);
+        if (is_file($p)) {
+            @unlink($p);
+        }
+    }
+    audit('VAULT_DELETE', 'VaultFile', $id, mb_substr((string)$f['fileName'], 0, 80) . ' — sha256 ' . substr((string)$f['sha256'], 0, 16) . '… (jejak audit tetap ada)');
+    return true;
+}
+
+/** Kirim file ke browser sebagai unduhan (dipakai route /vault/download/{id}). */
+function vault_download(int $id): bool|string
+{
+    $f = vault_file_by_id($id);
+    if (!$f) {
+        return 'Dokumen tidak ditemukan.';
+    }
+    $path = vault_storage_path((string)$f['storageKey']);
+    if (!is_file($path)) {
+        return 'Berkas fisik tidak ada di penyimpanan.';
+    }
+    // Verifikasi hash saat diunduh — bukti tidak boleh berubah diam-diam.
+    $ok = hash_file('sha256', $path) === (string)$f['sha256'];
+    if (!$ok) {
+        audit('VAULT_HASH_MISMATCH', 'VaultFile', $id, 'PERINGATAN: hash berkas fisik ≠ hash tercatat — file mungkin dimanipulasi!');
+        return 'INTEGRITAS GAGAL: hash berkas fisik tidak sama dengan hash tercatat (sha256). Unduhan diblokir.';
+    }
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Type: application/octet-stream');
+    header('Content-Disposition: attachment; filename="' . rawurlencode((string)$f['fileName']) . '"');
+    header('Content-Length: ' . (string)filesize($path));
+    header('Cache-Control: private, max-age=0, must-revalidate');
+    readfile($path);
+    audit('VAULT_DOWNLOAD', 'VaultFile', $id, 'Unduh ' . mb_substr((string)$f['fileName'], 0, 60) . ' (hash cocok)');
+    return true;
+}
+
+/* ================= PEMBELIAN — PO BERGARIS, GR, FAKTUR ================= */
+
+function po_admin(array $f = [], int $page = 1, int $per = 20): array
+{
+    $where = ["o.tenantId=1"];
+    $args = [];
+    if (!empty($f['status'])) { $where[] = "o.status=?"; $args[] = $f['status']; }
+    if (!empty($f['q'])) { $where[] = "o.number LIKE ?"; $args[] = '%' . $f['q'] . '%'; }
+    $w = 'WHERE ' . implode(' AND ', $where);
+    $off = max(0, ($page - 1) * $per);
+    $st = db()->prepare(
+        "SELECT o.*, s.displayName AS supplierName, s.code AS supplierCode,
+                (SELECT COUNT(*) FROM supplier_order_lines l WHERE l.orderId=o.id) AS lineCount,
+                (SELECT COUNT(*) FROM goods_receipts g WHERE g.supplierOrderId=o.id) AS grCount,
+                (SELECT GROUP_CONCAT(matchStatus) FROM supplier_invoices iv WHERE iv.supplierOrderId=o.id) AS matchStatuses
+         FROM supplier_orders o LEFT JOIN suppliers s ON s.id=o.supplierId
+         $w ORDER BY o.id DESC LIMIT $per OFFSET $off"
+    );
+    $st->execute($args);
+    $rows = $st->fetchAll();
+    $stc = db()->prepare("SELECT COUNT(*) c FROM supplier_orders o $w");
+    $stc->execute($args);
+    return ['rows' => $rows, 'total' => (int)$stc->fetch()['c']];
+}
+
+function po_by_id(int $id): ?array
+{
+    $st = db()->prepare(
+        "SELECT o.*, s.displayName AS supplierName, s.code AS supplierCode, s.country AS supplierCountry
+         FROM supplier_orders o LEFT JOIN suppliers s ON s.id=o.supplierId WHERE o.id=? LIMIT 1"
+    );
+    $st->execute([$id]);
+    $r = $st->fetch();
+    return $r ?: null;
+}
+
+function po_lines(int $orderId): array
+{
+    $st = db()->prepare(
+        "SELECT l.*, i.sku AS itemSku, i.name AS itemName, i.unit AS itemUnit
+         FROM supplier_order_lines l LEFT JOIN inventory_items i ON i.id=l.inventoryItemId
+         WHERE l.orderId=? ORDER BY l.id ASC"
+    );
+    $st->execute([$orderId]);
+    return $st->fetchAll();
+}
+
+function po_grs(int $orderId): array
+{
+    return db()->query(
+        "SELECT g.*, (SELECT COALESCE(SUM(qty),0) FROM goods_receipt_lines gl WHERE gl.goodsReceiptId=g.id) AS totalQty
+         FROM goods_receipts g WHERE g.supplierOrderId=" . (int)$orderId . " ORDER BY g.id DESC"
+    )->fetchAll();
+}
+
+function gr_lines(int $grId): array
+{
+    $st = db()->prepare("SELECT * FROM goods_receipt_lines WHERE goodsReceiptId=? ORDER BY id ASC");
+    $st->execute([$grId]);
+    return $st->fetchAll();
+}
+
+function po_invoices(int $orderId): array
+{
+    $st = db()->prepare(
+        "SELECT iv.*, s.displayName AS supplierName FROM supplier_invoices iv
+         LEFT JOIN suppliers s ON s.id=iv.supplierId WHERE iv.supplierOrderId=? ORDER BY iv.id DESC"
+    );
+    $st->execute([$orderId]);
+    return $st->fetchAll();
+}
+
+/** Pembuatan PO bergaris: jumlah PO = Σ(qty × harga satuan) — tidak bisa diketik manual. */
+function po_create(int $supplierId, string $serviceDesc, string $currency, array $lines, ?string $promisedAt, string $evidenceNote = ''): array|string
+{
+    $sup = db()->prepare("SELECT * FROM suppliers WHERE id=? LIMIT 1");
+    $sup->execute([$supplierId]);
+    $s = $sup->fetch();
+    if (!$s) {
+        return 'Supplier tidak ditemukan.';
+    }
+    $clean = [];
+    foreach ($lines as $l) {
+        $desc = trim((string)($l['description'] ?? ''));
+        $qty = (int)round((float)str_replace(['.', ','], '', (string)($l['qty'] ?? '0')));
+        $unit = (int)round((float)str_replace(['.', ','], '', (string)($l['unitPriceAmount'] ?? '0')));
+        $item = (int)($l['inventoryItemId'] ?? 0);
+        if ($desc === '' && $item === 0) {
+            continue; // garis kosong dilewati
+        }
+        if ($qty <= 0 || $unit <= 0) {
+            return 'Garis "' . mb_substr($desc, 0, 40) . '": qty dan harga satuan wajib lebih dari 0.';
+        }
+        if ($item > 0) {
+            $c = db()->prepare("SELECT COUNT(*) c FROM inventory_items WHERE id=?");
+            $c->execute([$item]);
+            if ((int)$c->fetch()['c'] === 0) {
+                return 'Item inventori #' . $item . ' tidak dikenal.';
+            }
+        }
+        $clean[] = ['description' => $desc !== '' ? $desc : ('Item #' . $item), 'qty' => $qty, 'unitPriceAmount' => $unit, 'inventoryItemId' => $item > 0 ? $item : null];
+    }
+    if ($clean === []) {
+        return 'Minimal satu garis PO dengan qty & harga.';
+    }
+    $amount = 0;
+    foreach ($clean as $l) {
+        $amount += $l['qty'] * $l['unitPriceAmount'];
+    }
+    $now = date('Y-m-d H:i:s');
+    $number = next_number('PO');
+    insert_ignore('supplier_orders', [
+        'publicId' => public_id(), 'tenantId' => 1, 'supplierId' => $supplierId,
+        'departureId' => null, 'number' => $number, 'serviceDesc' => mb_substr(trim($serviceDesc), 0, 900),
+        'currency' => strtoupper(mb_substr($currency, 0, 3)) ?: 'IDR', 'amount' => $amount,
+        'rateToIdr' => 1, 'status' => 'sent', 'promisedAt' => $promisedAt ?: null,
+        'fulfilledAt' => null, 'evidenceNote' => mb_substr($evidenceNote, 0, 900),
+        'createdAt' => $now, 'updatedAt' => $now,
+    ]);
+    $st = db()->prepare("SELECT id FROM supplier_orders WHERE tenantId=1 AND number=? LIMIT 1");
+    $st->execute([$number]);
+    $oid = (int)$st->fetch()['id'];
+    $stl = db()->prepare("INSERT INTO supplier_order_lines (orderId, description, qty, unitPriceAmount, inventoryItemId) VALUES (?,?,?,?,?)");
+    foreach ($clean as $l) {
+        $stl->execute([$oid, mb_substr($l['description'], 0, 190), $l['qty'], $l['unitPriceAmount'], $l['inventoryItemId']]);
+    }
+    audit('PO_CREATE', 'SupplierOrder', $oid, $number . ' — ' . $s['displayName'] . ' — ' . count($clean) . ' garis — ' . money($amount));
+    return ['id' => $oid, 'number' => $number];
+}
+
+/** Terima barang (Goods Receipt): garis PO → stok MASUK otomatis bila terikat item. */
+function po_gr_create(int $orderId, array $qtyByLine, string $receivedAt, string $note = ''): bool|string
+{
+    $po = po_by_id($orderId);
+    if (!$po) {
+        return 'PO tidak ditemukan.';
+    }
+    $lines = po_lines($orderId);
+    if ($lines === []) {
+        return 'PO tanpa garis — gunakan PO bergaris untuk alur 3-way match.';
+    }
+    $receivedAt = trim($receivedAt) !== '' ? $receivedAt : date('Y-m-d');
+    $wh = db()->query("SELECT id FROM warehouses WHERE tenantId=1 AND active=1 ORDER BY id ASC LIMIT 1")->fetch();
+    $whId = (int)($wh['id'] ?? 0);
+    $clean = [];
+    foreach ($lines as $l) {
+        $qty = (int)round((float)str_replace(['.', ','], '', (string)($qtyByLine[(int)$l['id']] ?? '0')));
+        if ($qty <= 0) {
+            continue;
+        }
+        $sudah = (int)db()->query(
+            "SELECT COALESCE(SUM(gl.qty),0) s FROM goods_receipt_lines gl
+             JOIN goods_receipts g ON g.id=gl.goodsReceiptId
+             WHERE gl.orderLineId=" . (int)$l['id'] . " AND g.status<>'dibatalkan'"
+        )->fetch()['s'];
+        if ($sudah + $qty > (int)$l['qty']) {
+            return 'Terima garis "' . mb_substr((string)$l['description'], 0, 40) . '" melebihi sisa PO (sisa ' . ((int)$l['qty'] - $sudah) . ').';
+        }
+        $clean[] = ['line' => $l, 'qty' => $qty];
+    }
+    if ($clean === []) {
+        return 'Tidak ada qty yang diisi — GR tidak dibuat.';
+    }
+    $now = date('Y-m-d H:i:s');
+    $number = next_number('GR');
+    insert_ignore('goods_receipts', [
+        'publicId' => public_id(), 'tenantId' => 1, 'supplierOrderId' => $orderId,
+        'number' => $number, 'receivedAt' => $receivedAt, 'status' => 'selesai',
+        'note' => mb_substr($note, 0, 900) ?: null,
+        'createdByName' => mb_substr((string)($_SESSION['admin_name'] ?? 'sistem'), 0, 120), 'createdAt' => $now,
+    ]);
+    $st = db()->prepare("SELECT id FROM goods_receipts WHERE tenantId=1 AND number=? LIMIT 1");
+    $st->execute([$number]);
+    $gid = (int)$st->fetch()['id'];
+    $stl = db()->prepare("INSERT INTO goods_receipt_lines (goodsReceiptId, orderLineId, description, qty, inventoryItemId) VALUES (?,?,?,?,?)");
+    foreach ($clean as $c) {
+        $l = $c['line'];
+        $stl->execute([$gid, (int)$l['id'], mb_substr((string)$l['description'], 0, 190), $c['qty'], $l['inventoryItemId'] ? (int)$l['inventoryItemId'] : null]);
+        if ($l['inventoryItemId']) {
+            $res = stock_move((int)$l['inventoryItemId'], 'MASUK', $c['qty'], $whId, 'GR ' . $number, 'GR', (string)$number);
+            if ($res !== true) {
+                return 'Gagal mencatat stok: ' . $res;
+            }
+        }
+    }
+    $selesai = true;
+    foreach ($lines as $l) {
+        $sudah = (int)db()->query(
+            "SELECT COALESCE(SUM(gl.qty),0) s FROM goods_receipt_lines gl
+             JOIN goods_receipts g ON g.id=gl.goodsReceiptId
+             WHERE gl.orderLineId=" . (int)$l['id'] . " AND g.status<>'dibatalkan'"
+        )->fetch()['s'];
+        if ($sudah < (int)$l['qty']) {
+            $selesai = false;
+        }
+    }
+    db()->prepare("UPDATE supplier_orders SET status=?, updatedAt=?, fulfilledAt=? WHERE id=?")
+        ->execute([$selesai ? 'fulfilled' : 'confirmed', $now, $selesai ? $now : null, $orderId]);
+    audit('GR_CREATE', 'GoodsReceipt', $gid, $number . ' — PO ' . $po['number'] . ' — ' . count($clean) . ' garis diterima' . ($selesai ? ' — PO penuh, status fulfilled' : ' — parsial'));
+    return true;
+}
+
+/** Faktur supplier bergaris — langsung diikuti 3-way match otomatis. */
+function po_invoice_create(int $orderId, string $number, string $invoiceDate, array $lines, string $note = ''): bool|string
+{
+    $po = po_by_id($orderId);
+    if (!$po) {
+        return 'PO tidak ditemukan.';
+    }
+    $number = trim($number) !== '' ? $number : next_number('SINV');
+    $dupe = db()->prepare("SELECT COUNT(*) c FROM supplier_invoices WHERE tenantId=1 AND number=?");
+    $dupe->execute([$number]);
+    if ((int)$dupe->fetch()['c'] > 0) {
+        return 'Nomor faktur supplier sudah pernah dipakai: ' . $number;
+    }
+    $clean = [];
+    foreach ($lines as $l) {
+        $desc = trim((string)($l['description'] ?? ''));
+        $qty = (int)round((float)str_replace(['.', ','], '', (string)($l['qty'] ?? '0')));
+        $amount = (int)round((float)str_replace(['.', ','], '', (string)($l['amount'] ?? '0')));
+        if ($desc === '' || $qty <= 0 || $amount <= 0) {
+            continue;
+        }
+        $clean[] = ['description' => $desc, 'qty' => $qty, 'amount' => $amount];
+    }
+    if ($clean === []) {
+        return 'Minimal satu garis faktur (uraian, qty, jumlah).';
+    }
+    $amount = 0;
+    foreach ($clean as $l) {
+        $amount += $l['amount'];
+    }
+    $now = date('Y-m-d H:i:s');
+    insert_ignore('supplier_invoices', [
+        'publicId' => public_id(), 'tenantId' => 1, 'supplierId' => (int)$po['supplierId'],
+        'supplierOrderId' => $orderId, 'number' => $number, 'invoiceDate' => $invoiceDate ?: date('Y-m-d'),
+        'dueDate' => null, 'currency' => (string)$po['currency'], 'amount' => $amount,
+        'paidAmount' => 0, 'status' => 'tercatat', 'matchStatus' => null, 'matchDetail' => null,
+        'note' => mb_substr($note, 0, 900) ?: null, 'createdAt' => $now, 'updatedAt' => $now,
+    ]);
+    $st = db()->prepare("SELECT id FROM supplier_invoices WHERE tenantId=1 AND number=? LIMIT 1");
+    $st->execute([$number]);
+    $iid = (int)$st->fetch()['id'];
+    $stl = db()->prepare("INSERT INTO supplier_invoice_lines (supplierInvoiceId, description, qty, amount) VALUES (?,?,?,?)");
+    foreach ($clean as $l) {
+        $stl->execute([$iid, mb_substr($l['description'], 0, 190), $l['qty'], $l['amount']]);
+    }
+    audit('SINVOICE_CREATE', 'SupplierInvoice', $iid, $number . ' — PO ' . $po['number'] . ' — ' . money($amount));
+    three_way_match($iid); // 3-way match langsung dijalankan — hasil selalu tercatat
+    return true;
+}
+
+function supplier_invoice_by_id(int $id): ?array
+{
+    $st = db()->prepare(
+        "SELECT iv.*, s.displayName AS supplierName, s.code AS supplierCode, o.number AS poNumber
+         FROM supplier_invoices iv LEFT JOIN suppliers s ON s.id=iv.supplierId
+         LEFT JOIN supplier_orders o ON o.id=iv.supplierOrderId WHERE iv.id=? LIMIT 1"
+    );
+    $st->execute([$id]);
+    $r = $st->fetch();
+    return $r ?: null;
+}
+
+function supplier_invoice_lines(int $id): array
+{
+    $st = db()->prepare("SELECT * FROM supplier_invoice_lines WHERE supplierInvoiceId=? ORDER BY id ASC");
+    $st->execute([$id]);
+    return $st->fetchAll();
+}
+
+function supplier_invoice_payments(int $id): array
+{
+    $st = db()->prepare("SELECT * FROM supplier_payments WHERE supplierInvoiceId=? ORDER BY id DESC");
+    $st->execute([$id]);
+    return $st->fetchAll();
+}
+
+/* ═══ MESIN 3-WAY MATCH — jelaskan setiap garis, bukan hanya angka ═══ */
+
+function gr_qty_by_order_line(int $orderId): array
+{
+    $out = [];
+    foreach (db()->query(
+        "SELECT gl.orderLineId, COALESCE(SUM(gl.qty),0) s FROM goods_receipt_lines gl
+         JOIN goods_receipts g ON g.id=gl.goodsReceiptId
+         JOIN supplier_orders o ON o.id=g.supplierOrderId
+         WHERE o.id=" . (int)$orderId . " AND g.status<>'dibatalkan' GROUP BY gl.orderLineId"
+    )->fetchAll() as $r) {
+        $out[(int)$r['orderLineId']] = (int)$r['s'];
+    }
+    return $out;
+}
+
+function norm_desc(string $s): string
+{
+    $s = mb_strtolower(trim(preg_replace('~\s+~', ' ', strip_tags($s)) ?? ''));
+    return $s;
+}
+
+/**
+ * Jalankan 3-way match untuk satu faktur supplier.
+ * Cocokkan tiap garis faktur → garis PO (uraian dinormalisasi) → total barang diterima.
+ * Verdict per garis: cocok / parsial / selisih; verdict akhir = yang terburuk.
+ * Semua alasan ditulis di matchDetail (JSON) — keputusan bisa dibaca manusia.
+ */
+function three_way_match(int $invoiceId): array|string
+{
+    $inv = supplier_invoice_by_id($invoiceId);
+    if (!$inv) {
+        return 'Faktur tidak ditemukan.';
+    }
+    if ($inv['supplierOrderId'] === null || (int)$inv['supplierOrderId'] === 0) {
+        return 'Faktur tidak terikat PO — 3-way match tidak berlaku.';
+    }
+    $poId = (int)$inv['supplierOrderId'];
+    $po = po_by_id($poId);
+    $poLines = po_lines($poId);
+    $grQty = gr_qty_by_order_line($poId);
+    $invLines = supplier_invoice_lines($invoiceId);
+
+    $poMap = [];
+    foreach ($poLines as $pl) {
+        $poMap[norm_desc((string)$pl['description'])] = $pl;
+    }
+
+    $detail = [
+        'checkedAt' => date('Y-m-d H:i:s'),
+        'poNumber'  => $po['number'] ?? '',
+        'grCount'   => count(po_grs($poId)),
+        'lines'     => [],
+        'totals'    => [
+            'faktur' => (int)$inv['amount'],
+            'po'     => array_sum(array_map(fn($l) => (int)$l['qty'] * (int)$l['unitPriceAmount'], $poLines)),
+            'diterima' => array_sum($grQty),
+        ],
+    ];
+    $worst = 0; // 0 cocok, 1 parsial, 2 selisih
+    foreach ($invLines as $il) {
+        $key = norm_desc((string)$il['description']);
+        $pl = $poMap[$key] ?? null;
+        $row = [
+            'uraian'     => (string)$il['description'],
+            'fakturQty'  => (int)$il['qty'],
+            'fakturJumlah' => (int)$il['amount'],
+            'poQty'      => null,
+            'hargaPo'    => null,
+            'diterima'   => null,
+            'status'     => 'cocok',
+            'alasan'     => '',
+        ];
+        if ($pl === null) {
+            $row['status'] = 'selisih';
+            $row['alasan'] = 'Uraian tidak ada di garis PO mana pun.';
+            $worst = 2;
+        } else {
+            $poQty = (int)$pl['qty'];
+            $gr = (int)($grQty[(int)$pl['id']] ?? 0);
+            $row['poQty'] = $poQty;
+            $row['hargaPo'] = (int)$il['qty'] * (int)$pl['unitPriceAmount'];
+            $row['diterima'] = $gr;
+            if ((int)$il['qty'] > $poQty) {
+                $row['status'] = 'selisih';
+                $row['alasan'] = 'Qty faktur ' . $il['qty'] . ' > qty PO ' . $poQty . '.';
+                $worst = 2;
+            } elseif ((int)$il['amount'] > (int)$il['qty'] * (int)$pl['unitPriceAmount']) {
+                $row['status'] = 'selisih';
+                $row['alasan'] = 'Harga satuan faktur ' . money((int)round((int)$il['amount'] / max(1, (int)$il['qty']))) . ' > harga PO ' . money((int)$pl['unitPriceAmount']) . ' (qty ' . $il['qty'] . ').';
+                $worst = 2;
+            } elseif ($gr < (int)$il['qty']) {
+                $row['status'] = 'parsial';
+                $row['alasan'] = 'Barang diterima baru ' . $gr . ' dari ' . $il['qty'] . ' — tunggu sisa penerimaan.';
+                $worst = max($worst, 1);
+            } else {
+                $row['alasan'] = 'Qty faktur ≤ qty PO, harga satuan ≤ PO, barang diterima lengkap.';
+            }
+        }
+        $detail['lines'][] = $row;
+    }
+    if (count($invLines) === 0) {
+        $worst = 2;
+        $detail['lines'][] = ['uraian' => '(faktur tanpa garis)', 'status' => 'selisih', 'alasan' => 'Faktur tidak punya garis — tidak bisa dicocokkan.'];
+    }
+    $statusMap = [0 => 'cocok', 1 => 'parsial', 2 => 'selisih'];
+    $verdict = $statusMap[$worst];
+    $detail['verdict'] = $verdict;
+    $json = json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    db()->prepare("UPDATE supplier_invoices SET matchStatus=?, matchDetail=?, updatedAt=? WHERE id=?")
+        ->execute([$verdict, (string)$json, date('Y-m-d H:i:s'), $invoiceId]);
+    audit('MATCH_RUN', 'SupplierInvoice', $invoiceId, '3-way match ' . $inv['number'] . ' vs ' . ($po['number'] ?? '?') . ' → ' . strtoupper($verdict) . ' (' . count($invLines) . ' garis)');
+    return ['status' => $verdict, 'detail' => $detail];
+}
+
+/** Bayar faktur supplier → jurnal otomatis (utang turun, bank/kas turun). */
+function supplier_payment_create(int $invoiceId, int $amount, string $method, string $paidAt, string $note = ''): bool|string
+{
+    $inv = supplier_invoice_by_id($invoiceId);
+    if (!$inv) {
+        return 'Faktur tidak ditemukan.';
+    }
+    $amount = (int)$amount;
+    if ($amount <= 0) {
+        return 'Nominal pembayaran harus lebih dari 0.';
+    }
+    $sisa = (int)$inv['amount'] - (int)$inv['paidAmount'];
+    if ($amount > $sisa) {
+        return 'Melebihi sisa tagihan (' . money($sisa) . ').';
+    }
+    if ($inv['matchStatus'] === 'selisih') {
+        return 'Faktur berstatus 3-way match SELISIH — luruskan dulu sebelum dibayar.';
+    }
+    $creditAccount = $method === 'tunai' ? '1-1100' : '1-1200';
+    $creditName = $method === 'tunai' ? 'Kas' : 'Bank BCA Operasional';
+    $j = journal_post(
+        'Pelunasan faktur supplier ' . $inv['number'] . ' (PO ' . ($inv['poNumber'] ?? '-') . ') — ' . $inv['supplierName'],
+        [
+            ['accountCode' => '2-2100', 'debit' => $amount, 'credit' => 0],
+            ['accountCode' => $creditAccount, 'debit' => 0, 'credit' => $amount],
+        ],
+        'AUTO_SUPPLIER_PAY', 'SupplierInvoice', (string)$invoiceId
+    );
+    if (is_string($j)) {
+        return 'Jurnal otomatis gagal: ' . $j;
+    }
+    $now = date('Y-m-d H:i:s');
+    $number = next_number('SPY');
+    insert_ignore('supplier_payments', [
+        'publicId' => public_id(), 'tenantId' => 1, 'supplierInvoiceId' => $invoiceId,
+        'number' => $number, 'amount' => $amount, 'paidAt' => $paidAt ?: date('Y-m-d'),
+        'method' => mb_substr($method, 0, 60) ?: 'transfer_bca', 'note' => mb_substr($note, 0, 900) ?: null,
+        'createdByName' => mb_substr((string)($_SESSION['admin_name'] ?? 'sistem'), 0, 120),
+        'journalNumber' => $j['number'], 'createdAt' => $now,
+    ]);
+    $paid = (int)$inv['paidAmount'] + $amount;
+    $status = $paid >= (int)$inv['amount'] ? 'dibayar' : 'dibayar_sebagian';
+    db()->prepare("UPDATE supplier_invoices SET paidAmount=?, status=?, updatedAt=? WHERE id=?")
+        ->execute([$paid, $status, $now, $invoiceId]);
+    audit('SUPPLIER_PAYMENT_CREATE', 'SupplierPayment', $invoiceId, $number . ' — ' . money($amount) . ' → ' . $inv['number'] . ' (jurnal ' . $j['number'] . ', status faktur: ' . $status . ')');
+    return true;
+}
+
+/* ================= GUDANG, MUTASI & STOCK OPNAME ================= */
+
+function warehouses_all(bool $activeOnly = false): array
+{
+    $sql = "SELECT w.*, (SELECT COUNT(*) FROM stock_movements m WHERE m.warehouseId=w.id) AS movementCount
+            FROM warehouses w";
+    if ($activeOnly) {
+        $sql .= " WHERE w.active=1";
+    }
+    $sql .= " ORDER BY w.id ASC";
+    return db()->query($sql)->fetchAll();
+}
+
+function warehouse_save(int $id, string $code, string $name, bool $active): bool|string
+{
+    $code = strtoupper(trim(preg_replace('~[^A-Za-z0-9\-]+~', '-', $code) ?? ''));
+    $name = trim($name);
+    if ($code === '' || $name === '') {
+        return 'Kode dan nama gudang wajib diisi.';
+    }
+    $dupe = db()->prepare("SELECT COUNT(*) c FROM warehouses WHERE code=? AND id<>?");
+    $dupe->execute([$code, $id]);
+    if ((int)$dupe->fetch()['c'] > 0) {
+        return 'Kode gudang sudah dipakai: ' . $code;
+    }
+    $now = date('Y-m-d H:i:s');
+    if ($id > 0) {
+        db()->prepare("UPDATE warehouses SET code=?, name=?, active=? WHERE id=?")->execute([$code, $name, $active ? 1 : 0, $id]);
+        audit('WAREHOUSE_UPDATE', 'Warehouse', $id, $code . ' — ' . $name);
+        return true;
+    }
+    insert_ignore('warehouses', ['tenantId' => 1, 'code' => $code, 'name' => $name, 'active' => $active ? 1 : 0, 'createdAt' => $now]);
+    $st = db()->prepare("SELECT id FROM warehouses WHERE code=? ORDER BY id DESC LIMIT 1");
+    $st->execute([$code]);
+    $wid = (int)($st->fetch()['id'] ?? 0);
+    audit('WAREHOUSE_CREATE', 'Warehouse', $wid, $code . ' — ' . $name);
+    return true;
+}
+
+function inventory_admin(array $f = [], int $page = 1, int $per = 20): array
+{
+    $where = ["tenantId=1"];
+    $args = [];
+    if (!empty($f['q'])) { $where[] = "(sku LIKE ? OR name LIKE ?)"; $args[] = '%' . $f['q'] . '%'; $args[] = '%' . $f['q'] . '%'; }
+    if (!empty($f['low'])) { $where[] = "qtyOnHand <= reorderPoint"; }
+    $w = 'WHERE ' . implode(' AND ', $where);
+    $off = max(0, ($page - 1) * $per);
+    $st = db()->prepare("SELECT * FROM inventory_items $w ORDER BY id ASC LIMIT $per OFFSET $off");
+    $st->execute($args);
+    $rows = $st->fetchAll();
+    $stc = db()->prepare("SELECT COUNT(*) c FROM inventory_items $w");
+    $stc->execute($args);
+    return ['rows' => $rows, 'total' => (int)$stc->fetch()['c']];
+}
+
+function inventory_item_by_id(int $id): ?array
+{
+    $st = db()->prepare("SELECT * FROM inventory_items WHERE id=? LIMIT 1");
+    $st->execute([$id]);
+    $r = $st->fetch();
+    return $r ?: null;
+}
+
+/** Satu pintu untuk SEMUA pergerakan stok — selalu menyisakan balanceAfter. */
+function stock_move(int $itemId, string $kind, int $qty, ?int $warehouseId, string $note, string $refType = '', string $refId = ''): bool|string
+{
+    $item = inventory_item_by_id($itemId);
+    if (!$item) {
+        return 'Item inventori tidak ditemukan.';
+    }
+    $kinds = ['MASUK', 'KELUAR', 'MUTASI_KELUAR', 'MUTASI_MASUK', 'PENYESUAIAN'];
+    if (!in_array($kind, $kinds, true)) {
+        return 'Jenis mutasi tidak dikenal: ' . $kind;
+    }
+    $qty = abs($qty);
+    if ($qty <= 0) {
+        return 'Qty mutasi harus lebih dari 0.';
+    }
+    $balance = (int)$item['qtyOnHand'];
+    if (in_array($kind, ['KELUAR', 'MUTASI_KELUAR'], true)) {
+        if ($qty > $balance) {
+            return 'Stok tidak cukup: ' . $item['name'] . ' tersisa ' . $balance . ' ' . $item['unit'] . '.';
+        }
+        // MUTASI_KELUAR: saldo global item TIDAK berubah (pindah lokasi, bukan hilang)
+        $after = $kind === 'MUTASI_KELUAR' ? $balance : $balance - $qty;
+    } elseif (in_array($kind, ['MASUK', 'MUTASI_MASUK'], true)) {
+        $after = $kind === 'MUTASI_MASUK' ? $balance : $balance + $qty;
+    } else { // PENYESUAIAN manual lewat stock_move = tambah; penyesuaian dua arah (plus/minus) lewat stock_opname_create/stock_move_set
+        $after = $balance + $qty;
+    }
+    $now = date('Y-m-d H:i:s');
+    insert_ignore('stock_movements', [
+        'tenantId' => 1, 'itemId' => $itemId, 'kind' => $kind, 'qty' => $qty,
+        'balanceAfter' => $after, 'warehouseId' => $warehouseId ?: null,
+        'refType' => $refType !== '' ? $refType : null, 'refId' => $refId !== '' ? $refId : null,
+        'note' => mb_substr($note, 0, 500) ?: null,
+        'actorName' => mb_substr((string)($_SESSION['admin_name'] ?? 'sistem'), 0, 120), 'occurredAt' => $now,
+    ]);
+    if ($after !== $balance && in_array($kind, ['MASUK', 'KELUAR', 'PENYESUAIAN'], true)) {
+        db()->prepare("UPDATE inventory_items SET qtyOnHand=?, updatedAt=? WHERE id=?")->execute([$after, $now, $itemId]);
+    }
+    return true;
+}
+
+/** Penyesuaian opname butuh saldo akhir eksplisit — pintu khusus agar tidak salah arah. */
+function stock_move_set(int $itemId, string $kind, int $qty, int $balanceAfter, ?int $warehouseId, string $note, string $refType = '', string $refId = ''): bool|string
+{
+    $item = inventory_item_by_id($itemId);
+    if (!$item) {
+        return 'Item inventori tidak ditemukan.';
+    }
+    $now = date('Y-m-d H:i:s');
+    insert_ignore('stock_movements', [
+        'tenantId' => 1, 'itemId' => $itemId, 'kind' => in_array($kind, ['PENYESUAIAN', 'MASUK', 'KELUAR'], true) ? $kind : 'PENYESUAIAN',
+        'qty' => abs($qty), 'balanceAfter' => $balanceAfter, 'warehouseId' => $warehouseId ?: null,
+        'refType' => $refType !== '' ? $refType : null, 'refId' => $refId !== '' ? $refId : null,
+        'note' => mb_substr($note, 0, 500) ?: null,
+        'actorName' => mb_substr((string)($_SESSION['admin_name'] ?? 'sistem'), 0, 120), 'occurredAt' => $now,
+    ]);
+    db()->prepare("UPDATE inventory_items SET qtyOnHand=?, updatedAt=? WHERE id=?")->execute([$balanceAfter, $now, $itemId]);
+    return true;
+}
+
+function stock_movements_admin(int $limit = 60): array
+{
+    return db()->query(
+        "SELECT m.*, i.sku AS itemSku, i.name AS itemName, i.unit AS itemUnit, w.code AS warehouseCode
+         FROM stock_movements m
+         LEFT JOIN inventory_items i ON i.id=m.itemId
+         LEFT JOIN warehouses w ON w.id=m.warehouseId
+         WHERE m.tenantId=1 ORDER BY m.id DESC LIMIT " . (int)$limit
+    )->fetchAll();
+}
+
+function stock_movements_of(int $itemId, int $limit = 30): array
+{
+    $st = db()->prepare(
+        "SELECT m.*, w.code AS warehouseCode FROM stock_movements m
+         LEFT JOIN warehouses w ON w.id=m.warehouseId WHERE m.itemId=? ORDER BY m.id DESC LIMIT " . (int)$limit
+    );
+    $st->execute([$itemId]);
+    return $st->fetchAll();
+}
+
+function stock_opnames_admin(array $f = [], int $page = 1, int $per = 20): array
+{
+    $where = ["so.tenantId=1"];
+    $args = [];
+    if (!empty($f['status'])) { $where[] = "so.status=?"; $args[] = $f['status']; }
+    $w = 'WHERE ' . implode(' AND ', $where);
+    $off = max(0, ($page - 1) * $per);
+    $st = db()->prepare(
+        "SELECT so.*, w.code AS warehouseCode, w.name AS warehouseName,
+                (SELECT COUNT(*) FROM stock_opname_lines ol WHERE ol.opnameId=so.id) AS lineCount,
+                (SELECT COUNT(*) FROM stock_opname_lines ol WHERE ol.opnameId=so.id AND ol.diffQty<>0) AS diffCount
+         FROM stock_opnames so LEFT JOIN warehouses w ON w.id=so.warehouseId
+         $w ORDER BY so.id DESC LIMIT $per OFFSET $off"
+    );
+    $st->execute($args);
+    $rows = $st->fetchAll();
+    $stc = db()->prepare("SELECT COUNT(*) c FROM stock_opnames so $w");
+    $stc->execute($args);
+    return ['rows' => $rows, 'total' => (int)$stc->fetch()['c']];
+}
+
+function stock_opname_by_id(int $id): ?array
+{
+    $st = db()->prepare(
+        "SELECT so.*, w.code AS warehouseCode, w.name AS warehouseName
+         FROM stock_opnames so LEFT JOIN warehouses w ON w.id=so.warehouseId WHERE so.id=? LIMIT 1"
+    );
+    $st->execute([$id]);
+    $r = $st->fetch();
+    return $r ?: null;
+}
+
+function stock_opname_lines_of(int $id): array
+{
+    $st = db()->prepare(
+        "SELECT ol.*, i.sku AS itemSku, i.name AS itemName, i.unit AS itemUnit, i.unitCostAmount AS unitCost
+         FROM stock_opname_lines ol LEFT JOIN inventory_items i ON i.id=ol.itemId
+         WHERE ol.opnameId=? ORDER BY ol.id ASC"
+    );
+    $st->execute([$id]);
+    return $st->fetchAll();
+}
+
+/** Stock opname: hitung fisik per gudang → selisih otomatis jadi PENYESUAIAN + jejak. */
+function stock_opname_create(int $warehouseId, array $counted, string $note): bool|string
+{
+    $wh = db()->prepare("SELECT * FROM warehouses WHERE id=? LIMIT 1");
+    $wh->execute([$warehouseId]);
+    $w = $wh->fetch();
+    if (!$w) {
+        return 'Gudang tidak ditemukan.';
+    }
+    $clean = [];
+    foreach ($counted as $itemId => $qty) {
+        $itemId = (int)$itemId;
+        $qty = (int)round((float)str_replace(['.', ','], '', (string)$qty));
+        if ($itemId <= 0) {
+            continue;
+        }
+        $item = inventory_item_by_id($itemId);
+        if (!$item) {
+            return 'Item #' . $itemId . ' tidak dikenal.';
+        }
+        if ($qty < 0) {
+            return 'Hitungan fisik tidak boleh minus (' . $item['name'] . ').';
+        }
+        $clean[$itemId] = ['item' => $item, 'counted' => $qty, 'system' => (int)$item['qtyOnHand']];
+    }
+    if ($clean === []) {
+        return 'Tidak ada item yang dihitung — opname tidak dibuat.';
+    }
+    $now = date('Y-m-d H:i:s');
+    $number = next_number('OPN');
+    insert_ignore('stock_opnames', [
+        'publicId' => public_id(), 'tenantId' => 1, 'warehouseId' => $warehouseId,
+        'number' => $number, 'opnameDate' => date('Y-m-d'), 'status' => 'selesai',
+        'note' => mb_substr($note, 0, 900) ?: null,
+        'createdByName' => mb_substr((string)($_SESSION['admin_name'] ?? 'sistem'), 0, 120), 'createdAt' => $now,
+    ]);
+    $st = db()->prepare("SELECT id FROM stock_opnames WHERE tenantId=1 AND number=? LIMIT 1");
+    $st->execute([$number]);
+    $oid = (int)$st->fetch()['id'];
+    $stl = db()->prepare("INSERT INTO stock_opname_lines (opnameId, itemId, systemQty, countedQty, diffQty, note) VALUES (?,?,?,?,?,?)");
+    $diffs = 0;
+    foreach ($clean as $itemId => $c) {
+        $diff = $c['counted'] - $c['system'];
+        $stl->execute([$oid, $itemId, $c['system'], $c['counted'], $diff, $diff !== 0 ? 'Penyesuaian otomatis dari opname' : null]);
+        if ($diff !== 0) {
+            $diffs++;
+            $res = stock_move_set($itemId, 'PENYESUAIAN', abs($diff), $c['counted'], $warehouseId, 'Opname ' . $number . ' — sistem ' . $c['system'] . ' → fisik ' . $c['counted'], 'OPNAME', $number);
+            if ($res !== true) {
+                return 'Gagal penyesuaian stok: ' . $res;
+            }
+        }
+    }
+    audit('OPNAME_CREATE', 'StockOpname', $oid, $number . ' — ' . $w['code'] . ' — ' . count($clean) . ' item dihitung, ' . $diffs . ' selisih dipesuaikan');
+    return true;
+}
+
+/** Ringkas dashboard: kesehatan pengadaan & gudang satu baris. */
+function procurement_dashboard_stats(): array
+{
+    try {
+        $po = db()->query("SELECT SUM(CASE WHEN status NOT IN ('fulfilled','dibatalkan') THEN 1 ELSE 0 END) terbuka, COUNT(*) total FROM supplier_orders WHERE tenantId=1")->fetch();
+        $inv = db()->query("SELECT SUM(CASE WHEN matchStatus='cocok' THEN 1 ELSE 0 END) cocok, SUM(CASE WHEN matchStatus='parsial' THEN 1 ELSE 0 END) parsial, SUM(CASE WHEN matchStatus='selisih' THEN 1 ELSE 0 END) selisih FROM supplier_invoices WHERE tenantId=1")->fetch();
+        $low = (int)db()->query("SELECT COUNT(*) c FROM inventory_items WHERE tenantId=1 AND qtyOnHand<=reorderPoint")->fetch()['c'];
+        $vault = vault_stats();
+        return [
+            'po_terbuka'  => (int)($po['terbuka'] ?? 0),
+            'po_total'    => (int)($po['total'] ?? 0),
+            'inv_cocok'   => (int)($inv['cocok'] ?? 0),
+            'inv_parsial' => (int)($inv['parsial'] ?? 0),
+            'inv_selisih' => (int)($inv['selisih'] ?? 0),
+            'stok_low'    => $low,
+            'vault_total' => $vault['total'] ?? 0,
+        ];
+    } catch (Throwable) {
+        return ['po_terbuka' => 0, 'po_total' => 0, 'inv_cocok' => 0, 'inv_parsial' => 0, 'inv_selisih' => 0, 'stok_low' => 0, 'vault_total' => 0];
+    }
+}

@@ -23,7 +23,7 @@ curl -s -b "$CJ" -c "$CJ" -o /dev/null -X POST "$BASE/admin/login" \
 
 # 2. Sidebar versi 3.0.0 + menu Batch 4
 DASH=$(curl -s -b "$CJ" "$BASE/admin/")
-chk "versi 3.0.0 AMANAH EMAS di sidebar" $(echo "$DASH" | grep -q "3.0.0" && echo "$DASH" | grep -qi "AMANAH EMAS" && echo 1 || echo 0)
+chk "versi 3.x + codename AMANAH di sidebar" $(echo "$DASH" | grep -qE "v3\.[0-9]+\.[0-9]+" && echo "$DASH" | grep -qi "AMANAH" && echo 1 || echo 0)
 for M in "Komisi Tier" "Permintaan Komisi" "SPT PPh 23"; do
   chk "menu '$M' di sidebar" $(echo "$DASH" | grep -q "$M" && echo 1 || echo 0)
 done
@@ -137,9 +137,9 @@ SPT=$(curl -s -b "$CJ" "$BASE/admin/laporan/spt-pph23")
 chk "SPT memuat AG-001 & AG-002 & AG-003 (rekap per agen)" $(echo "$SPT" | grep -q "AG-001" && echo "$SPT" | grep -q "AG-002" && echo "$SPT" | grep -q "AG-003" && echo 1 || echo 0)
 chk "SPT kolom Potongan PPh 23 & Komisi Netto tampil" $(echo "$SPT" | grep -qi "Potongan PPh 23" && echo "$SPT" | grep -qi "Komisi Netto" && echo 1 || echo 0)
 chk "SPT baris TOTAL rekap tampil" $(echo "$SPT" | grep -q "TOTAL" && echo 1 || echo 0)
-CSV=$(curl -s -b "$CJ" "$BASE/admin/laporan/spt-pph23/export?tahun=$(date +%Y)")
+CSV=$(curl -s -b "$CJ" "$BASE/admin/laporan/spt-pph23/export?tahun=$(TZ=Asia/Jakarta date +%Y)")
 chk "CSV SPT header DJP + kolom + data agen" $(echo "$CSV" | grep -q "SPT Masa PPh 23" && echo "$CSV" | grep -q "Kode Agen;Nama Mitra;NPWP" && echo "$CSV" | grep -q "AG-001" && echo 1 || echo 0)
-HDR=$(curl -s -b "$CJ" -o /dev/null -D - "$BASE/admin/laporan/spt-pph23/export?tahun=$(date +%Y)" | grep -i "content-type" | head -1)
+HDR=$(curl -s -b "$CJ" -o /dev/null -D - "$BASE/admin/laporan/spt-pph23/export?tahun=$(TZ=Asia/Jakarta date +%Y)" | grep -i "content-type" | head -1)
 chk "CSV Content-Type text/csv" $(echo "$HDR" | grep -qi "text/csv" && echo 1 || echo 0)
 
 # 11. Portal agen: realisasi YTD di daftar agen

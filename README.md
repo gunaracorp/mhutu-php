@@ -13,7 +13,7 @@
 [![MySQL](https://img.shields.io/badge/DB-MySQL%20%7C%20SQLite-4479A1?logo=mysql&logoColor=white&style=for-the-badge)](#-arsitektur)
 [![cPanel Ready](https://img.shields.io/badge/Deploy-cPanel%20Git%201--Klik-F06A6A?logo=cpanel&logoColor=white&style=for-the-badge)](#-deployment-cpanel-git-auto-deploy)
 [![License MIT](https://img.shields.io/badge/License-MIT-black?logo=opensourceinitiative&logoColor=white&style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/v3.0.0-AMANAH%20EMAS-e8c96a?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/v3.1.0-AMANAH%20BERBUKTI-e8c96a?style=for-the-badge)](CHANGELOG.md)
 
 **Bahasa dokumentasi:** 🇮🇩 Indonesia (utama) · 🇬🇧 [English](#-english-quick-summary) · 🇸🇦 [العربية](#-ملخص-سريع-بالعربية)
 
@@ -120,7 +120,7 @@ MHUTU **bukan proyek anonim** — badan hukum dan kemitraannya resmi:
 
 ---
 
-## 🚀 Fitur Lengkap (21 Modul Terintegrasi)
+## 🚀 Fitur Lengkap (27 Modul Terintegrasi)
 
 | # | Modul | Status | Detail |
 |---|---|---|---|
@@ -134,6 +134,7 @@ MHUTU **bukan proyek anonim** — badan hukum dan kemitraannya resmi:
 | 8 | **Komisi Tier Kumulatif** ⭐ v3.0.0 | ✅ Penuh | **Tier berbasis akumulasi penjualan tahun berjalan (Silver/Gold/Platinum + kustom) · akrual otomatis saat pembayaran direkonsiliasi · tier khusus agen menang atas global** |
 | 9 | **Jaringan Downline 3 Level** ⭐ v3.0.0 | ✅ Penuh | **Pohon jaringan visual · share komisi L1/L2/L3 otomatis ke upline · tata kelola usulan perubahan dengan approval 2 level (jejak nama & waktu per level)** |
 | 10 | **Portal Agen & PPh 23** ⭐ v3.0.0 | ✅ Penuh | **Target vs realisasi tahunan (progress bar) · KPI komisi & tier · rekap SPT Masa PPh 23 per agen + ekspor CSV siap DJP** |
+| 11 | **Vault Dokumen SHA-256** ⭐ v3.1.0 | ✅ Penuh | **Hash SHA-256 dari isi berkas sebagai identitas dokumen · blokir 38 ekstensi berbahaya + daftar putih 18 ekstensi · verifikasi hash ulang setiap unduhan (INTEGRITAS GAGAL = diblokir + audit) · terikat jamaah · verifikasi staf 3 status** |
 | 12 | **Booking** | ✅ Penuh | Multi-jamaah, diskon, agen, 5 status, nilai otomatis dari paket |
 | 13 | **Invoice & Faktur** | ✅ Penuh | Terbitkan dari booking, nomor otomatis, faktur cetak/PDF, jatuh tempo |
 | 14 | **Pembayaran & Rekonsiliasi** | ✅ Penuh | 4 kanal, alokasi otomatis ke invoice, update status booking, jejak audit |
@@ -147,10 +148,13 @@ MHUTU **bukan proyek anonim** — badan hukum dan kemitraannya resmi:
 | 22 | **Keamanan Pengguna** | ✅ Penuh | bcrypt, throttle login, idle timeout, peran (5 role), riwayat sandi (data) |
 | 23 | **Portal Jamaah** | ✅ Penuh | Cek status publik via kode + 4 digit telepon, sisa tagihan real-time |
 | 24 | **API Publik REST** | ✅ Penuh | 5 endpoint JSON, rate limit 120/menit, API key opsional |
+| 25 | **Pembelian 3-Way Match** ⭐ v3.1.0 | ✅ Penuh | **PO bergaris (nilai = Σ qty×harga, tak bisa diketik) · Goods Receipt parsial/penuh dengan guard over-receipt · faktur supplier bergaris · mesin match explainable per garis (cocok/parsial/selisih + alasan) · faktur SELISIH diblokir dari pembayaran · bayar = jurnal otomatis AUTO_SUPPLIER_PAY** |
+| 26 | **Gudang & Mutasi Stok** ⭐ v3.1.0 | ✅ Penuh | **Satu pintu mutasi MASUK/KELUAR/MUTASI antar gudang (2 jejak 1 referensi)/PENYESUAIAN · stok tak pernah minus · balanceAfter tiap baris · gudang bertambah · stok rendah ditandai** |
+| 27 | **Stock Opname** ⭐ v3.1.0 | ✅ Penuh | **Hitung fisik per gudang · selisih sistem-vs-fisik otomatis jadi PENYESUAIAN berjejak · tiga angka jujur (sistem, fisik, selisih) berdampingan** |
 | 18 | **SaaS Multi-Tenant** | 🟡 Fondasi | Tabel + plan BASIC/PRO/ENTERPRISE seeded, isolation per tenantId siap |
-| 19 | **Gudang & Supplier** | 🟡 Skema | 12 tabel siap (PO bergaris, 3-way match, mutasi, opname) — UI menyusul Batch 5 |
+| 19 | **Gudang & Supplier** | ✅ **v3.1.0** | 12 tabel + UI penuh (PO bergaris, 3-way match, mutasi, opname) — selesai Batch 5 |
 | 20 | **HRIS & Payroll** | 🟡 Skema | 6 tabel siap (karyawan, absensi, cuti, payroll + PPh 21 TER) — Batch 7 |
-| 21 | **Kepatuhan & Vault** | 🟡 Skema | Policy engine, lisensi, compliance calendar, vault hash — Batch 5/6 |
+| 21 | **Kepatuhan & Vault** | 🟡 Sebagian | Policy engine, lisensi, compliance calendar — vault hash ✅ selesai Batch 5 |
 
 ### Alur Kerja Operasional Harian (Batch 1)
 
@@ -399,6 +403,10 @@ SQLite, `data/uploads/`, `data/logs/`, `data/cache/`, `.git/`.
 | Permintaan Komisi ⭐ v3.0.0 | Usulan perubahan bps/level → approval L1 → L2 → diterapkan otomatis (jejak 2 level) |
 | SPT PPh 23 ⭐ v3.0.0 | Rekap per agen (bruto, potongan, netto) + ekspor CSV siap DJP |
 | Downline Agen ⭐ v3.0.0 | Pohon 3 level + target vs realisasi YTD + ajukan perubahan struktur |
+| Vault Dokumen ⭐ v3.1.0 | Upload ber-hash SHA-256 + blokir tipe berbahaya + verifikasi hash saat unduh |
+| Pembelian & Supplier ⭐ v3.1.0 | PO bergaris + GR + faktur + papan 3-way match explainable + pembayaran supplier |
+| Gudang & Inventori ⭐ v3.1.0 | Item + mutasi MASUK/KELUAR/MUTASI/PENYESUAIAN + gudang + riwayat balanceAfter |
+| Stock Opname ⭐ v3.1.0 | Hitung fisik per gudang → selisih otomatis dipesuaikan berjejak |
 | Audit Trail | Semua event + verifikasi rantai hash |
 | Laporan | Neraca saldo, laba-rugi, ringkasan operasional |
 | Pengguna | Kelola akun + peran + reset sandi |
@@ -469,7 +477,7 @@ Dari fondasi (selesai) menuju super web app penuh — detail tiap batch:
 | 2 | Keuangan menyeluruh (buku besar, kurs, revaluasi, anomali) | ✅ **v1.2.0** |
 | 3 | Rooming, bus & bagasi QR | ✅ **v2.0.0** |
 | 4 | Agen power up (tiered, downline, approval 2 level, SPT PPh 23) | ✅ **v3.0.0** |
-| 5 | Vault dokumen + supplier 3-way match | ⏳ |
+| 5 | Vault dokumen + supplier 3-way match | ✅ **v3.1.0** |
 | 6 | Portal jamaah OTP | ⏳ |
 | 7 | HRIS & payroll | ⏳ |
 | 8 | Aset & penyusutan | ⏳ |
@@ -613,7 +621,7 @@ Setiap perubahan penting dicatat di [CHANGELOG.md](CHANGELOG.md).
 
 ### 🕋 Dibangun dengan niat yang benar, untuk amanah yang bisa dibuktikan
 
-**MHUTU v3.0.0 — AMANAH EMAS** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
+**MHUTU v3.1.0 — AMANAH BERBUKTI** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
 
 *One language. One server. One click. Zero drama.*
 
@@ -638,11 +646,12 @@ blueprint into **85 MySQL/SQLite tables**. Highlights:
   invoices & print + **multi-line invoice editor (v1.2.0)**, payment reconciliation,
 **rooming with capacity-conflict detection, bus fleet & visual seat map, QR bag tags with load/unload scans (v2.0.0)**,
 **cumulative commission tiers auto-accrued on reconciliation, 3-level downline distribution, two-level change approvals, annual target vs actual portal, SPT PPh 23 withholding recap with DJP-ready CSV export (v3.0.0)**,
+**SHA-256 document vault with dangerous-type blocking & re-verification on every download, line-item purchase orders with goods receipts, supplier invoices and an explainable 3-way match engine (matched/partial/discrepancy — discrepancy blocks payment), supplier payments with auto journal, warehouse stock movements with balanceAfter, cross-warehouse transfers, and physical count adjustments (v3.1.0)**,
   double-entry journals, **general ledger with running balance per account,
   documented manual FX rates & revaluation with auto journal, payment-channel fee
   schedules with instant calculator, deterministic 6-pattern anomaly detection (v1.2.0)**,
   agents & commissions, audit trail, user security, public pilgrim portal, REST API,
-  SaaS multi-tenant foundation, warehouse/supplier schema, HRIS schema, compliance schema
+  SaaS multi-tenant foundation, HRIS schema, compliance schema
 - **Legal identity**: developed & operated by **PT MHUTU GLOBAL SISTEM**; official MoU
   with **muhdin.id** serving all members end-to-end; designated system for **arofahajj.com**
 - **cPanel Git 1-click deploy** with release archives and instant rollback
@@ -661,7 +670,7 @@ no npm, no composer, no DevOps. Full guide: [docs/PANDUAN-CPANEL-GIT.md](docs/PA
 - **سجل تدقيق مضاد للتلاعب** بسلاسل هاش SHA-256 مع تحقق حي من السلامة
 - **محاسبة قيد مزدوج حقيقية** — يرفض النظام القيود غير المتوازنة
 - **محرك امتثال موثّق بالإصدارات** (الاختصاص، الجهة المصدرة، تواريخ السريان والمراجعة)
-- **28 وحدة**: الحجاج، الباقات، الرحلات، **العمليات اليومية (v1.1.0: قائمة الوثائق، لوحة الجاهزية، بيان الإقلاع الإصداري مع تشيكسم SHA-256 وكشف التعارضات التلقائي، تصدير CSV)**، الحجوزات، الفواتير + **محرر بنود متعدد (v1.2.0)**، التسوية، القيود المزدوجة، **توزيع الغرف مع كشف تعارضات السعة، أسطول الحافلات وخريطة المقاعد، بطاقات أمتعة QR مع مسح تحميل/تنزيل (v2.0.0)**، **عمولات متدرجة تراكمية تُستحق تلقائياً عند التسوية، شبكة توزيع ثلاثية المستويات، موافقات تغيير على مستويين، بوابة الهدف مقابل الإنجاز السنوي، ملخص استقطاع ضريبة المادة 23 مع تصدير CSV جاهز (v3.0.0)**، **دفتر الأستاذ العام برصيد جارٍ، أسعار صرف يدوية موثقة وإعادة تقييم بقيود تلقائية، جداول رسوم قنوات الدفع مع حاسبة فورية، كشف شذوذ حتمي بستة أنماط (v1.2.0)**،
+- **28 وحدة**: الحجاج، الباقات، الرحلات، **العمليات اليومية (v1.1.0: قائمة الوثائق، لوحة الجاهزية، بيان الإقلاع الإصداري مع تشيكسم SHA-256 وكشف التعارضات التلقائي، تصدير CSV)**، الحجوزات، الفواتير + **محرر بنود متعدد (v1.2.0)**، التسوية، القيود المزدوجة، **توزيع الغرف مع كشف تعارضات السعة، أسطول الحافلات وخريطة المقاعد، بطاقات أمتعة QR مع مسح تحميل/تنزيل (v2.0.0)**، **عمولات متدرجة تراكمية تُستحق تلقائياً عند التسوية، شبكة توزيع ثلاثية المستويات، موافقات تغيير على مستويين، بوابة الهدف مقابل الإنجاز السنوي، ملخص استقطاع ضريبة المادة 23 مع تصدير CSV جاهز (v3.0.0)**، **خزينة وثائق بعلامة التجزئة SHA-256 مع حظر الأنواع الخطرة وإعادة التحقق عند كل تنزيل، أوامر شراء متعددة البنود مع استلام البضائع وفواتير الموردين ومحرك مطابقة ثلاثي مفسّر (مطابق/جزئي/مخالف — المخالف يُحظر من الدفع)، مدفوعات الموردين بقيود تلقائية، حركات مخزون بأرصدة محفوظة وتحويلات بين المستودعات وتعديلات الجرد (v3.1.0)**، **دفتر الأستاذ العام برصيد جارٍ، أسعار صرف يدوية موثقة وإعادة تقييم بقيود تلقائية، جداول رسوم قنوات الدفع مع حاسبة فورية، كشف شذوذ حتمي بستة أنماط (v1.2.0)**،
   الوكلاء والعمولات، سجل التدقيق، الأمان، بوابة الحاج، REST API، أساس SaaS متعدد المستأجرين
 - **الهوية القانونية**: تطوير وتشغيل **PT MHUTU GLOBAL SISTEM**؛ مذكرة تفاهم رسمية مع **muhdin.id** لخدمة جميع الأعضاء من المنبع إلى المصلب؛ النظام المعتمد لـ **arofahajj.com**
 - **نشر بنقرة واحدة عبر cPanel Git** مع أرشيف الإصدارات والتراجع الفوري
