@@ -15,6 +15,8 @@ if (!function_exists('theme_layout')) {
     exit;
 }
 
+/** @var string $theme_id id tema aktif — di-extract oleh theme_layout() (app/theme.php) */
+
 $me = $me ?? theme_user();
 $title = (string)($title ?? 'Admin');
 $initials = theme_initials((string)($me['name'] ?? 'Admin'));

@@ -7,6 +7,8 @@ if (!function_exists('theme_layout')) {
     http_response_code(404);
     exit;
 }
+/** @var string $theme_id id tema aktif — disediakan layout.php / theme_layout() */
+/** @var string $pageTitle */
 $pageTitle = (string)($pageTitle ?? 'Admin');
 $bodyAttrs = (string)($bodyAttrs ?? '');
 $a = $a ?? static fn (string $rel): string => theme_asset($theme_id, $rel);

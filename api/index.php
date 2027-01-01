@@ -74,7 +74,6 @@ try {
                 'endpoints' => ['/api/packages', '/api/packages/{slug}', '/api/departures', '/api/stats', '/api/health'],
                 'docs' => 'docs/API-DOCUMENTATION.md',
             ]);
-            break;
 
         case $path === '/health':
             api_out([
@@ -84,12 +83,10 @@ try {
                 'db' => db_driver(),
                 'time' => date('c'),
             ]);
-            break;
 
         case $path === '/packages':
             $rows = packages_public(100);
             api_out(['ok' => true, 'count' => count($rows), 'data' => array_map('api_package_dto', $rows)]);
-            break;
 
         case str_starts_with($path, '/packages/'):
             $slug = trim(substr($path, 10), '/');
@@ -100,7 +97,6 @@ try {
             $dto = api_package_dto($pkg);
             $dto['departures'] = array_map('api_departure_dto', departures_open((int)$pkg['id']));
             api_out(['ok' => true, 'data' => $dto]);
-            break;
 
         case $path === '/departures':
             $out = [];
@@ -110,7 +106,6 @@ try {
                 }
             }
             api_out(['ok' => true, 'count' => count($out), 'data' => $out]);
-            break;
 
         case $path === '/stats':
             $s = admin_stats();
@@ -120,7 +115,6 @@ try {
                 'openDepartures' => $s['kloter_open'] ?? 0,
                 'activeAgents' => $s['agents'] ?? 0,
             ]]);
-            break;
 
         default:
             api_out(['ok' => false, 'error' => 'not_found', 'message' => 'Endpoint tidak dikenal.'], 404);

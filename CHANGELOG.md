@@ -3,6 +3,41 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
+## [Belum dirilis]
+
+### Ditambahkan
+
+- **Analisis statis PHPStan di CI** (`phpstan.neon`, job `phpstan`): PHPStan 2.4.1 dijalankan
+  dari PHAR resmi dengan SHA-256 dipatok — tanpa Composer, bukan dependensi runtime. Level 5 pada
+  `app`, `admin`, `themes`, `views`, `api`, `lang`, `tests` dan skrip akar dengan target PHP 8.2.
+  Temuan warisan lama dibekukan di `phpstan-baseline.neon` (308 temuan); **kode baru harus bersih**.
+- Stub analisis `tests/stubs/mhutu-constants.php` — hanya dipindai PHPStan: PHPStan membuang
+  `define('MHUTU_ROOT', dirname(__DIR__))` (nilai hasil fungsi), sehingga semua pemakaian
+  `MHUTU_ROOT` sempat dilaporkan "not found".
+
+### Diubah
+
+- **CI menguji komit yang memicu** (push / kepala PR) di semua job. Sebelumnya `git clone` tanpa
+  cabang selalu mengambil `main`, sehingga centang CI pada pull request menguji `main`, bukan isi PR.
+
+### Diperbaiki — temuan PHPStan yang nyata
+
+- `api/index.php`: enam `break` tak terjangkau setelah `api_out()` (`never` selalu berhenti).
+- Tipe balik `invoice_lines_replace()`, `fee_schedule_save()`, `fx_rate_save()`: tak pernah
+  mengembalikan `array` — dihapus dari tipe deklarasi (`string|bool`).
+- `bag_set_last_scan_result()`: ekspresi `?? !==` yang bergantung presedensi dibuat eksplisit
+  (hasil runtime sama, maksud kini terbaca).
+- Seed (`app/schema.php`): perbandingan `commissionMode` int-dengan-string selalu salah —
+  **laten**, karena blok komisi seed tak pernah jalan (tidak ada booking-seed lewat agen).
+- 3-way match: kondisi mati `$res === true` (`three_way_match()` mengembalikan `array|string`).
+- Templat tema: deklarasi `@var $theme_id` untuk variabel yang di- `extract()` `theme_layout()`.
+
+### Diketahui
+
+- Baseline PHPStan memuat 304 "variabel mungkin belum terdefinisi" dari view lama (variabel opsional
+  hasil `extract`) dan 4 temuan kecil (dua `use` closure tak terpakai di `app/qrcode.php`, dua
+  perbandingan defensif yang selalu salah). Turunkan bertahap dengan `--generate-baseline`.
+
 ## [3.3.0] — 2027-01-01 — WAJAH TERPILIH
 
 Panel admin multi-tema: **AdminLTE 4** dan **Gentelella 2026 v4** terpasang sebagai tema

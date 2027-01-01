@@ -11,6 +11,11 @@ on:
 # Solusi: checkout manual via `git clone` — klien otomatis menegosiasikan
 # object format server (teruji). Jangan kembalikan ke actions/checkout.
 
+# Komit yang diuji = komit pemicu: head PR bila event pull_request, selain itu komit push.
+# (git clone tanpa --branch selalu mengambil cabang default — PR tak akan teruji.)
+env:
+  CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
 jobs:
   php-lint:
     name: Lint sintaks PHP 8.2
@@ -20,6 +25,8 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/gunaracorp/mhutu-php.git" .
+          # Uji komit yang MEMICU (push / head PR), bukan selalu cabang default.
+          git fetch --depth 1 origin "$CHECKOUT_SHA" && git checkout --detach FETCH_HEAD
           git log --oneline -1
 
       - name: Pasang PHP 8.2
@@ -80,6 +87,8 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/gunaracorp/mhutu-php.git" .
+          # Uji komit yang MEMICU (push / head PR), bukan selalu cabang default.
+          git fetch --depth 1 origin "$CHECKOUT_SHA" && git checkout --detach FETCH_HEAD
           git log --oneline -1
 
       - name: Pasang PHP 8.2
@@ -133,6 +142,36 @@ jobs:
         if: failure()
         run: tail -40 /tmp/php-8077.log /tmp/php-8086.log data/logs/app.log || true
 
+  phpstan:
+    name: Analisis statis PHPStan 2.4.1 (PHP 8.2, tanpa Composer)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (git clone langsung, auto-negosiasi SHA-256)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/gunaracorp/mhutu-php.git" .
+          # Uji komit yang MEMICU (push / head PR), bukan selalu cabang default.
+          git fetch --depth 1 origin "$CHECKOUT_SHA" && git checkout --detach FETCH_HEAD
+          git log --oneline -1
+
+      - name: Pasang PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_sqlite, openssl, json, curl, dom
+          coverage: none
+
+      - name: Unduh phpstan.phar 2.4.1 (verifikasi SHA-256)
+        run: |
+          # PHAR resmi; versi & hash dipatok. Saat naik versi: perbarui URL, hash, dan
+          # phpstan-baseline.neon (lihat phpstan.neon). PHAR hanya alat CI — bukan dependensi runtime.
+          curl -fsSL -o /tmp/phpstan.phar \
+            https://github.com/phpstan/phpstan/releases/download/2.4.1/phpstan.phar
+          echo "cffaef13a39181cf196706da6540a9a987430306716044860cb04677d5406690  /tmp/phpstan.phar" | sha256sum -c -
+
+      - name: Analisis statis (level 5 + baseline warisan lama)
+        run: php -d memory_limit=1G /tmp/phpstan.phar analyse --no-progress --error-format=table
+
   markdown-check:
     name: Validitas dokumentasi
     runs-on: ubuntu-latest
@@ -141,6 +180,8 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/gunaracorp/mhutu-php.git" .
+          # Uji komit yang MEMICU (push / head PR), bukan selalu cabang default.
+          git fetch --depth 1 origin "$CHECKOUT_SHA" && git checkout --detach FETCH_HEAD
           git log --oneline -1
 
       - name: Pastikan README & panduan ada

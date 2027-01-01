@@ -24,6 +24,23 @@ bash tests/test-batch6-e2e.sh   # Portal Jamaah OTP (login OTP, status 7 seksi, 
 bash tests/test-themes-e2e.sh    # SISTEM TEMA (v3.3.0): shell 3 tema, urutan CSS, izin, fallback, JSON island — 64 asersi
 ```
 
+## Analisis statis — PHPStan (hanya alat CI/lokal)
+
+```bash
+# PHAR resmi, tanpa Composer; versi & hash sama dengan yang dipakai job CI "phpstan"
+curl -fsSL -o /tmp/phpstan.phar https://github.com/phpstan/phpstan/releases/download/2.4.1/phpstan.phar
+php -d memory_limit=1G /tmp/phpstan.phar analyse --no-progress          # level 5 + baseline
+```
+
+Kebijakan: temuan **warisan lama** dibekukan di `phpstan-baseline.neon` (lihat `phpstan.neon`);
+**kode baru harus bersih** — temuan baru (termasuk pesan yang sama yang jumlahnya bertambah di
+berkas yang sama) tetap dilaporkan. Memperbaiki temuan lama? Hapus entrinya dari baseline:
+```bash
+php -d memory_limit=1G /tmp/phpstan.phar analyse --generate-baseline=phpstan-baseline.neon
+```
+Jangan memakai `bootstrapFiles` (mengeksekusi bootstrap → menyentuh database saat analisis);
+`tests/stubs/mhutu-constants.php` ada karena PHPStan membuang `define('MHUTU_ROOT', dirname(__DIR__))`.
+
 ## Catatan penting
 
 - `test-batch5-e2e.sh` **mengubah data** (PO baru, GR, faktur, mutasi stok, opname). Untuk hasil konsisten,

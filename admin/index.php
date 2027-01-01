@@ -990,7 +990,7 @@ if ($route === '/pembelian/invoice/match' && $_SERVER['REQUEST_METHOD'] === 'POS
     $res = three_way_match($invId);
     $back = '/pembelian';
     if ($inv) {
-        $back = '/pembelian/' . (int)$inv['supplierOrderId'] . ($res === true || is_array($res) ? '?msg=match_ok' : '?msg=' . rawurlencode((string)$res));
+        $back = '/pembelian/' . (int)$inv['supplierOrderId'] . (is_array($res) ? '?msg=match_ok' : '?msg=' . rawurlencode((string)$res));
     }
     header('Location: ' . admin_url($back));
     exit;

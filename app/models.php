@@ -1410,7 +1410,7 @@ function invoice_editable(int $id): array
 }
 
 /** Ganti seluruh garis invoice + hitung ulang total. Return error string atau true. */
-function invoice_lines_replace(int $invId, array $desc, array $qty, array $unit): array|string|bool
+function invoice_lines_replace(int $invId, array $desc, array $qty, array $unit): string|bool
 {
     $clean = [];
     $subtotal = 0;
@@ -1474,7 +1474,7 @@ function fee_schedule_by_id(int $id): ?array
 }
 
 /** Simpan (insert/update) fee schedule channel pembayaran. Return error string / true. */
-function fee_schedule_save(int $id, string $channel, int $feeBps, int $fixedFeeAmount, int $settlementDays, bool $active): array|string|bool
+function fee_schedule_save(int $id, string $channel, int $feeBps, int $fixedFeeAmount, int $settlementDays, bool $active): string|bool
 {
     $channel = trim($channel);
     if ($channel === '') {
@@ -1538,7 +1538,7 @@ function fx_rate_latest(string $currency, ?string $asOf = null): ?array
 }
 
 /** Simpan kurs manual (manual_terdokumentasi). Return error string / true. */
-function fx_rate_save(string $currency, int $rateToIdr, string $asOf, string $note = ''): array|string|bool
+function fx_rate_save(string $currency, int $rateToIdr, string $asOf, string $note = ''): string|bool
 {
     $currency = strtoupper(trim($currency));
     if (!preg_match('/^[A-Z]{3}$/', $currency)) {
@@ -2135,7 +2135,7 @@ function bag_set_last_scan_result(string $code, string $kind, bool|string $res):
     $_SESSION['bag_last_scan'] = [
         'code' => $code, 'kind' => $kind, 'ok' => $res === true,
         'msg' => $res === true
-            ? ('Tag ' . $code . ' — ' . ($kind === 'in' ? 'DIMUAT ke bus' : 'DIKELUARKAN dari bus') . ($tag['fullName'] ?? '' !== '' ? ' · ' . ($tag['fullName'] ?? '') : ''))
+            ? ('Tag ' . $code . ' — ' . ($kind === 'in' ? 'DIMUAT ke bus' : 'DIKELUARKAN dari bus') . (($tag['fullName'] ?? '') !== '' ? ' · ' . $tag['fullName'] : ''))
             : (string)$res,
     ];
 }
