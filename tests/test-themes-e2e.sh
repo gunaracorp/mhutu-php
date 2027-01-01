@@ -1,0 +1,120 @@
+#!/bin/bash
+# MHUTU — Uji end-to-end SISTEM TEMA (sistem tema) (v3.3.0): tema bawaan, AdminLTE 4, Gentelella
+# Prasyarat (lihat tests/README.md): SQLite demo + akun uji
+#   admin@mhutu.test / SandiUji-2026!  (role DIREKTUR)
+#   staf@mhutu.test  / SandiUji-2026!  (role FINANCE)
+# dan server hidup:  php -S 127.0.0.1:8077 router.php
+set -u
+BASE="http://127.0.0.1:8077"
+CJ="/tmp/mhutu-cookies-tema.txt"; CJ2="/tmp/mhutu-cookies-tema-staf.txt"
+rm -f "$CJ" "$CJ2"
+PASS=0; FAIL=0
+chk() { if [ "$2" = "1" ]; then echo "PASS  $1"; PASS=$((PASS+1)); else echo "FAIL  $1"; FAIL=$((FAIL+1)); fi; }
+login() { # login <jar> <email>  → cetak kode HTTP
+  local jar="$1" email="$2" tok code
+  rm -f "$jar"
+  tok=$(curl -s -c "$jar" "$BASE/admin/login" | grep -o 'name="_csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"$//')
+  code=$(curl -s -b "$jar" -c "$jar" -o /dev/null -w "%{http_code}" -X POST "$BASE/admin/login" \
+    --data-urlencode "_csrf=$tok" --data-urlencode "email=$email" --data-urlencode "pass=SandiUji-2026!")
+  echo "$code"
+}
+tokof() { curl -s -b "$CJ" -c "$CJ" "$BASE/admin/tema" | grep -o 'name="_csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"$//'; }
+pilih() { # pilih <tema> <scope> → kode HTTP
+  local t; t=$(tokof)
+  curl -s -b "$CJ" -c "$CJ" -o /dev/null -w "%{http_code}" -X POST "$BASE/admin/tema/pilih" \
+    --data-urlencode "_csrf=$t" --data-urlencode "theme=$1" --data-urlencode "scope=$2"
+}
+# urutan <a> sebelum <b> di HTML
+before() { local html="$1" a="$2" b="$3"; grep -bo "$a" <<<"$html" | head -1 | cut -d: -f1 | grep -qv '^$' && \
+  [ "$(grep -bo "$a" <<<"$html" | head -1 | cut -d: -f1)" -lt "$(grep -bo "$b" <<<"$html" | head -1 | cut -d: -f1)" ]; }
+
+# ── Aset statis & perlindungan file PHP ───────────────────────────────────
+for f in themes/adminlte/vendor/bootstrap/bootstrap.min.css themes/adminlte/vendor/bootstrap/bootstrap.bundle.min.js \
+         themes/adminlte/vendor/adminlte/adminlte.min.css themes/adminlte/vendor/adminlte/adminlte.min.js themes/adminlte/bridge.css \
+         themes/gentelella/vendor/gentelella/gentelella.css themes/gentelella/vendor/gentelella/js/main-v4-Db97wKXf.js \
+         themes/gentelella/vendor/gentelella/js/toast-Ci0YlSib.js themes/gentelella/bridge.css themes/gentelella/theme.js assets/css/admin-content.css; do
+  chk "aset 200: $f" "$([ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/$f")" = "200" ] && echo 1 || echo 0)"
+done
+for f in themes/adminlte/layout.php themes/adminlte/head.php themes/adminlte/auth.php themes/adminlte/manifest.php \
+         themes/gentelella/layout.php themes/gentelella/manifest.php admin/layout.php; do
+  chk "PHP tema tolak eksekusi langsung (404): $f" "$([ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/$f")" = "404" ] && echo 1 || echo 0)"
+done
+
+# ── Belum login: /admin/tema diarahkan ke login ────────────────────────────
+chk "/admin/tema tanpa login → 302 ke login" "$([ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/admin/tema")" = "302" ] && echo 1 || echo 0)"
+
+# ── Tema bawaan (dipaksa via pratinjau agar uji tidak bergantung default awal) ──
+L=$(curl -s "$BASE/admin/login?theme=mhutu")
+chk "login: token CSRF" "$([ "$(echo "$L" | grep -c 'name="_csrf"')" -ge 1 ] && echo 1 || echo 0)"
+chk "login: admin.css lalu admin-content.css (tema bawaan)" "$(before "$L" 'assets/css/admin.css' 'assets/css/admin-content.css' && echo 1 || echo 0)"
+chk "login: tetap dirender tema bawaan (shell)" "$(echo "$L" | grep -q 'class="shell"' && echo 1 || echo 0)"
+chk "login DIREKTUR" "$([ "$(login "$CJ" admin@mhutu.test)" = "302" ] && echo 1 || echo 0)"
+chk "pastikan baseline: default sistem = tema bawaan" "$([ "$(pilih mhutu all)" = "302" ] && echo 1 || echo 0)"
+D=$(curl -s -b "$CJ" "$BASE/admin/")
+chk "dashboard bawaan: shell + css konten" "$(echo "$D" | grep -q 'class="shell"' && echo "$D" | grep -q 'assets/css/admin-content.css' && echo 1 || echo 0)"
+chk "dashboard bawaan: nama admin tampil di header" "$(echo "$D" | grep -q 'user-name">Admin Uji' && echo 1 || echo 0)"
+chk "menu baru 'Tampilan & Tema' ada" "$(echo "$D" | grep -q 'href="/admin/tema"' && echo "$D" | grep -q 'Tampilan &amp; Tema' && echo 1 || echo 0)"
+chk "rantai audit utuh" "$(echo "$D" | grep -q 'RANTAI HASH UTUH' && echo 1 || echo 0)"
+
+# ── Halaman Tema ──────────────────────────────────────────────────────────
+T=$(curl -s -b "$CJ" "$BASE/admin/tema")
+for n in "MHUTU Klasik" "AdminLTE 4" "Gentelella" "4.10.6" "4.2.2"; do
+  chk "/tema menampilkan: $n" "$(echo "$T" | grep -qF "$n" && echo 1 || echo 0)"
+done
+chk "/tema: DIREKTUR boleh set default" "$(echo "$T" | grep -q 'value="all"' && echo 1 || echo 0)"
+
+# ── AdminLTE 4 (pilihan pribadi) ──────────────────────────────────────────
+chk "pilih adminlte (pribadi) → 302" "$([ "$(pilih adminlte me)" = "302" ] && echo 1 || echo 0)"
+A=$(curl -s -b "$CJ" "$BASE/admin/")
+chk "AdminLTE: app-wrapper + app-sidebar" "$(echo "$A" | grep -q 'class="app-wrapper"' && echo "$A" | grep -q 'app-sidebar' && echo 1 || echo 0)"
+chk "AdminLTE: urutan CSS bootstrap → adminlte → admin-content → bridge" "$(before "$A" 'bootstrap/bootstrap.min.css' 'adminlte/adminlte.min.css' && before "$A" 'adminlte/adminlte.min.css' 'assets/css/admin-content.css' && before "$A" 'assets/css/admin-content.css' 'themes/adminlte/bridge.css' && echo 1 || echo 0)"
+chk "AdminLTE: tidak memuat admin.css (shell bawaan)" "$(echo "$A" | grep -qv 'assets/css/admin.css' && echo 1 || echo 0)"
+chk "AdminLTE: treeview + filter menu + layar penuh + mode warna" "$(echo "$A" | grep -q 'data-lte-toggle="treeview"' && echo "$A" | grep -q 'data-lte-toggle="sidebar-search"' && echo "$A" | grep -q 'data-lte-toggle="fullscreen"' && echo "$A" | grep -q 'data-bs-theme-value="dark"' && echo 1 || echo 0)"
+chk "AdminLTE: 29 link menu + nama admin" "$([ "$(echo "$A" | grep -o 'href="/admin[/a-z0-9_-]*" class="nav-link' | wc -l)" -ge 29 ] && echo "$A" | grep -q 'Admin Uji' && echo 1 || echo 0)"
+K=$(curl -s -b "$CJ" "$BASE/admin/komisi/tier")
+chk "AdminLTE: /komisi/tier menyalakan item tier (bukan /komisi)" "$(echo "$K" | grep -q 'href="/admin/komisi/tier" class="nav-link active"' && ! echo "$K" | grep -q 'href="/admin/komisi" class="nav-link active"' && echo 1 || echo 0)"
+J=$(curl -s -b "$CJ" "$BASE/admin/jamaah/1")
+chk "AdminLTE: /jamaah/1 menyalakan menu Jamaah" "$(echo "$J" | grep -q 'href="/admin/jamaah" class="nav-link active"' && echo 1 || echo 0)"
+AL=$(curl -s -b "$CJ" "$BASE/admin/login")
+chk "AdminLTE: login mandiri (auth) + tanpa shell" "$(echo "$AL" | grep -q 'class="mhutu-auth"' && ! echo "$AL" | grep -q 'class="app-wrapper"' && echo "$AL" | grep -q 'adminlte/adminlte.min.css' && echo 1 || echo 0)"
+
+# ── Gentelella ────────────────────────────────────────────────────────────
+chk "pilih gentelella (pribadi) → 302" "$([ "$(pilih gentelella me)" = "302" ] && echo 1 || echo 0)"
+G=$(curl -s -b "$CJ" "$BASE/admin/")
+chk "Gentelella: data-shell + sidebar dirender server" "$(echo "$G" | grep -q 'data-shell="admin"' && echo "$G" | grep -q 'class="sidebar"' && echo "$G" | grep -q 'class="nav-tree' && echo 1 || echo 0)"
+chk "Gentelella: service worker mati (data-sw=off)" "$(echo "$G" | grep -q 'data-sw="off"' && echo 1 || echo 0)"
+chk "Gentelella: urutan CSS gentelella → admin-content → bridge + JS modul" "$(before "$G" 'gentelella/gentelella.css' 'assets/css/admin-content.css' && before "$G" 'assets/css/admin-content.css' 'themes/gentelella/bridge.css' && echo "$G" | grep -q 'main-v4-Db97wKXf.js' && echo 1 || echo 0)"
+chk "Gentelella: JSON island berisi menu mhutu (aman dari </script>)" "$(echo "$G" | grep -q 'id="gentelella-shell-config"' && echo "$G" | grep -q '"href":"/admin/komisi/tier"' && [ "$(grep 'gentelella-shell-config' <<<"$G" | grep -o '</script>' | wc -l)" -eq 1 ] && echo 1 || echo 0)"
+chk "Gentelella: toggle tema + palet perintah + perekat" "$(echo "$G" | grep -q 'class="tb-btn theme-toggle"' && echo "$G" | grep -q 'class="search-box"' && echo "$G" | grep -q 'themes/gentelella/theme.js' && echo 1 || echo 0)"
+K2=$(curl -s -b "$CJ" "$BASE/admin/komisi/tier")
+chk "Gentelella: /komisi/tier nav-sublink aktif & grup terbuka" "$(echo "$K2" | grep -q 'class="nav-sublink active" href="/admin/komisi/tier"' && echo "$K2" | grep -q 'nav-tree open has-active' && echo 1 || echo 0)"
+E=$(curl -s -b "$CJ" "$BASE/admin/invoice/2/edit")
+chk "Gentelella: tabel line-row tetap baris tabel (aturan netral di bridge)" "$(echo "$E" | grep -q '<tr class="line-row">' && curl -s "$BASE/themes/gentelella/bridge.css" | grep -q 'tr.line-row' && echo 1 || echo 0)"
+GL=$(curl -s -b "$CJ" "$BASE/admin/login")
+chk "Gentelella: login mandiri (auth) tanpa shell JS" "$(echo "$GL" | grep -q 'class="content"' && ! echo "$GL" | grep -q 'main-v4-Db97wKXf.js' && echo 1 || echo 0)"
+
+# ── Validasi & izin ───────────────────────────────────────────────────────
+chk "tema asing ditolak (422)" "$([ "$(pilih tidak-ada me)" = "422" ] && echo 1 || echo 0)"
+chk "?theme= jalur asing diabaikan (tetap gentelella)" "$(curl -s -b "$CJ" "$BASE/admin/?theme=..%2Fconfig" | grep -q 'data-shell="admin"' && echo 1 || echo 0)"
+chk "?theme=mhutu kembali ke tema bawaan" "$(curl -s -b "$CJ" "$BASE/admin/?theme=mhutu" | grep -q 'class="shell"' && echo 1 || echo 0)"
+chk "login FINANCE" "$([ "$(login "$CJ2" staf@mhutu.test)" = "302" ] && echo 1 || echo 0)"
+T2=$(curl -s -b "$CJ2" "$BASE/admin/tema")
+chk "FINANCE: opsi default disembunyikan" "$( ! echo "$T2" | grep -q 'value="all"' && echo 1 || echo 0)"
+CS="$CJ"; CJ="$CJ2"
+chk "FINANCE: set default untuk semua ditolak (403)" "$([ "$(pilih adminlte all)" = "403" ] && echo 1 || echo 0)"
+CJ="$CS"
+chk "default sistem belum berubah (masih tema bawaan)" "$(curl -s -b "$CJ2" "$BASE/admin/" | grep -q 'class="shell"' && echo 1 || echo 0)"
+chk "DIREKTUR: set default adminlte → 302" "$([ "$(pilih adminlte all)" = "302" ] && echo 1 || echo 0)"
+rm -f "$CJ2"; login "$CJ2" staf@mhutu.test >/dev/null
+chk "sesi BARU otomatis memakai default baru (AdminLTE)" "$(curl -s -b "$CJ2" "$BASE/admin/" | grep -q 'class="app-wrapper"' && echo 1 || echo 0)"
+chk "reset default ke mhutu → 302" "$([ "$(pilih mhutu all)" = "302" ] && echo 1 || echo 0)"
+T3=$(curl -s -b "$CJ" "$BASE/admin/tema")
+chk "audit tema tercatat (rantai tetap utuh)" "$(curl -s -b "$CJ" "$BASE/admin/" | grep -q 'RANTAI HASH UTUH' && curl -s -b "$CJ" "$BASE/admin/audit" | grep -q 'THEME_DEFAULT' && echo 1 || echo 0)"
+
+# ── Fallback: tema hilang/rusak tidak pernah membuat panel blank ──────────
+D2=$(curl -s -b "$CJ" "$BASE/admin/?theme=gentelella")
+chk "pratinjau ?theme=gentelella langsung aktif" "$(echo "$D2" | grep -q 'data-shell="admin"' && echo 1 || echo 0)"
+
+echo "================================"
+echo "HASIL: $PASS PASS, $FAIL FAIL"
+exit $FAIL

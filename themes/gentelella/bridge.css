@@ -1,0 +1,92 @@
+/* ═══════════════════════════════════════════════════════════════
+   MHUTU × Gentelella 2026 v4 — JEMBATAN (dimuat PALING AKHIR)
+   ═══════════════════════════════════════════════════════════════
+   (1) Token Gentelella → variabel konten mhutu (mode gelap otomatis ikut)
+   (2) Komponen mhutu (tombol, input, kartu) mengikuti bahasa visual Gentelella
+   (3) Menetralkan aturan Gentelella yang tumpang-tindih:
+       .btn* .alert .chip .form-row .card .line-row (daftar definitif:
+       scripts/css-collisions.js)
+   (4) Cetak selalu terang & tanpa shell
+   View konten mhutu tidak diubah sama sekali. */
+
+/* ── Shell: logo mhutu, ikon, banner staging ── */
+.mhutu-brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; min-width: 0; }
+.mhutu-brand:hover { text-decoration: none; }
+.brand-icon img { display: block; width: 18px; height: 18px; }
+.ic-dots { width: 14px; height: 14px; }
+.mhutu-staging { background: var(--red); color: #fff; text-align: center; font-weight: 600; font-size: 12px; letter-spacing: .5px; padding: 8px; border-radius: var(--radius); margin-bottom: 16px; }
+.footer { flex-wrap: wrap; gap: 8px; }
+
+/* ═══ (1) Variabel konten mengikuti token Gentelella ═══
+   Teks status sengaja memakai warna dengan kontras ≥ 4.5:1 (AA) — teal/merah
+   murni Gentelella terlalu terang untuk teks kecil di atas tint. */
+.content {
+  --cream: transparent;
+  --panel: var(--bg-surface);
+  --line: var(--border-color);
+  --ink: var(--text);
+  --ink-soft: var(--text-secondary);
+  --ok: #1e7a46; --warn: var(--red); --info: var(--blue);
+  --field-bg: var(--bg-surface); --field-line: var(--border-color);
+  --tint-ok: var(--green-lt); --tint-err: var(--red-lt); --tint-warn: var(--yellow-lt); --tint-info: var(--blue-lt);
+  --tint-gray: var(--bg-surface-secondary);
+  --tint-ok-line: rgba(47,179,68,.4); --tint-err-line: rgba(214,57,57,.4); --tint-warn-line: rgba(245,159,0,.5);
+  --row-hover: var(--primary-lt);
+  --shadow-hover: 0 14px 34px rgba(30,38,51,.16);
+}
+[data-theme="dark"] .content {
+  --ok: #6fd692; --warn: #ff8a80; --info: #8ab4f8;
+  --warn-text: #ffc078; --gold-text: #ffda6a;
+  --shadow-hover: 0 14px 34px rgba(0,0,0,.5);
+}
+[data-theme="dark"] .content .chip.gray { color: var(--text-secondary); }
+
+/* ═══ (2) Bahasa visual Gentelella pada komponen mhutu ═══ */
+.content .kpi, .content .panel { border-radius: var(--radius-lg); box-shadow: var(--shadow-card); border-color: var(--border-color-light); }
+
+/* Tombol utama: teal tua (kontras 5.3:1 dengan teks putih) — turunan aksen teal */
+.content .btn { height: auto; line-height: normal; white-space: normal; background: #0f7a66; color: #fff; border: 1px solid #0f7a66; border-radius: var(--radius-sm); font-weight: 600; box-shadow: none; text-decoration: none; }
+.content .btn:hover, .content .btn:focus-visible { height: auto; background: #0c6656; color: #fff; border-color: #0c6656; transform: translateY(-1px); filter: none; }
+.content .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.content .btn-sm { height: auto; padding: 5px 12px; font-size: 12.5px; }
+.content .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border-color); box-shadow: none; }
+.content .btn-ghost:hover, .content .btn-ghost:focus-visible { background: var(--bg-surface-secondary); color: var(--text); border-color: var(--border-color); }
+.content .btn-danger { background: var(--red); border-color: var(--red); color: #fff; }
+.content .btn-danger:hover, .content .btn-danger:focus-visible { background: #a82b2b; border-color: #a82b2b; color: #fff; }
+.content .btn-ok { background: #1a8a32; border-color: #1a8a32; color: #fff; }
+.content .btn-ok:hover, .content .btn-ok:focus-visible { background: #157229; border-color: #157229; color: #fff; }
+
+/* Input = form-control Gentelella */
+.content .form input, .content .form select, .content .form textarea { border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--ink); padding: 8px 12px; }
+.content .form input:focus, .content .form select:focus, .content .form textarea:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px var(--primary-lt); }
+
+/* Aturan tema :where(svg):not([width]):not([height]) ber-specificitas (0,2,0) dan membuat SEMUA
+   svg tanpa atribut ukuran menjadi 1em — termasuk grafik. Ikon konten sudah ditangani admin-content.css;
+   grafik perlu tegaskan ulang di sini (dimuat setelah CSS tema). */
+.content .chart-svg.chart-svg { width: 100%; height: 160px; }
+/* Kontrol form telanjang (mis. kotak cari) mengikuti mode warna: UA merender gelap di mode gelap */
+.content { color-scheme: light; }
+[data-theme="dark"] .content { color-scheme: dark; }
+
+/* ═══ (3) Netralisasi tumpang-tindih ═══ */
+.content .alert { display: block; gap: 0; line-height: inherit; }
+.content .chip { border: 0; height: auto; }
+.content tr.line-row, .content table .line-row { display: table-row; padding: 0; border-top: 0; font-size: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; }
+.content .card { color: var(--ink); }
+[data-theme="dark"] .login-card .brandline strong { color: var(--gold-2); }
+
+/* ═══ (4) Cetak: selalu terang, tanpa shell ═══ */
+@media print {
+  .sidebar, .topbar, .footer, .mhutu-staging, .skip-link { display: none !important; }
+  .main { margin: 0; padding-top: 0; }
+  .page-wrapper { padding: 0; }
+  .content {
+    --panel: #ffffff; --line: #cccccc; --ink: #000000; --ink-soft: #555555;
+    --ok: #1e7a46; --warn: #b3261e; --info: #2f6db8; --warn-text: #8a5a00; --gold-text: #8a6d1b;
+    --field-bg: #ffffff; --field-line: #999999;
+    --tint-ok: #e2f3e8; --tint-err: #fdecea; --tint-warn: #fff4e3; --tint-info: #e8f0fb; --tint-gray: #eef1f5;
+    --tint-ok-line: #bfe3cd; --tint-err-line: #f5c6c2; --tint-warn-line: #f2d492;
+    --row-hover: transparent; color: #000000;
+  }
+  .content .kpi, .content .panel { box-shadow: none; }
+}

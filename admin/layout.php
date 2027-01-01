@@ -1,36 +1,16 @@
 <?php
-/** MHUTU — Layout panel admin */
+/**
+ * MHUTU — Layout panel admin: TEMA BAWAAN "mhutu" (sidebar · topbar · konten)
+ * Dipakai oleh app/theme.php::theme_layout() — id 'mhutu' selalu tersedia.
+ * Urutan CSS (WAJIB): admin.css (shell) → admin-content.css (konten + :root).
+ * Menu diambil dari theme_nav_items() — satu sumber untuk semua tema.
+ */
+if (!function_exists('theme_layout')) {
+    http_response_code(404); // tidak boleh dijalankan langsung
+    exit;
+}
 $title = $title ?? 'Admin';
-$statsNav = [
-    ['/', 'chart', 'Dashboard'],
-    ['/jamaah', 'users', 'Jamaah'],
-    ['/paket', 'plane', 'Paket'],
-    ['/keberangkatan', 'kaaba', 'Keberangkatan'],
-    ['/operasional', 'clock', 'Operasional'],
-    ['/booking', 'book', 'Booking'],
-    ['/invoice', 'doc', 'Invoice'],
-    ['/pembayaran', 'wallet', 'Pembayaran'],
-    ['/jurnal', 'bank', 'Jurnal Umum'],
-    ['/bukubesar', 'ledger', 'Buku Besar'],
-    ['/kurs', 'exchange', 'Kurs & Revaluasi'],
-    ['/fee', 'repeat', 'Fee Pembayaran'],
-    ['/anomali', 'alert', 'Anomali'],
-    ['/portal-log', 'eye', 'Portal Jamaah'],
-    ['/vault', 'upload', 'Vault Dokumen'],
-    ['/pembelian', 'cart', 'Pembelian & Supplier'],
-    ['/gudang', 'box', 'Gudang & Inventori'],
-    ['/gudang/opname', 'check', 'Stock Opname'],
-    ['/agen', 'refresh', 'Agen'],
-    ['/komisi', 'star', 'Komisi'],
-    ['/komisi/tier', 'calc', 'Komisi Tier'],
-    ['/komisi/permintaan', 'edit', 'Permintaan Komisi'],
-    ['/laporan/spt-pph23', 'scale', 'SPT PPh 23'],
-    ['/audit', 'shield', 'Audit Trail'],
-    ['/laporan', 'scale', 'Laporan'],
-    ['/pengguna', 'lock', 'Pengguna'],
-    ['/pengaturan', 'sun', 'Pengaturan'],
-    ['/logs', 'eye', 'Log Sistem'],
-];
+$statsNav = theme_nav_items();
 $badgeEnv = MHUTU_APP_ENV === 'staging' ? '<span class="env-badge">STAGING — TIDAK DAPAT DILIHAT MESIN CARI</span>' : '';
 ?>
 <!DOCTYPE html>
@@ -42,6 +22,7 @@ $badgeEnv = MHUTU_APP_ENV === 'staging' ? '<span class="env-badge">STAGING — T
 <title><?= e($title) ?> — Admin MHUTU</title>
 <link rel="icon" type="image/svg+xml" href="/assets/img/logo-mhutu.svg">
 <link rel="stylesheet" href="/assets/css/admin.css?v=<?= MHUTU_ASSET_VER ?>">
+<link rel="stylesheet" href="/assets/css/admin-content.css?v=<?= MHUTU_ASSET_VER ?>">
 </head>
 <body>
 <div class="shell">
@@ -50,9 +31,10 @@ $badgeEnv = MHUTU_APP_ENV === 'staging' ? '<span class="env-badge">STAGING — T
       <img src="/assets/img/logo-mhutu.svg" width="36" height="36" alt="MHUTU">
       <div><strong>MHUTU</strong><span>v<?= MHUTU_VERSION ?> · <?= e(MHUTU_CODENAME) ?></span></div>
     </div>
-    <nav class="side-nav">
+    <nav class="side-nav" aria-label="Navigasi utama">
       <?php $cur = function_exists('admin_path') ? admin_path() : '';
-      foreach ($statsNav as [$path, $icon, $label]): ?>
+      foreach ($statsNav as $item):
+        [$path, $icon, $label] = [$item['path'], $item['icon'], $item['label']]; ?>
         <a href="<?= e(admin_url($path)) ?>" class="<?= $cur === $path || ($path === '/' && ($cur === '/' || $cur === '')) ? 'on' : '' ?>">
           <?= icon_svg($icon, 'ic-side') ?><?= e($label) ?>
         </a>

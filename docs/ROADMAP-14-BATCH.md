@@ -108,6 +108,15 @@ Legenda status: **DONE** · 🔄 berjalan · ⏳ terjadwal
 > Uji: `tests/test-batch6-e2e.sh` — 60 asersi end-to-end (alur OTP penuh + status
 > 7 seksi + boarding QR + proteksi sesi + monitor admin).
 
+## Rilis sampingan — Sistem Tema Panel Admin (v3.3.0 — WAJAH TERPILIH) ✅
+- [x] Theme Manager (`app/theme.php`): registri tema, prioritas, fallback, audit
+- [x] Tema AdminLTE 4.10.6 + Bootstrap 5.3.9 dan Gentelella 4.2.2 dari dist npm resmi (MIT)
+- [x] Halaman "Tampilan & Tema" (pribadi / default sistem untuk DIREKTUR), mode gelap
+- [x] Gaya konten terpisah dari shell (`admin-content.css`) + pelindung reset global
+- [x] Uji e2e 64 asersi + keenam batch × 3 tema + job CI; dokumentasi `docs/TEMA.md`
+- [ ] Langkah berikutnya: tema storefront publik; POST + CSRF untuk logout; komponen
+      interaktif konten (DataTable, date-picker, grafik) — rujukan `docs/OPEN-SOURCE-RADAR.md`
+
 ## Batch 7 — HRIS & Payroll (3 minggu) ⏳
 - [ ] Master karyawan + absensi + cuti (employees, attendance_records, leave_requests)
 - [ ] Payroll run: PPh 21 TER manual + slip PDF (payroll_runs, payroll_items)

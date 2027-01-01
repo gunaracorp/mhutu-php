@@ -3,6 +3,92 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
+## [3.3.0] — 2027-01-01 — WAJAH TERPILIH
+
+Panel admin multi-tema: **AdminLTE 4** dan **Gentelella 2026 v4** terpasang sebagai tema
+pilihan di samping tema bawaan — dipilih admin, mode gelap menyeluruh, tanpa build,
+tanpa CDN, tanpa menyentuh satu pun file view. Rincian: `docs/TEMA.md`.
+
+### Mengapa versi MINOR (3.2.0 → 3.3.0), bukan MAYOR? — tetap bertahap
+
+1. **Aditif dan opsional.** Default sistem tetap MHUTU Klasik; skema database, jurnal,
+   komisi, dan semua alur batch 1–6 **tidak berubah** (6 batch uji e2e = 302 asersi lolos
+   di ketiga tema).
+2. **Nol dependensi PHP runtime.** Yang ikut ke repo hanya aset front-end dist milik
+   dua tema (MIT), disalin dari paket npm resmi — bukan pustaka PHP, bukan composer.
+3. **Tanpa kewajiban kepatuhan baru.** Perubahan tema tercatat di audit trail yang sudah ada.
+
+### Ditambahkan
+
+- **Theme Manager** (`app/theme.php`): registri tema dari `themes/<id>/manifest.php`,
+  prioritas `?theme=` (pratinjau sesi) → pilihan pribadi → default sistem → tema bawaan.
+  Tema dengan aset/layout hilang **jatuh ke tema bawaan** — panel tidak pernah blank.
+  Jalur pemulihan: `/admin/?theme=mhutu`.
+- **Tema AdminLTE 4** (`themes/adminlte/`): AdminLTE 4.10.6 + Bootstrap 5.3.9 (bundle).
+  Sidebar treeview + filter menu, toggle sidebar (keadaan tersimpan), layar penuh,
+  menu warna terang/gelap/otomatis, menu pengguna, halaman login mandiri.
+- **Tema Gentelella 2026 v4** (`themes/gentelella/`): Gentelella 4.2.2 (vanilla JS, tanpa
+  Bootstrap/jQuery). Shell dirender di server mengikuti `shell-render.js`; JSON island
+  (`gentelella-shell-config`) mengisi tautan dan **palet perintah Ctrl+K dengan 29 modul**.
+  Sidebar rail (64px), laci seluler, toggle tema. `theme.js` menetralisir perilaku demo
+  template (submit palsu form tanpa `action`, chip interaktif, "Lock screen", service worker).
+- **Halaman Tampilan & Tema** (`/admin/tema`): kartu tema + pratinjau warna, pilihan
+  *hanya saya* / *semua admin* (DIREKTUR), penjelasan pemulihan.
+- **Mode gelap** untuk kedua tema: permukaan Bootstrap/Gentelella dipetakan ke variabel
+  konten; kontrol form, chip, tabel, dan cetak ikut.
+- **Fungsi bantu**: `settings_reset()` (cache settings per-request kini bisa dikosongkan),
+  9 ikon shell baru di `icon_svg()` (menu, layar penuh, matahari/bulan, dll.).
+- **Uji**: `tests/test-themes-e2e.sh` (64 asersi), `tests/setup-demo.php` (lingkungan uji
+  yang dapat direproduksi — menolak menimpa `config.php` tanpa `--force`), job CI `e2e-tema`.
+- **Dokumentasi**: `docs/TEMA.md`, `docs/OPEN-SOURCE-RADAR.md` (rujukan open-source
+  dengan metadata terverifikasi), README tema berisi SHA-256 aset.
+
+### Diubah
+
+- `admin_render()` merangkai view lewat `theme_layout()` — satu pintu untuk 55 view.
+- Gaya konten dipisah dari shell: **`assets/css/admin-content.css`** (dipakai semua tema,
+  + "pelindung" reset global) dan `assets/css/admin.css` kini hanya shell tema bawaan.
+  Tampilan tema bawaan identik dengan 3.2.0.
+- Menu admin bersumber dari `theme_nav_items()` (satu sumber untuk semua tema); item baru
+  **Tampilan & Tema**. Tiga label grup diringkas ("Penjualan", "Pengadaan", "Laporan").
+- `.htaccess` root + `themes/.htaccess`: skrip PHP tema/layout ditolak bila diakses langsung.
+- Versi: `3.3.0` · codename `WAJAH TERPILIH`.
+
+### Diperbaiki
+
+- **Aset vendor tema kini ikut ke git.** `.gitignore` lama (`vendor/`) diam-diam
+  mengabaikan `themes/*/vendor/` — di mesin pengembang tema tampak normal, tetapi clone
+  atau CI baru akan kehilangan AdminLTE & Gentelella dan jatuh ke tema bawaan. Ditambah
+  pengecualian eksplisit + langkah penjaga di job CI `e2e-tema`.
+- **`themes/` ikut ke jalur deploy cPanel tanpa rsync & rollback.** `.cpanel/deploy.sh`
+  (salin versi baru + arsip rilis) dan `.cpanel/rollback.sh` menyalin EKSPLISIT per item —
+  daftar itu kini memuat `themes`. Jalur rsync tidak terpengaruh (tidak ada exclude `vendor`).
+- **Nama & peran admin kini tampil di header tema bawaan** — sebelumnya selalu "Admin":
+  `$me` tidak pernah terdefinisi di scope layout.
+- **Ikon "Integritas Audit Trail" raksasa** (`ic-mini` tanpa aturan ukuran) di semua tema.
+- Fokus keyboard pada tombol kini terlihat (`:focus-visible`).
+
+### Keamanan (ringkas)
+
+- Aset pihak ketiga hanya dari paket npm resmi; lisensi MIT disertakan; tanpa CDN —
+  nol request browser ke pihak ketiga. Jejak SHA-256 di `themes/*/README.md`.
+- Id tema whitelist ketat (`[a-z0-9_-]` + registri); JSON island di-escape (`JSON_HEX_*`);
+  pilihan tema lewat POST + CSRF; audit untuk semua perubahan (termasuk penolakan).
+- `tests/setup-demo.php` tidak akan menyentuh instalasi sungguhan.
+
+### Uji
+
+- PHP lint 8.2 bersih (CI). SQLite smoke test CI lolos.
+- `test-batch1–6-e2e.sh` × 3 tema sebagai default: **29 · 50 · 38 · 47 · 67 · 71 asersi, 0 gagal**.
+- `test-themes-e2e.sh`: 64/64 di ketiga kondisi awal; validasi visual 40+ tangkapan layar
+  (terang/gelap/seluler) dan uji interaksi (treeview, filter menu, palet Ctrl+K, laci, rail).
+
+### Diketahui (belum diperbaiki)
+
+- Label bawaan JS Gentelella berbahasa Inggris ("Sign out?", "Profile") — menambal bundle
+  upstream sengaja dihindari.
+- `/admin/logout` masih menerima GET (warisan). Disarankan POST + CSRF.
+
 ## [3.2.0] — 2027-01-01 — JAMAAH TERHUBUNG
 
 Batch 6 selesai penuh: **Portal Jamaah OTP**. Untuk pertama kalinya jamaah melihat
