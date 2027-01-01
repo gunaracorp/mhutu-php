@@ -3,7 +3,20 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
-## [Belum dirilis]
+## [3.4.0] — 2027-01-02 — FONDASI TERUJI
+
+Fondasi mutu: **analisis statis PHPStan** dan **uji unit PHPUnit** masuk CI (tanpa Composer),
+dan **keluar sesi panel admin** kini hanya lewat POST + token CSRF. Tanpa perubahan skema
+database, tanpa dependensi runtime baru.
+
+### Mengapa versi MINOR (3.3.0 → 3.4.0)?
+
+1. **Aditif**: variabel environment `MHUTU_CONFIG_FILE`, tombol keluar di topbar Gentelella,
+   job CI `phpstan` dan `unit`, pembuka cache registri tema.
+2. **Satu perilaku berubah — demi keamanan**: GET `/admin/logout` tidak lagi mengakhiri sesi
+   (harus POST + token). Integrasi lama yang memanggil GET akan mendapat halaman konfirmasi,
+   bukan keluar.
+3. **Nol dependensi runtime**: PHPStan & PHPUnit hanya alat CI dari PHAR resmi.
 
 ### Ditambahkan
 

@@ -13,7 +13,7 @@
 [![MySQL](https://img.shields.io/badge/DB-MySQL%20%7C%20SQLite-4479A1?logo=mysql&logoColor=white&style=for-the-badge)](#-arsitektur)
 [![cPanel Ready](https://img.shields.io/badge/Deploy-cPanel%20Git%201--Klik-F06A6A?logo=cpanel&logoColor=white&style=for-the-badge)](#-deployment-cpanel-git-auto-deploy)
 [![License MIT](https://img.shields.io/badge/License-MIT-black?logo=opensourceinitiative&logoColor=white&style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/v3.3.0-WAJAH%20TERPILIH-e8c96a?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/v3.4.0-FONDASI%20TERUJI-e8c96a?style=for-the-badge)](CHANGELOG.md)
 
 **Bahasa dokumentasi:** 🇮🇩 Indonesia (utama) · 🇬🇧 [English](#-english-quick-summary) · 🇸🇦 [العربية](#-ملخص-سريع-بالعربية)
 
