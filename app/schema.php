@@ -489,7 +489,7 @@ function seed_data(): array
                     if ($agentId !== null) {
                         $ag = db()->query('SELECT commissionRateBps, commissionMode, commissionFixedAmount FROM agents WHERE id=' . $agentId)->fetch();
                         $rate = (int)($ag['commissionRateBps'] ?? 0);
-                        $kom = (int)($ag['commissionMode'] ?? '') === 'fixed' ? (int)($ag['commissionFixedAmount'] ?? 0) : (int)round($paid * $rate / 10000);
+                        $kom = ($ag['commissionMode'] ?? '') === 'fixed' ? (int)($ag['commissionFixedAmount'] ?? 0) : (int)round($paid * $rate / 10000);
                         insert_ignore('commissions', [
                             'publicId' => 'kms_seed_' . $bi, 'tenantId' => 1, 'agentId' => $agentId,
                             'bookingId' => $bid, 'receiptId' => null, 'number' => 'KMS-' . $y . '-000' . $bi,

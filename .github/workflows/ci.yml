@@ -11,6 +11,11 @@ on:
 # Solusi: checkout manual via `git clone` — klien otomatis menegosiasikan
 # object format server (teruji). Jangan kembalikan ke actions/checkout.
 
+# Komit yang diuji = komit pemicu: head PR bila event pull_request, selain itu komit push.
+# (git clone tanpa --branch selalu mengambil cabang default — PR tak akan teruji.)
+env:
+  CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
 jobs:
   php-lint:
     name: Lint sintaks PHP 8.2
@@ -20,6 +25,8 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/gunaracorp/mhutu-php.git" .
+          # Uji komit yang MEMICU (push / head PR), bukan selalu cabang default.
+          git fetch --depth 1 origin "$CHECKOUT_SHA" && git checkout --detach FETCH_HEAD
           git log --oneline -1
 
       - name: Pasang PHP 8.2
@@ -72,6 +79,128 @@ jobs:
           ' 2>&1
           rm -f config.php
 
+  e2e-tema:
+    name: Uji E2E panel — tema & 6 batch (SQLite + server bawaan PHP)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (git clone langsung, auto-negosiasi SHA-256)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/gunaracorp/mhutu-php.git" .
+          # Uji komit yang MEMICU (push / head PR), bukan selalu cabang default.
+          git fetch --depth 1 origin "$CHECKOUT_SHA" && git checkout --detach FETCH_HEAD
+          git log --oneline -1
+
+      - name: Pasang PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_sqlite, openssl, json, curl, dom
+          coverage: none
+
+      - name: Tema utuh di git & skrip deploy (regresi .gitignore / daftar salin)
+        run: |
+          # `vendor/` di .gitignore mengabaikan folder bernama vendor di kedalaman apa pun.
+          # themes/*/vendor/ wajib dikecualikan — tanpa itu aset AdminLTE & Gentelella
+          # hilang dari clone/CI dan tema diam-diam jatuh ke tema bawaan.
+          N=$(git ls-files 'themes/*/vendor/*' | wc -l)
+          echo "aset vendor tema terlacak git: $N"
+          test "$N" -ge 11
+          test -f themes/adminlte/vendor/adminlte/adminlte.min.js
+          test -f themes/gentelella/vendor/gentelella/js/main-v4-Db97wKXf.js
+          # Jalur deploy cPanel tanpa rsync & rollback.sh menyalin EKSPLISIT per item:
+          # `themes` wajib ada di daftar itu, jika tidak tema tak pernah sampai ke produksi.
+          grep -q 'lang themes views' .cpanel/deploy.sh
+          grep -q 'lang themes views' .cpanel/rollback.sh
+          echo "skrip deploy/rollback memuat themes: OK"
+
+      - name: Siapkan demo (SQLite + skema + seed + akun uji + tema default)
+        run: php tests/setup-demo.php --force --theme=mhutu
+
+      - name: Hidupkan server bawaan PHP (8077 untuk batch 1–5 & tema, 8086 untuk batch 6)
+        run: |
+          (php -S 127.0.0.1:8077 router.php > /tmp/php-8077.log 2>&1 &)
+          (php -S 127.0.0.1:8086 router.php > /tmp/php-8086.log 2>&1 &)
+          sleep 2
+          curl -sf -o /dev/null http://127.0.0.1:8077/admin/login
+
+      - name: Uji sistem tema (77 asersi)
+        run: bash tests/test-themes-e2e.sh
+
+      - name: Uji batch 1–6 dengan tiap tema sebagai default (DB demo baru per batch)
+        run: |
+          # DB demo dibuat ulang SEBELUM SETIAP batch: beberapa batch mengubah data
+          # (rooming, invoice, PO) dan README tests mewajibkan reset antar-batch.
+          for T in mhutu adminlte gentelella; do
+            for B in 1 2 3 4 5 6; do
+              php tests/setup-demo.php --force --theme=$T
+              bash tests/test-batch$B-e2e.sh
+            done
+          done
+
+      - name: Log server bila gagal
+        if: failure()
+        run: tail -40 /tmp/php-8077.log /tmp/php-8086.log data/logs/app.log || true
+
+  phpstan:
+    name: Analisis statis PHPStan 2.4.1 (PHP 8.2, tanpa Composer)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (git clone langsung, auto-negosiasi SHA-256)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/gunaracorp/mhutu-php.git" .
+          # Uji komit yang MEMICU (push / head PR), bukan selalu cabang default.
+          git fetch --depth 1 origin "$CHECKOUT_SHA" && git checkout --detach FETCH_HEAD
+          git log --oneline -1
+
+      - name: Pasang PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_sqlite, openssl, json, curl, dom
+          coverage: none
+
+      - name: Unduh phpstan.phar 2.4.1 (verifikasi SHA-256)
+        run: |
+          # PHAR resmi; versi & hash dipatok. Saat naik versi: perbarui URL, hash, dan
+          # phpstan-baseline.neon (lihat phpstan.neon). PHAR hanya alat CI — bukan dependensi runtime.
+          curl -fsSL -o /tmp/phpstan.phar \
+            https://github.com/phpstan/phpstan/releases/download/2.4.1/phpstan.phar
+          echo "cffaef13a39181cf196706da6540a9a987430306716044860cb04677d5406690  /tmp/phpstan.phar" | sha256sum -c -
+
+      - name: Analisis statis (level 5 + baseline warisan lama)
+        run: php -d memory_limit=1G /tmp/phpstan.phar analyse --no-progress --error-format=table
+
+  unit:
+    name: Uji unit PHPUnit 11.5.58 (PHP 8.2, SQLite sementara)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (git clone langsung, auto-negosiasi SHA-256)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/gunaracorp/mhutu-php.git" .
+          # Uji komit yang MEMICU (push / head PR), bukan selalu cabang default.
+          git fetch --depth 1 origin "$CHECKOUT_SHA" && git checkout --detach FETCH_HEAD
+          git log --oneline -1
+
+      - name: Pasang PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_sqlite, openssl, json, curl, dom, xml, xmlwriter, gd
+          coverage: none
+
+      - name: Unduh phpunit-11.5.58.phar (verifikasi SHA-256)
+        run: |
+          # PHAR resmi phar.phpunit.de; versi & hash dipatok. PHPUnit 11 = versi terbaru yang
+          # mendukung PHP 8.2 (12 butuh 8.3, 13 butuh 8.4). Alat CI saja — bukan dependensi runtime.
+          curl -fsSL -o /tmp/phpunit.phar https://phar.phpunit.de/phpunit-11.5.58.phar
+          echo "9d488cd5e62b8eea20dd50ea1e2b65ff6e3837183922f152c7264407f82c368e  /tmp/phpunit.phar" | sha256sum -c -
+
+      - name: Uji unit (DB SQLite sementara — config.php instalasi tak disentuh)
+        run: php -d memory_limit=512M /tmp/phpunit.phar
+
   markdown-check:
     name: Validitas dokumentasi
     runs-on: ubuntu-latest
@@ -80,6 +209,8 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/gunaracorp/mhutu-php.git" .
+          # Uji komit yang MEMICU (push / head PR), bukan selalu cabang default.
+          git fetch --depth 1 origin "$CHECKOUT_SHA" && git checkout --detach FETCH_HEAD
           git log --oneline -1
 
       - name: Pastikan README & panduan ada
@@ -87,4 +218,8 @@ jobs:
           test -f README.md
           test -f docs/PANDUAN-CPANEL-GIT.md
           test -f docs/ROADMAP-14-BATCH.md
+          test -f docs/TEMA.md
+          test -f docs/OPEN-SOURCE-RADAR.md
+          test -f themes/adminlte/README.md
+          test -f themes/gentelella/README.md
           echo "Dokumentasi lengkap."

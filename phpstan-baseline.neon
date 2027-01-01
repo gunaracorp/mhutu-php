@@ -1,0 +1,649 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Strict comparison using \=\=\= between non\-empty\-string and '''' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: admin/index.php
+
+		-
+			message: '#^Variable \$ag might not be defined\.$#'
+			identifier: variable.undefined
+			count: 6
+			path: admin/views/agen-downline.php
+
+		-
+			message: '#^Variable \$structures might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/agen-downline.php
+
+		-
+			message: '#^Variable \$tree might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/agen-downline.php
+
+		-
+			message: '#^Variable \$counts might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: admin/views/anomali.php
+
+		-
+			message: '#^Variable \$scanned might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/anomali.php
+
+		-
+			message: '#^Variable \$chain might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: admin/views/audit.php
+
+		-
+			message: '#^Variable \$commissions might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/booking-detail.php
+
+		-
+			message: '#^Variable \$invoices might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/booking-detail.php
+
+		-
+			message: '#^Variable \$jamaah might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/booking-detail.php
+
+		-
+			message: '#^Variable \$receipts might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/booking-detail.php
+
+		-
+			message: '#^Variable \$row might not be defined\.$#'
+			identifier: variable.undefined
+			count: 9
+			path: admin/views/booking-detail.php
+
+		-
+			message: '#^Variable \$agents might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/booking-form.php
+
+		-
+			message: '#^Variable \$deps might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/booking-form.php
+
+		-
+			message: '#^Variable \$pilgrims might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/booking-form.php
+
+		-
+			message: '#^Variable \$selected might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/booking-form.php
+
+		-
+			message: '#^Variable \$acc might not be defined\.$#'
+			identifier: variable.undefined
+			count: 6
+			path: admin/views/bukubesar-akun.php
+
+		-
+			message: '#^Variable \$f might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/bukubesar-akun.php
+
+		-
+			message: '#^Variable \$opening might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/bukubesar-akun.php
+
+		-
+			message: '#^Variable \$rows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/bukubesar-akun.php
+
+		-
+			message: '#^Variable \$saldoAkhir might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/bukubesar-akun.php
+
+		-
+			message: '#^Variable \$accounts might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/bukubesar.php
+
+		-
+			message: '#^Variable \$f might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/bukubesar.php
+
+		-
+			message: '#^Variable \$rows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/bukubesar.php
+
+		-
+			message: '#^Variable \$totC might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: admin/views/bukubesar.php
+
+		-
+			message: '#^Variable \$totD might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: admin/views/bukubesar.php
+
+		-
+			message: '#^Variable \$rows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/fee-list.php
+
+		-
+			message: '#^Variable \$data might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: admin/views/gudang.php
+
+		-
+			message: '#^Variable \$movements might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/gudang.php
+
+		-
+			message: '#^Variable \$stats might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/gudang.php
+
+		-
+			message: '#^Variable \$warehouses might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/gudang.php
+
+		-
+			message: '#^Variable \$inv might not be defined\.$#'
+			identifier: variable.undefined
+			count: 8
+			path: admin/views/invoice-edit.php
+
+		-
+			message: '#^Variable \$lines might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/invoice-edit.php
+
+		-
+			message: '#^Variable \$paid might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/invoice-edit.php
+
+		-
+			message: '#^Variable \$inv might not be defined\.$#'
+			identifier: variable.undefined
+			count: 12
+			path: admin/views/invoice-print.php
+
+		-
+			message: '#^Variable \$lines might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/invoice-print.php
+
+		-
+			message: '#^Variable \$bookings might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/jamaah-detail.php
+
+		-
+			message: '#^Variable \$docs might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/jamaah-detail.php
+
+		-
+			message: '#^Variable \$row might not be defined\.$#'
+			identifier: variable.undefined
+			count: 10
+			path: admin/views/jamaah-detail.php
+
+		-
+			message: '#^Variable \$pkgs might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/keberangkatan-form.php
+
+		-
+			message: '#^Variable \$rows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/keberangkatan-list.php
+
+		-
+			message: '#^Variable \$rows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/komisi-tier.php
+
+		-
+			message: '#^Variable \$exposure might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/kurs.php
+
+		-
+			message: '#^Variable \$rates might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/kurs.php
+
+		-
+			message: '#^Variable \$runs might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/kurs.php
+
+		-
+			message: '#^Variable \$rows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/laporan-spt.php
+
+		-
+			message: '#^Variable \$tahun might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: admin/views/laporan-spt.php
+
+		-
+			message: '#^Variable \$logs might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/logs.php
+
+		-
+			message: '#^Variable \$dep might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: admin/views/operasional-bagasi-cetak.php
+
+		-
+			message: '#^Variable \$dep might not be defined\.$#'
+			identifier: variable.undefined
+			count: 6
+			path: admin/views/operasional-bagasi.php
+
+		-
+			message: '#^Variable \$hasil might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/operasional-bagasi.php
+
+		-
+			message: '#^Variable \$tags might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: admin/views/operasional-bagasi.php
+
+		-
+			message: '#^Variable \$conflicts might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/operasional-bus.php
+
+		-
+			message: '#^Variable \$dep might not be defined\.$#'
+			identifier: variable.undefined
+			count: 6
+			path: admin/views/operasional-bus.php
+
+		-
+			message: '#^Variable \$fleet might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: admin/views/operasional-bus.php
+
+		-
+			message: '#^Variable \$matrix might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: admin/views/operasional-bus.php
+
+		-
+			message: '#^Variable \$dep might not be defined\.$#'
+			identifier: variable.undefined
+			count: 5
+			path: admin/views/operasional-checklist.php
+
+		-
+			message: '#^Variable \$pilgrims might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/operasional-checklist.php
+
+		-
+			message: '#^Variable \$conflicts might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/operasional-manifest.php
+
+		-
+			message: '#^Variable \$current might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/operasional-manifest.php
+
+		-
+			message: '#^Variable \$dep might not be defined\.$#'
+			identifier: variable.undefined
+			count: 7
+			path: admin/views/operasional-manifest.php
+
+		-
+			message: '#^Variable \$payload might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/operasional-manifest.php
+
+		-
+			message: '#^Variable \$versions might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/operasional-manifest.php
+
+		-
+			message: '#^Variable \$checks might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: admin/views/operasional-readiness.php
+
+		-
+			message: '#^Variable \$dep might not be defined\.$#'
+			identifier: variable.undefined
+			count: 11
+			path: admin/views/operasional-readiness.php
+
+		-
+			message: '#^Variable \$conflicts might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/operasional-rooming.php
+
+		-
+			message: '#^Variable \$dep might not be defined\.$#'
+			identifier: variable.undefined
+			count: 10
+			path: admin/views/operasional-rooming.php
+
+		-
+			message: '#^Variable \$matrix might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: admin/views/operasional-rooming.php
+
+		-
+			message: '#^Variable \$rows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/operasional.php
+
+		-
+			message: '#^Variable \$sum might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/operasional.php
+
+		-
+			message: '#^Variable \$lines might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/opname-detail.php
+
+		-
+			message: '#^Variable \$opn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: admin/views/opname-detail.php
+
+		-
+			message: '#^Variable \$data might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/opname.php
+
+		-
+			message: '#^Variable \$items might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/opname.php
+
+		-
+			message: '#^Variable \$warehouses might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/opname.php
+
+		-
+			message: '#^Variable \$rows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/paket-list.php
+
+		-
+			message: '#^Variable \$grs might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/pembelian-detail.php
+
+		-
+			message: '#^Variable \$invoices might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/pembelian-detail.php
+
+		-
+			message: '#^Variable \$lines might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/pembelian-detail.php
+
+		-
+			message: '#^Variable \$msg might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/pembelian-detail.php
+
+		-
+			message: '#^Variable \$po might not be defined\.$#'
+			identifier: variable.undefined
+			count: 12
+			path: admin/views/pembelian-detail.php
+
+		-
+			message: '#^Variable \$items might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/pembelian-form.php
+
+		-
+			message: '#^Variable \$suppliers might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/pembelian-form.php
+
+		-
+			message: '#^Variable \$data might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/pembelian.php
+
+		-
+			message: '#^Variable \$stats might not be defined\.$#'
+			identifier: variable.undefined
+			count: 5
+			path: admin/views/pembelian.php
+
+		-
+			message: '#^Variable \$rows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/pengguna-list.php
+
+		-
+			message: '#^Variable \$audits might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/portal-log.php
+
+		-
+			message: '#^Variable \$otps might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/portal-log.php
+
+		-
+			message: '#^Variable \$stats might not be defined\.$#'
+			identifier: variable.undefined
+			count: 5
+			path: admin/views/portal-log.php
+
+		-
+			message: '#^Variable \$data might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: admin/views/vault.php
+
+		-
+			message: '#^Variable \$docTypes might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/vault.php
+
+		-
+			message: '#^Variable \$pilgrims might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: admin/views/vault.php
+
+		-
+			message: '#^Variable \$stats might not be defined\.$#'
+			identifier: variable.undefined
+			count: 6
+			path: admin/views/vault.php
+
+		-
+			message: '#^Anonymous function has an unused use \$fn\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: app/qrcode.php
+
+		-
+			message: '#^Anonymous function has an unused use \$m\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: app/qrcode.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between null and null will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: app/schema.php
+
+		-
+			message: '#^Variable \$content might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: themes/adminlte/auth.php
+
+		-
+			message: '#^Variable \$content might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: themes/adminlte/layout.php
+
+		-
+			message: '#^Variable \$cur might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: themes/adminlte/layout.php
+
+		-
+			message: '#^Variable \$theme might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: themes/adminlte/layout.php
+
+		-
+			message: '#^Variable \$content might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: themes/gentelella/auth.php
+
+		-
+			message: '#^Variable \$content might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: themes/gentelella/layout.php
+
+		-
+			message: '#^Variable \$cur might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: themes/gentelella/layout.php
+
+		-
+			message: '#^Variable \$theme might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: themes/gentelella/layout.php
+
+		-
+			message: '#^Variable \$pkg might not be defined\.$#'
+			identifier: variable.undefined
+			count: 9
+			path: views/paket-detail.php
+
+		-
+			message: '#^Variable \$lang might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/partials/header.php
+
+		-
+			message: '#^Variable \$pack might not be defined\.$#'
+			identifier: variable.undefined
+			count: 7
+			path: views/portal-boarding.php
+
+		-
+			message: '#^Variable \$pack might not be defined\.$#'
+			identifier: variable.undefined
+			count: 32
+			path: views/portal-status.php

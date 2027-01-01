@@ -26,7 +26,7 @@ Options -Indexes
 </IfModule>
 
 # ---------- Blokir akses file sensitif ----------
-<FilesMatch "^(config\.php|config-sample\.php|.*\.sqlite.*|install\.lock|~.*|\.env.*|\.last-.*\.txt)$">
+<FilesMatch "^(config\.php|config-sample\.php|.*\.sqlite.*|install\.lock|~.*|\.env.*|\.last-.*\.txt|layout\.php|head\.php|auth\.php|manifest\.php)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

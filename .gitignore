@@ -30,3 +30,11 @@ node_modules/
 vendor/
 .idea/
 .vscode/
+
+# Cache hasil uji PHPUnit
+/.phpunit.cache/
+
+# Pengecualian: dist tema yang di-vendor IKUT di git (bukan vendor Composer).
+# Tanpa ini `vendor/` di atas membuat AdminLTE & Gentelella hilang dari clone/CI.
+!themes/*/vendor/
+!themes/*/vendor/**

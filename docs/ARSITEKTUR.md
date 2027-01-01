@@ -102,13 +102,39 @@ hash(n) = sha256( hash(n-1) # tenantId|entryNo|actor|role|action|entity|id|corrI
 Penamaan kolom mengikuti blueprint (camelCase) agar mapping 1:1 dan dokumen
 keputusan lama (`DECISION_LOG.md`, `AI_PROJECT_STATE.md`) tetap berlaku.
 
+## Sistem Tema Panel Admin (v3.3.0)
+
+```mermaid
+flowchart LR
+    R[admin_render
+satu pintu 55 view] --> TL[theme_layout
+app/theme.php]
+    TL -->|'mhutu'| L0[admin/layout.php
++ admin.css]
+    TL -->|'adminlte'| L1[themes/adminlte/layout.php
++ bridge.css]
+    TL -->|'gentelella'| L2[themes/gentelella/layout.php
++ bridge.css]
+    L0 & L1 & L2 --> C[admin-content.css
+gaya konten + pelinduh reset]
+```
+
+- **Urutan CSS tema eksternal:** CSS dasar tema → `admin-content.css` → `bridge.css`.
+  `admin.css` (shell navy) hanya untuk tema bawaan — kelasnya (`.sidebar .topbar .main`)
+  akan menimpa shell tema.
+- **Prioritas tema aktif:** `?theme=` (pratinjau sesi) → `$_SESSION['admin_theme']` →
+  `settings.admin_theme` (DIREKTUR) → `mhutu`. Tema rusak/hilang → fallback tema bawaan.
+- **Aset**: dist resmi (MIT) ikut di git, tanpa CDN — nol request browser ke pihak ketiga.
+  SHA-256 tiap file tercatat di `themes/<id>/README.md`. Rincian: `docs/TEMA.md`.
+
 ## Keamanan
 
 - **Input**: PDO prepared statements 100%; CSRF token semua POST; validasi & cast.
 - **Output**: `e()` (htmlspecialchars) di setiap echo view.
 - **Auth**: bcrypt (`password_hash`), throttle 5 percobaan/15 menit, idle timeout,
   session regenerate saat login, cookie httponly+samesite+secure.
-- **File**: blokir akses config/`.env`/sqlite via FilesMatch; uploads tanpa eksekusi PHP.
+- **File**: blokir akses config/`.env`/sqlite via FilesMatch; uploads tanpa eksekusi PHP;
+  skrip PHP tema/layout tidak bisa dijalankan langsung (guard + `themes/.htaccess`).
 - **Kredensial**: `config.php` di luar git; opsi `env_file` KEY=VALUE di luar webroot.
 
 ## Deployment

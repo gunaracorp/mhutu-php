@@ -47,7 +47,7 @@ if [ -d "$DEST/app" ] && [ -f "$DEST/index.php" ]; then
             "$DEST/" "$SNAP/"
     else
         # Fallback tanpa rsync — salin eksplisit per item (tanpa wildcard)
-        for item in index.php install.php migrate.php cek-mhutu.php config-sample.php .htaccess app admin assets data lang views api; do
+        for item in index.php install.php migrate.php cek-mhutu.php config-sample.php .htaccess app admin assets data lang themes views api; do
             [ -e "$DEST/$item" ] || continue
             if [ -d "$DEST/$item" ]; then
                 mkdir -p "$SNAP/$item"
@@ -87,7 +87,7 @@ if command -v rsync >/dev/null 2>&1; then
     MODE="rsync"
 else
     # Fallback tanpa rsync: salin EKSPLISIT per item (tanpa wildcard!)
-    for item in index.php install.php migrate.php cek-mhutu.php config-sample.php .htaccess app admin assets data lang views api; do
+    for item in index.php install.php migrate.php cek-mhutu.php config-sample.php .htaccess app admin assets data lang themes views api; do
         [ -e "$item" ] || continue
         if [ -d "$item" ]; then
             mkdir -p "$DEST/$item"

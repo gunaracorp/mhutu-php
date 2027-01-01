@@ -70,6 +70,19 @@ $checks[] = ['Sistem migrasi', $migOk, $migOk ? 'siap' : 'error'];
 $logsWritable = is_writable(MHUTU_ROOT . '/data/logs');
 $checks[] = ['data/logs writable', $logsWritable, $logsWritable ? 'ya' : 'chmod 755 data/logs'];
 
+$themeIds = array_keys(theme_list());
+$themesOk = in_array(theme_default(), $themeIds, true);
+$themeDetail = [];
+foreach (theme_list() as $tid => $tm) {
+    if ($tid === theme_default_id()) {
+        continue;
+    }
+    $ok = isset($tm['dir']) && is_file($tm['dir'] . '/layout.php') && is_file($tm['dir'] . '/bridge.css');
+    $themesOk = $themesOk && $ok;
+    $themeDetail[] = $tid . ($ok ? '' : ' (RUSAK → fallback tema bawaan)');
+}
+$checks[] = ['Sistem tema panel admin', $themesOk, count($themeIds) . ' tema: ' . implode(', ', $themeIds) . ' · default: ' . theme_default()];
+
 $allOk = true;
 foreach ($checks as $c) {
     if (!$c[1]) {

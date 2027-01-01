@@ -1,0 +1,147 @@
+/* ═══════════════════════════════════════════════════════════════
+   MHUTU — Panel Admin: GAYA KONTEN (tema-agnostik)
+   ═══════════════════════════════════════════════════════════════
+   Dipakai SEMUA tema (termasuk tema bawaan). Urutan pemuatan:
+     tema eksternal : CSS dasar tema  →  admin-content.css  →  themes/<id>/bridge.css
+     tema bawaan    : admin.css (shell)  →  admin-content.css
+   Nilai tiap aturan identik dengan tampilan klasik. Yang ditambahkan
+   hanya "pelindung" (blok terakhir): menormalkan reset global milik
+   Bootstrap/AdminLTE/Gentelella di dalam .content, tanpa mengubah apa pun
+   pada tema bawaan (semuanya sama dengan bawaan UA). */
+:root {
+  --navy-0: #0d1b2a; --navy-1: #16283c; --navy-2: #1b3a5b;
+  --gold: #c9a227; --gold-2: #e8c96a;
+  --cream: #faf6ee; --panel: #ffffff; --line: #e8e2d2;
+  --ink: #1a1410; --ink-soft: #5b5140;
+  --ok: #1e7a46; --warn: #b3261e; --info: #2f6db8;
+  /* Permukaan & tint — bridge.css tema gelap mengganti nilai ini */
+  --field-bg: #ffffff; --field-line: #d8ccae;
+  --tint-ok: #e2f3e8; --tint-warn: #fff4e3; --tint-err: #fdecea; --tint-info: #e8f0fb;
+  --tint-gold: rgba(201,162,39,.16); --tint-gray: #eef1f5;
+  --tint-ok-line: #bfe3cd; --tint-err-line: #f5c6c2; --tint-warn-line: #f2d492;
+  --warn-text: #8a5a00; --gold-text: #8a6d1b;
+  --row-hover: rgba(201,162,39,.05); --shadow-hover: 0 14px 34px rgba(13,27,42,.12);
+}
+
+/* Dasar konten — skala teks mhutu dipertahankan di semua tema */
+.content { font-size: 14.5px; line-height: 1.6; color: var(--ink); }
+
+/* ─── Kartu & grid ─── */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 26px; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; position: relative; overflow: hidden; transition: transform .2s, box-shadow .2s; }
+.kpi:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); }
+.kpi::before { content: ''; position: absolute; top: 0; inset-inline-start: 0; width: 4px; height: 100%; background: var(--gold); }
+.kpi-l { font-size: 12px; color: var(--ink-soft); letter-spacing: .5px; text-transform: uppercase; font-weight: 700; }
+.kpi-n { font-size: 24px; font-weight: 900; margin-top: 4px; }
+.kpi-s { font-size: 12px; color: var(--ink-soft); }
+.kpi.gold::before { background: linear-gradient(var(--gold-2), var(--gold)); }
+.kpi.green::before { background: var(--ok); }
+.kpi.blue::before { background: var(--info); }
+.kpi.red::before { background: var(--warn); }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; margin-bottom: 22px; }
+.panel h2 { font-size: 16px; margin-bottom: 14px; font-weight: 700; line-height: inherit; color: inherit; }
+.panel h2 .step-tag { display: inline-block; background: var(--tint-gold); color: var(--gold-text); font-size: 11px; font-weight: 800; padding: 2px 10px; border-radius: 999px; margin-inline-start: 8px; vertical-align: middle; }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.grid-3k { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+
+/* ─── Tabel ─── */
+.tbl-wrap { overflow-x: auto; }
+table.tbl { width: 100%; border-collapse: collapse; font-size: 13.6px; }
+.tbl th { text-align: start; font-size: 11.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-soft); padding: 10px 12px; border-bottom: 2px solid var(--line); white-space: nowrap; font-weight: 700; }
+.tbl td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:hover td { background: var(--row-hover); }
+.tbl .num { text-align: end; font-variant-numeric: tabular-nums; }
+.chip { display: inline-block; padding: 2.5px 11px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .5px; white-space: nowrap; }
+.chip.ok { background: var(--tint-ok); color: var(--ok); }
+.chip.warn { background: var(--tint-warn); color: var(--warn-text); }
+.chip.err { background: var(--tint-err); color: var(--warn); }
+.chip.info { background: var(--tint-info); color: var(--info); }
+.chip.gold { background: var(--tint-gold); color: var(--gold-text); }
+.chip.gray { background: var(--tint-gray); color: #556; }
+
+/* ─── Form ─── */
+.form { display: flex; flex-direction: column; gap: 14px; }
+.form label { font-weight: 700; font-size: 13px; display: flex; flex-direction: column; gap: 5px; }
+.form input, .form select, .form textarea {
+  padding: 10px 13px; border: 1.5px solid var(--field-line); border-radius: 10px; font-size: 14.5px; font-family: inherit; background: var(--field-bg); width: 100%; line-height: normal;
+}
+.form input:focus, .form select:focus, .form textarea:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+.form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+
+/* Tombol — properti state (hover/fokus) ditulis eksplisit agar state CSS
+   milik Bootstrap/Gentelella (.btn:hover dsb.) tidak mengubah warna/batas */
+.btn { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, var(--gold-2), var(--gold)); color: var(--navy-0); font-weight: 800; border: 0; cursor: pointer; padding: 10px 22px; border-radius: 10px; font-size: 14px; line-height: normal; vertical-align: baseline; text-decoration: none; transition: transform .2s, filter .2s; }
+.btn:hover, .btn:focus-visible { transform: translateY(-1px); filter: brightness(1.06); background: linear-gradient(135deg, var(--gold-2), var(--gold)); color: var(--navy-0); border-color: transparent; text-decoration: none; }
+.btn-sm { padding: 6px 14px; font-size: 12.5px; }
+.btn-ghost { background: transparent; border: 1.5px solid var(--gold); color: var(--gold-text); }
+.btn-ghost:hover, .btn-ghost:focus-visible { background: transparent; border-color: var(--gold); color: var(--gold-text); }
+.btn-danger { background: linear-gradient(135deg, #ef5350, #b3261e); color: #fff; }
+.btn-danger:hover, .btn-danger:focus-visible { background: linear-gradient(135deg, #ef5350, #b3261e); color: #fff; border-color: transparent; }
+.btn-ok { background: linear-gradient(135deg, #66bb6a, #1e7a46); color: #fff; }
+.btn-ok:hover, .btn-ok:focus-visible { background: linear-gradient(135deg, #66bb6a, #1e7a46); color: #fff; border-color: transparent; }
+
+.alert { border-radius: 12px; padding: 13px 16px; font-size: 14px; margin-bottom: 18px; }
+.alert.ok { background: var(--tint-ok); color: var(--ok); border: 1px solid var(--tint-ok-line); }
+.alert.err { background: var(--tint-err); color: var(--warn); border: 1px solid var(--tint-err-line); }
+.alert.warn { background: var(--tint-warn); color: var(--warn-text); border: 1px solid var(--tint-warn-line); }
+.hint { font-size: 12px; color: var(--ink-soft); }
+
+/* ─── Login ─── */
+.login-wrap { min-height: 100vh; display: grid; place-items: center; background: radial-gradient(900px 500px at 70% 10%, #24446b, var(--navy-0)); padding: 24px; }
+.login-card { background: var(--panel); color: var(--ink); border-radius: 18px; padding: 38px 36px; width: 100%; max-width: 420px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+.login-card .brandline { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.login-card .brandline strong { color: var(--navy-0); font-size: 22px; letter-spacing: 3px; }
+.login-card h1 { font-size: 17px; margin-bottom: 18px; }
+
+/* Ikon SVG inline di konten (selain grafik): ukuran mengikuti teks. Specificitas (0,2,0) —
+   ikut mengalahkan aturan svg generik milik tema. (ic-mini sebelumnya tanpa ukuran → raksasa) */
+.content svg:not(.chart-svg) { width: 1.15em; height: 1.15em; vertical-align: -.2em; flex: none; }
+
+/* ─── Dashboard chart ─── */
+.chart-svg { width: 100%; height: 160px; }
+.chart-bar { fill: url(#gbar); transition: opacity .2s; }
+.chart-bar:hover { opacity: .75; }
+
+/* ─── Fact list ─── */
+.fact-list > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.fact-list dt { color: var(--ink-soft); }
+.fact-list dd { font-weight: 700; text-align: end; }
+
+/* ─── Audit chain ─── */
+.chain-ok { display: inline-flex; align-items: center; gap: 8px; background: var(--tint-ok); color: var(--ok); border-radius: 12px; padding: 10px 16px; font-weight: 800; }
+.chain-bad { display: inline-flex; align-items: center; gap: 8px; background: var(--tint-err); color: var(--warn); border-radius: 12px; padding: 10px 16px; font-weight: 800; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+
+/* ─── Print faktur ─── */
+.invoice-doc { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 34px; max-width: 760px; }
+.invoice-doc .inv-head { display: flex; justify-content: space-between; gap: 20px; border-bottom: 3px solid var(--gold); padding-bottom: 18px; margin-bottom: 20px; }
+.invoice-doc h3 { font-size: 22px; letter-spacing: 2px; color: var(--navy-0); }
+
+/* ─── Pagination ─── */
+.pager { display: flex; gap: 8px; margin-top: 18px; }
+.pager a, .pager span { padding: 7px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.pager .cur { background: var(--gold); color: var(--navy-0); border-color: var(--gold); }
+.pager a:hover { border-color: var(--gold); color: var(--ink); }
+
+/* ─── Responsif konten ─── */
+@media (max-width: 960px) { .grid-2, .grid-3k { grid-template-columns: 1fr; } }
+
+/* ─── Cetak ─── */
+@media print { .no-print { display: none !important; } .invoice-doc { border: 0; padding: 0; } }
+
+/* ═══ PELINDUNG reset global (dalam .content) ═══
+   :where() = nol specificitas tambahan → tidak mengalahkan aturan kelas mhutu.
+   Di tema bawaan semuanya sama dengan bawaan browser (tanpa efek). */
+:where(.content) p { margin: 0; }
+:where(.content) h1, :where(.content) h2, :where(.content) h3, :where(.content) h4 { margin: 0; font-weight: 700; line-height: inherit; color: inherit; font-size: revert; }
+:where(.content) a:where(:not(.btn)):hover, :where(.content) a:where(:not(.btn)) { color: inherit; text-decoration: none; }
+:where(.content) ul, :where(.content) ol, :where(.content) dl, :where(.content) dd { margin: 0; padding: 0; }
+:where(.content) th { font-weight: 700; }
+:where(.content) label { display: inline; margin-bottom: 0; }
+:where(.content) input, :where(.content) select, :where(.content) textarea, :where(.content) button { line-height: normal; }
+:where(.content) img, :where(.content) svg { vertical-align: baseline; }
+:where(.content) code, :where(.content) kbd { font: revert; color: inherit; }
+/* kode pendek (URL pemulihan, nama tombol) jangan patah di tengah token */
+.nw { white-space: nowrap; }

@@ -34,14 +34,20 @@ function admin_url(string $p = '/'): string
     return '/admin' . ($p === '/' ? '' : $p);
 }
 
-function admin_render(string $view, array $vars = []): void
+/**
+ * Render view admin lalu rangkai dengan shell TEMA AKTIF (app/theme.php).
+ * $mode 'auth' → halaman login mandiri (tema eksternal); tema bawaan tetap
+ * merender seperti biasa. Semua var view diteruskan; layout juga menerima:
+ * $title $me $theme $theme_id $cur $auth $mode.
+ */
+function admin_render(string $view, array $vars = [], string $mode = 'shell'): void
 {
     $view = preg_replace('~\.php$~', '', $view); // terima 'dashboard' atau 'dashboard.php'
     extract($vars, EXTR_SKIP);
     ob_start();
     require __DIR__ . '/views/' . $view . '.php';
     $content = ob_get_clean();
-    require __DIR__ . '/layout.php';
+    theme_layout($content, $vars, $mode);
 }
 
 function pg(): int
@@ -88,13 +94,24 @@ if ($route === '/login' || $route === '') {
         $error = 'Email atau kata sandi salah.';
         audit('LOGIN_GAGAL', 'User', null, 'Percobaan login gagal: ' . $email);
     }
-    admin_render('login.php', ['error' => $error, 'expired' => isset($_GET['expired'])]);
+    admin_render('login.php', ['title' => 'Masuk', 'error' => $error, 'expired' => isset($_GET['expired'])], 'auth');
     exit;
 }
 
 if ($route === '/logout') {
-    admin_logout();
-    header('Location: ' . admin_url('/login'));
+    // KEAMANAN: membuka tautan (GET) tidak pernah mengakhiri sesi — jika tidak, siapa pun bisa
+    // memaksa admin keluar lewat tautan/gambar tersembunyi. Hanya POST + token CSRF yang keluar.
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        csrf_guard();
+        admin_logout();
+        header('Location: ' . admin_url('/login'));
+        exit;
+    }
+    if (!admin_logged_in()) {
+        header('Location: ' . admin_url('/login'));
+        exit;
+    }
+    admin_render('logout.php', ['title' => 'Keluar'], 'auth');
     exit;
 }
 
@@ -984,7 +1001,7 @@ if ($route === '/pembelian/invoice/match' && $_SERVER['REQUEST_METHOD'] === 'POS
     $res = three_way_match($invId);
     $back = '/pembelian';
     if ($inv) {
-        $back = '/pembelian/' . (int)$inv['supplierOrderId'] . ($res === true || is_array($res) ? '?msg=match_ok' : '?msg=' . rawurlencode((string)$res));
+        $back = '/pembelian/' . (int)$inv['supplierOrderId'] . (is_array($res) ? '?msg=match_ok' : '?msg=' . rawurlencode((string)$res));
     }
     header('Location: ' . admin_url($back));
     exit;
@@ -1264,6 +1281,55 @@ if ($route === '/pengaturan') {
         $saved = true;
     }
     admin_render('pengaturan.php', ['saved' => $saved, 'title' => 'Pengaturan']);
+    exit;
+}
+
+/* ═══════════ TAMPILAN & TEMA (v3.3.0) ═══════════
+   Pilih tema panel: pribadi (sesi login) atau default sistem (role DIREKTUR).
+   Pratinjau ?theme=<id> ditangani theme_active() (whitelist, hanya sesi). */
+if ($route === '/tema') {
+    admin_render('tema.php', [
+        'themes' => theme_list(),
+        'active' => theme_active(),
+        'default' => theme_default(),
+        'personal' => theme_is_personal(),
+        'can_default' => theme_can_set_default($me),
+        'saved' => isset($_GET['saved']),
+        'title' => 'Tampilan & Tema',
+    ]);
+    exit;
+}
+
+if ($route === '/tema/pilih' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    $id = (string)($_POST['theme'] ?? '');
+    $scope = (string)($_POST['scope'] ?? 'me');
+    if (!theme_valid($id)) {
+        http_response_code(422);
+        exit('Tema tidak dikenal.');
+    }
+    if ($scope === 'all') {
+        if (!theme_can_set_default($me)) {
+            audit('THEME_DENY', 'Tenant', 1, 'Role ' . $me['role'] . ' mencoba mengubah tema default');
+            http_response_code(403);
+            exit('Hanya DIREKTUR yang boleh mengubah tema default untuk semua admin.');
+        }
+        theme_set_default($id);
+        theme_clear_personal(); // admin ini ikut melihat default baru
+        audit('THEME_DEFAULT', 'Tenant', 1, 'Tema admin default: ' . $id);
+    } else {
+        theme_set_personal($id);
+        audit('THEME_PERSONAL', 'User', (int)$_SESSION['admin_id'], 'Tema admin pribadi: ' . $id);
+    }
+    header('Location: ' . admin_url('/tema?saved=1'));
+    exit;
+}
+
+if ($route === '/tema/reset' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    theme_clear_personal();
+    audit('THEME_RESET', 'User', (int)$_SESSION['admin_id'], 'Kembali ke tema default sistem');
+    header('Location: ' . admin_url('/tema?saved=1'));
     exit;
 }
 

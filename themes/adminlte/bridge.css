@@ -1,0 +1,113 @@
+/* ═══════════════════════════════════════════════════════════════
+   MHUTU × AdminLTE 4 — JEMBATAN (dimuat PALING AKHIR)
+   ═══════════════════════════════════════════════════════════════
+   (1) Permukaan Bootstrap → variabel konten mhutu (mode gelap otomatis ikut)
+   (2) Komponen mhutu (tombol, input, kartu) mengikuti bahasa visual AdminLTE
+   (3) Menetralkan aturan Bootstrap yang tumpang-tindih (.btn/.alert/.card)
+   (4) Cetak selalu terang & tanpa shell
+   View konten mhutu tidak diubah sama sekali. */
+
+/* Font sistem merek mhutu (tanpa CDN font) */
+body { font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; }
+
+/* Sidebar sedikit lebih lebar (bawaan 250px): label grup bahasa Indonesia lebih panjang */
+.app-wrapper { --lte-sidebar-width: 16.5rem; }
+
+/* ── Ikon SVG shell (tanpa font ikon) ── */
+.ic-shell { width: 1.05rem; height: 1.05rem; vertical-align: -.2em; }
+.ic-nav { width: 1rem; height: 1rem; }
+.ic-arrow { width: .85rem; height: .85rem; display: block; }
+.nav-arrow { font-style: normal; line-height: 1; }
+.app-header .nav-link { color: var(--bs-body-color); }
+.app-header .nav-link:hover { background: var(--bs-tertiary-bg); }
+
+/* ── Avatar inisial (tanpa foto) ── */
+.mhutu-avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: linear-gradient(135deg, var(--gold-2), var(--gold)); color: #0d1b2a; font-weight: 800; font-size: .75rem; line-height: 1; vertical-align: middle; flex: none; }
+.navbar-nav > .user-menu .mhutu-avatar { width: 2rem; height: 2rem; }
+.mhutu-avatar-lg { width: 4rem; height: 4rem; font-size: 1.1rem; border: 3px solid var(--bs-border-color-translucent); }
+.user-menu .user-header { min-height: 0; padding: 14px 10px 6px; }
+.user-menu .user-header small { display: block; margin-top: .25rem; }
+
+/* ── Banner staging ── */
+.mhutu-staging { background: var(--bs-danger); color: #fff; text-align: center; font-weight: 700; font-size: 12px; letter-spacing: 1px; padding: 6px; border-radius: var(--bs-border-radius); margin-bottom: 12px; }
+
+/* ═══ (1) Variabel konten mengikuti permukaan Bootstrap ═══ */
+.content {
+  --cream: transparent;
+  --panel: var(--bs-body-bg);
+  --line: var(--bs-border-color);
+  --ink: var(--bs-body-color);
+  --ink-soft: var(--bs-secondary-color);
+  --ok: var(--bs-success); --warn: var(--bs-danger); --info: var(--bs-primary);
+  --field-bg: var(--bs-body-bg); --field-line: var(--bs-border-color);
+  --tint-ok: rgba(var(--bs-success-rgb), .13);
+  --tint-err: rgba(var(--bs-danger-rgb), .12);
+  --tint-warn: rgba(var(--bs-warning-rgb), .16);
+  --tint-info: rgba(var(--bs-primary-rgb), .11);
+  --tint-gray: rgba(var(--bs-secondary-rgb), .14);
+  --tint-ok-line: rgba(var(--bs-success-rgb), .4);
+  --tint-err-line: rgba(var(--bs-danger-rgb), .35);
+  --tint-warn-line: rgba(var(--bs-warning-rgb), .5);
+  --row-hover: rgba(var(--bs-body-color-rgb), .04);
+  --shadow-hover: 0 14px 34px rgba(var(--bs-emphasis-color-rgb), .13);
+}
+/* Mode gelap: teks status memakai varian teks terang Bootstrap agar kontras cukup */
+[data-bs-theme="dark"] .content {
+  --ok: var(--bs-success-text-emphasis);
+  --warn: var(--bs-danger-text-emphasis);
+  --info: var(--bs-primary-text-emphasis);
+  --warn-text: var(--bs-warning-text-emphasis);
+  --gold-text: #ffda6a;
+}
+/* .chip.gray memakai warna tetap di stylesheet konten — ikut mode gelap */
+[data-bs-theme="dark"] .content .chip.gray { color: var(--bs-secondary-color); }
+
+/* ═══ (2) Bahasa visual AdminLTE pada komponen mhutu ═══ */
+.content .kpi, .content .panel { border-radius: var(--bs-border-radius-lg); box-shadow: var(--bs-box-shadow); }
+
+/* Tombol = tombol primer AdminLTE (aksen emas mhutu tetap di avatar & ikon) */
+.content .btn { background: var(--bs-primary); color: #fff; border: var(--bs-border-width) solid var(--bs-primary); border-radius: var(--bs-border-radius); font-weight: 600; box-shadow: none; text-decoration: none; }
+.content .btn:hover, .content .btn:focus-visible { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 2px 6px rgba(var(--bs-primary-rgb), .35); }
+.content .btn:focus-visible { outline: 2px solid var(--bs-body-color); outline-offset: 2px; }
+.content .btn-ghost { background: transparent; color: var(--bs-primary); border: var(--bs-border-width) solid var(--bs-primary); }
+.content .btn-ghost:hover, .content .btn-ghost:focus-visible { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
+.content .btn-danger { background: var(--bs-danger); border-color: var(--bs-danger); color: #fff; }
+.content .btn-danger:hover, .content .btn-danger:focus-visible { background: var(--bs-danger); border-color: var(--bs-danger); color: #fff; }
+.content .btn-ok { background: var(--bs-success); border-color: var(--bs-success); color: #fff; }
+.content .btn-ok:hover, .content .btn-ok:focus-visible { background: var(--bs-success); border-color: var(--bs-success); color: #fff; }
+[data-bs-theme="dark"] .content .btn-ghost { color: var(--bs-primary-text-emphasis); border-color: var(--bs-primary-text-emphasis); }
+[data-bs-theme="dark"] .content .btn-ghost:hover, [data-bs-theme="dark"] .content .btn-ghost:focus-visible { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
+/* .btn:first-child:active milik Bootstrap menulis varian tak-terdefinisi → tombol
+   akan tampak transparan selama ditekan; tegaskan ulang */
+.content .btn:active, .content .btn:first-child:active { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
+.content .btn-ghost:active, .content .btn-ghost:first-child:active { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
+.content .btn-danger:active, .content .btn-danger:first-child:active { background: var(--bs-danger); border-color: var(--bs-danger); color: #fff; }
+.content .btn-ok:active, .content .btn-ok:first-child:active { background: var(--bs-success); border-color: var(--bs-success); color: #fff; }
+
+/* Input = form-control AdminLTE */
+.content .form input, .content .form select, .content .form textarea { border: var(--bs-border-width) solid var(--bs-border-color); border-radius: var(--bs-border-radius); color: var(--ink); }
+.content .form input:focus, .content .form select:focus, .content .form textarea:focus { border-color: var(--bs-primary); outline: none; box-shadow: 0 0 0 .2rem rgba(var(--bs-primary-rgb), .25); }
+
+/* ═══ (3) Netralisasi tumpang-tindih ═══ */
+.content .alert { position: static; }
+.content .card { color: var(--ink); }
+[data-bs-theme="dark"] .login-card .brandline strong { color: var(--gold-2); }
+
+/* ═══ (4) Cetak: selalu terang, tanpa shell ═══ */
+@media print {
+  :root, .content { color-scheme: light; }
+  body { background: #fff !important; }
+  .app-header, .app-sidebar, .app-footer, .app-content-header, .mhutu-staging { display: none !important; }
+  .app-wrapper { display: block !important; min-height: 0 !important; }
+  .app-main { height: auto !important; margin: 0 !important; overflow: visible !important; }
+  .app-content { padding: 0 !important; }
+  .content {
+    --panel: #ffffff; --line: #cccccc; --ink: #000000; --ink-soft: #555555;
+    --ok: #1e7a46; --warn: #b3261e; --info: #2f6db8; --warn-text: #8a5a00; --gold-text: #8a6d1b;
+    --field-bg: #ffffff; --field-line: #999999;
+    --tint-ok: #e2f3e8; --tint-err: #fdecea; --tint-warn: #fff4e3; --tint-info: #e8f0fb; --tint-gray: #eef1f5;
+    --tint-ok-line: #bfe3cd; --tint-err-line: #f5c6c2; --tint-warn-line: #f2d492;
+    --row-hover: transparent; color: #000000;
+  }
+  .content .kpi, .content .panel { box-shadow: none; }
+}

@@ -16,9 +16,9 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Jakarta');
 
 define('MHUTU_ROOT', dirname(__DIR__));
-define('MHUTU_VERSION', '3.2.0');
-define('MHUTU_CODENAME', 'JAMAAH TERHUBUNG');
-define('MHUTU_ASSET_VER', '3.2.0');
+define('MHUTU_VERSION', '3.4.0');
+define('MHUTU_CODENAME', 'FONDASI TERUJI');
+define('MHUTU_ASSET_VER', '3.4.0');
 define('MHUTU_LANGS', ['id', 'en', 'ar']);
 
 error_reporting(E_ALL);
@@ -77,13 +77,21 @@ register_shutdown_function(function () use ($__mlog): void {
 
 /* ================= Konfigurasi ================= */
 
-if (!is_file(MHUTU_ROOT . '/config.php')) {
+// config.php di akar. Variabel environment MHUTU_CONFIG_FILE boleh menunjuk berkas lain
+// (dipakai uji unit agar tak menyentuh instalasi sungguhan). Bila ditunjuk tetapi berkasnya
+// tidak ada → dianggap belum terpasang; TIDAK diam-diam jatuh ke config.php di akar.
+$configFile = (string)getenv('MHUTU_CONFIG_FILE');
+if ($configFile === '') {
+    $configFile = MHUTU_ROOT . '/config.php';
+}
+if (!is_file($configFile)) {
     // Belum terpasang: pakai config-sample agar installer tetap bisa jalan
     $GLOBALS['__MHUTU_CONFIG_MISSING'] = true;
     $GLOBALS['MHUTU_CONFIG'] = require MHUTU_ROOT . '/config-sample.php';
 } else {
-    $GLOBALS['MHUTU_CONFIG'] = require MHUTU_ROOT . '/config.php';
+    $GLOBALS['MHUTU_CONFIG'] = require $configFile;
 }
+unset($configFile);
 
 if (!empty($GLOBALS['MHUTU_CONFIG']['debug'])) {
     ini_set('display_errors', '1');
@@ -251,14 +259,19 @@ function default_settings(): array
         // (tanpa gateway WhatsApp); 'wa' = dikirim via gateway (wa_gateway_url).
         'portal_otp_channel' => 'demo',
         'wa_gateway_url'     => '',
+
+        // Tema panel admin — default sistem (lihat app/theme.php). Admin dapat
+        // memilih tema pribadi di /admin/tema; id harus ada di theme_list().
+        'admin_theme'        => 'mhutu',
     ];
 }
 
 function settings(): array
 {
-    static $s = null;
-    if ($s !== null) {
-        return $s;
+    // cache per-request di $GLOBALS agar bisa dikosongkan settings_reset()
+    // (mis. setelah save_setting() dalam request yang sama — lihat theme_set_default)
+    if (($GLOBALS['__mhutu_settings'] ?? null) !== null) {
+        return $GLOBALS['__mhutu_settings'];
     }
     $s = default_settings();
     try {
@@ -272,7 +285,13 @@ function settings(): array
             $s[$row['key']] = $row['value'];
         }
     }
-    return $s;
+    return $GLOBALS['__mhutu_settings'] = $s;
+}
+
+/** Kosongkan cache settings — pembacaan berikutnya mengambil nilai terbaru dari DB. */
+function settings_reset(): void
+{
+    unset($GLOBALS['__mhutu_settings']);
 }
 
 function setting(string $key, string $default = ''): string
@@ -472,3 +491,4 @@ try {
 }
 
 require_once __DIR__ . '/models.php';
+require_once __DIR__ . '/theme.php';   // Theme Manager panel admin (v3.3.0)

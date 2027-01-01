@@ -55,7 +55,7 @@ fi
 echo "Restore dari: $(basename "$TARGET")"
 
 # Salin isi arsip → public_html (tanpa menyentuh runtime)
-for item in index.php install.php migrate.php cek-mhutu.php config-sample.php .htaccess app admin assets data lang views api; do
+for item in index.php install.php migrate.php cek-mhutu.php config-sample.php .htaccess app admin assets data lang themes views api; do
     [ -e "$TARGET/$item" ] || continue
     if [ -d "$TARGET/$item" ]; then
         mkdir -p "$DEST/$item"

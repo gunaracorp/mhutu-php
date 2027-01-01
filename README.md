@@ -13,7 +13,7 @@
 [![MySQL](https://img.shields.io/badge/DB-MySQL%20%7C%20SQLite-4479A1?logo=mysql&logoColor=white&style=for-the-badge)](#-arsitektur)
 [![cPanel Ready](https://img.shields.io/badge/Deploy-cPanel%20Git%201--Klik-F06A6A?logo=cpanel&logoColor=white&style=for-the-badge)](#-deployment-cpanel-git-auto-deploy)
 [![License MIT](https://img.shields.io/badge/License-MIT-black?logo=opensourceinitiative&logoColor=white&style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/v3.2.0-JAMAAH%20TERHUBUNG-e8c96a?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/v3.4.0-FONDASI%20TERUJI-e8c96a?style=for-the-badge)](CHANGELOG.md)
 
 **Bahasa dokumentasi:** 🇮🇩 Indonesia (utama) · 🇬🇧 [English](#-english-quick-summary) · 🇸🇦 [العربية](#-ملخص-سريع-بالعربية)
 
@@ -34,6 +34,7 @@
 - [Instalasi Kilat](#-instalasi-kilat)
 - [Deployment cPanel Git Auto-Deploy](#-deployment-cpanel-git-auto-deploy)
 - [Panel Admin](#-panel-admin)
+- [Sistem Tema Panel Admin](#-sistem-tema-panel-admin-v330--wajah-terpilih)
 - [Portal Jamaah](#-portal-jamaah)
 - [API Publik](#-api-publik)
 - [Keamanan Berlapis](#-keamanan-berlapis)
@@ -268,7 +269,7 @@ flowchart LR
 | Server web | Apache + mod_rewrite | bridge nginx/built-in tersedia |
 | Frontend | HTML5 + CSS vanilla + JS vanilla | animasi CSS/SVG, nol library |
 | Grafik | SVG inline animasi | nol Chart.js, nol dependensi |
-| CI | GitHub Actions | `php -l` semua file + smoke test seed SQLite |
+| CI | GitHub Actions | `php -l` semua file · smoke test seed SQLite · analisis statis PHPStan · uji unit PHPUnit · uji e2e (tema + 6 batch) |
 
 ---
 
@@ -411,7 +412,35 @@ SQLite, `data/uploads/`, `data/logs/`, `data/cache/`, `.git/`.
 | Laporan | Neraca saldo, laba-rugi, ringkasan operasional |
 | Pengguna | Kelola akun + peran + reset sandi |
 | Pengaturan | Identitas, kontak, SEO, statistik, API key, maintenance, audit on/off |
+| Tampilan & Tema ⭐ v3.3.0 | Pilih tema panel — MHUTU Klasik / AdminLTE 4 / Gentelella — pribadi atau default sistem (DIREKTUR), mode gelap |
 | Log Sistem | Log JSONL 120 baris terakhir |
+
+---
+
+## 🎨 Sistem Tema Panel Admin (v3.3.0 — WAJAH TERPILIH)
+
+Panel admin punya **tiga tema** yang bisa dipilih admin — tanpa build, tanpa CDN, dan tanpa
+mengubah satu pun file view. Dua tema open-source populer dipasang dari dist resmi (MIT),
+lisensi disertakan dan SHA-256 setiap file tercatat (`themes/*/README.md`).
+
+| Tema | Upstream | Dasar | Kekuatan | Mode gelap |
+|---|---|---|---|---|
+| **MHUTU Klasik** (bawaan) | — | CSS milik sendiri | ringan, navy & emas | — |
+| **AdminLTE 4** | [ColorlibHQ/AdminLTE](https://github.com/ColorlibHQ/AdminLTE) 4.10.6 · Bootstrap 5.3.9 | vanilla JS | sidebar treeview + **filter menu**, layar penuh, menu warna terang/gelap/otomatis | ✓ |
+| **Gentelella 2026 v4** | [ColorlibHQ/gentelella](https://github.com/ColorlibHQ/gentelella) 4.2.2 | vanilla JS, tanpa Bootstrap | **palet perintah Ctrl+K** berisi 29 modul MHUTU, sidebar rail, laci seluler | ✓ |
+
+- **Cara pakai:** menu admin **Tampilan & Tema** → pratinjau → pilih *Hanya saya* atau *Semua admin* (role DIREKTUR). Perubahan tercatat di audit trail.
+- **Aman secara desain:** default sistem tetap MHUTU Klasik; tema dengan aset hilang/rusak otomatis jatuh ke tema bawaan; jalur pemulihan `/admin/?theme=mhutu` selalu hidup.
+- **Konten tidak berubah:** 55 view memakai satu stylesheet konten (`admin-content.css`) yang "diperkuat" terhadap reset Bootstrap/Gentelella, lalu dijembatani tiap tema (`bridge.css`) — termasuk mode gelap.
+
+```bash
+php tests/setup-demo.php --force --theme=adminlte   # DB demo SQLite + 2 akun uji + tema default
+php -S 127.0.0.1:8077 router.php                    # → http://127.0.0.1:8077/admin/tema
+bash tests/test-themes-e2e.sh                        # 77 asersi (shell, izin, fallback, JSON island, keluar sesi)
+```
+
+Rincian arsitektur, cara menambah tema, keterbatasan yang jujur: **[docs/TEMA.md](docs/TEMA.md)**.
+Rujukan pustaka open-source berikutnya yang layak dipakai: **[docs/OPEN-SOURCE-RADAR.md](docs/OPEN-SOURCE-RADAR.md)**.
 
 ---
 
@@ -524,7 +553,7 @@ Dari fondasi (selesai) menuju super web app penuh — detail tiap batch:
 mhutu-php/
 ├── .cpanel.yml              # titik masuk cPanel Git deploy
 ├── .cpanel/                 # deploy.sh · rollback.sh · autopull.sh
-├── .github/workflows/ci.yml # lint PHP + smoke test SQLite
+├── .github/workflows/ci.yml # lint PHP + smoke test SQLite + PHPStan + PHPUnit + uji e2e tema & batch
 ├── .htaccess                # keamanan + pretty URL
 ├── index.php                # front controller storefront
 ├── admin/                   # panel admin (index + layout + 48 view, termasuk Operasional, Keuangan, Logistik & Ekosistem Agen)
@@ -534,12 +563,15 @@ mhutu-php/
 │   ├── helpers.php          # e() · csrf · audit() · ikon · WA
 │   ├── schema.php           # 85 tabel dual-driver + seed
 │   ├── migrations.php       # migrasi formal
-│   └── models.php           # query layer
+│   ├── models.php          # query layer
+│   └── theme.php            # Theme Manager panel admin (v3.3.0)
 ├── views/                   # storefront (layout + 9 halaman)
 ├── assets/
-│   ├── css/                 # mhutu.css + admin.css (design system)
+│   ├── css/                 # mhutu.css · admin.css (shell bawaan) · admin-content.css (konten semua tema)
 │   ├── js/mhutu.js          # vanilla interaksi
 │   └── img/logo-mhutu.svg   # logo Kaaba beranimasi
+├── themes/                  # AdminLTE 4 · Gentelella v4 — manifest, layout, bridge.css, vendor dist (nol build)
+├── tests/                   # uji e2e batch 1–6 + tema + setup-demo.php
 ├── lang/                    # id.php · en.php · ar.php
 ├── data/
 │   ├── seed/                # faqs.json · testimonials.json
@@ -548,7 +580,7 @@ mhutu-php/
 ├── install.php              # installer web 3 langkah
 ├── migrate.php              # CLI migrasi
 ├── cek-mhutu.php            # health check
-├── docs/                    # panduan cPanel · arsitektur · roadmap · API
+├── docs/                    # panduan cPanel · arsitektur · tema · radar open-source · roadmap · API
 ├── README.md · CHANGELOG.md · LICENSE · VERSION
 ```
 
@@ -627,11 +659,11 @@ Masih macet? Buka `cek-mhutu.php` — semua baris GAGAL punya petunjuk obat.
 # 2. Buat branch fitur
 git checkout -b fitur/nama-fitur
 # 3. Jaga disiplin proyek:
-#    - PHP 8.2 strict, nol dependensi runtime baru
+#    - PHP 8.2 strict, nol dependensi runtime PHP baru (aset front-end tema = dist jadi + lisensi)
 #    - setiap aksi penting memanggil audit()
 #    - semua output view lewat e()
 #    - tabel baru = update mhutu_tables() + migrasi formal
-# 4. Pastikan CI hijau (php -l + smoke test)
+# 4. Pastikan CI hijau (php -l + smoke test + PHPStan + uji e2e)
 # 5. Pull request ke main
 ```
 
@@ -649,7 +681,7 @@ Setiap perubahan penting dicatat di [CHANGELOG.md](CHANGELOG.md).
 
 ### 🕋 Dibangun dengan niat yang benar, untuk amanah yang bisa dibuktikan
 
-**MHUTU v3.2.0 — JAMAAH TERHUBUNG** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
+**MHUTU v3.3.0 — WAJAH TERPILIH** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
 
 *One language. One server. One click. Zero drama.*
 
