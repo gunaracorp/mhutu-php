@@ -89,7 +89,8 @@ function csrf_field(): string
 
 function csrf_check(): bool
 {
-    $given = $_POST['_csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    // _token = alias nama kolom lazim (Laravel) — dipakai bundle Gentelella untuk form keluar.
+    $given = $_POST['_csrf'] ?? $_POST['_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
     return is_string($given) && $given !== '' && hash_equals($_SESSION['csrf'] ?? '', $given);
 }
 

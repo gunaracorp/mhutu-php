@@ -22,6 +22,18 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
   sementara di `sys_get_temp_dir()`; `config.php` instalasi & DB sungguhan tak disentuh.
   Stub analisis `tests/stubs/phpunit.php` (PHAR tak bisa dipindai PHPStan).
 
+### Keamanan
+
+- **Keluar sesi hanya lewat POST + token CSRF.** Sebelumnya `/admin/logout` menerima GET tanpa
+  CSRF — siapa pun bisa memaksa admin keluar lewat tautan/gambar tersembunyi. GET kini hanya
+  menampilkan halaman konfirmasi (`admin/views/logout.php`); sesi tetap hidup. Tombol "Keluar" di
+  ketiga tema menjadi form POST + token (tema bawaan tampil identik dengan tautan lama).
+- Gentelella: `<meta name="csrf-token">` + alias kolom `_token` di `csrf_check()` — dibaca bundle
+  untuk form keluar bawaannya ("Sign out?"). Tanpa JS, tombol keluar di topbar tetap tersedia.
+- `auth.php` tema mengambil judul dari pemanggil ("Masuk" / "Keluar"), bukan hard-code.
+- Uji: 13 asersi e2e baru (GET tidak mengakhiri sesi, POST tanpa token → 419, POST + token keluar,
+  alias `_token`, form keluar di tiap shell) — suite tema 64 → 77 asersi; +1 uji unit.
+
 ### Diubah
 
 - `theme_list(bool $fresh = false)` + `theme_registry_reset()`: registri tema bisa dibangun ulang
@@ -47,6 +59,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
 ### Diketahui
 
+- Gentelella: saat "Sign out?" dari menu akun bundle, konsol mencatat `InvalidStateError:
+  Transition was aborted` (transisi tampilan dibatalkan karena navigasi) — perilaku bundle
+  upstream, tanpa efek pada fungsi; navigasi biasa bersih.
 - Rantai audit tanpa "jangkar" eksternal tidak mendeteksi pemotongan EKOR (penghapusan event
   terakhir); yang berubah hanya jumlah event. Tercatat sebagai uji yang mendokumentasikan batasan.
 - Seed tidak menulis event audit (hanya tindakan nyata) — smoke test CI memverifikasi rantai kosong

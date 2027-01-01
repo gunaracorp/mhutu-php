@@ -92,6 +92,16 @@ final class HelpersTest extends TestCase
         self::assertFalse(csrf_check(), 'sesi kosong → selalu ditolak');
     }
 
+    public function testCsrfAcceptsTokenAliasUsedByGentelellaBundle(): void
+    {
+        $_SESSION = [];
+        $t = csrf_token();
+        $_POST['_token'] = $t;
+        self::assertTrue(csrf_check(), '_token = alias _csrf (bundle Gentelella mengirim _token)');
+        $_POST['_token'] = str_repeat('f', 64);
+        self::assertFalse(csrf_check());
+    }
+
     public function testIconSvgFallsBackToStarAndEscapesClass(): void
     {
         self::assertStringStartsWith('<svg class="ic-x"', icon_svg('menu', 'ic-x'));

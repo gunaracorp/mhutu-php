@@ -7,7 +7,7 @@
 
 | Sudah selesai (ada di repo, teruji) | Baru direncanakan (belum dipasang) | Perlu diverifikasi |
 |---|---|---|
-| AdminLTE 4.10.6 dan Gentelella 4.2.2 (+ Bootstrap 5.3.9) terpasang sebagai **tema panel admin** v3.3.0: MIT, berkas dist di-vendor tanpa CDN, SHA-256 tercatat, diuji e2e pada 3 tema (lihat `docs/TEMA.md`) | Seluruh langkah adopsi di §9 — PHPMailer, FPDF, DataTables, Tom Select, grafik, tanggal Hijriah, alat kualitas di CI. **Belum satu pun dipasang** | Lisensi yang tak terdeteksi GitHub (§2), ekstensi PHP di hosting sungguhan (`php -m`), dan seluruh angka di dokumen ini — semuanya berubah seiring waktu |
+| AdminLTE 4.10.6 dan Gentelella 4.2.2 (+ Bootstrap 5.3.9) terpasang sebagai **tema panel admin** v3.3.0: MIT, berkas dist di-vendor tanpa CDN, SHA-256 tercatat, diuji e2e pada 3 tema (lihat `docs/TEMA.md`) | **Selesai di 3.4.0:** langkah 1–2 (PHPStan & PHPUnit di CI) dan 8 (keluar sesi POST + CSRF). **Belum:** PHPMailer, FPDF, DataTables, Tom Select, grafik, tanggal Hijriah | Lisensi yang tak terdeteksi GitHub (§2), ekstensi PHP di hosting sungguhan (`php -m`), dan seluruh angka di dokumen ini — semuanya berubah seiring waktu |
 
 Dokumen terkait: [`docs/TEMA.md`](TEMA.md) (sistem tema), `CHANGELOG.md` 3.3.0, `docs/ROADMAP-14-BATCH.md`.
 
@@ -195,20 +195,20 @@ salah satunya menarik, mintalah izin penulis lebih dulu.
 | Uang disimpan sebagai bilangan bulat | skema: kolom `amount` bertipe `I` |
 | QR, rantai audit, sistem tema sudah ada sendiri | `app/qrcode.php`, `audit()`, `app/theme.php` |
 | Tanpa Composer, PHPUnit, analisis statis | CI punya 3 job: lint PHP 8.2, e2e tema & 6 batch, validitas dokumen |
-| Keluar sesi lewat GET | `/admin/logout` tanpa pemeriksaan metode atau CSRF |
+| Keluar sesi: dulu lewat GET | Sebelum 3.4.0 `/admin/logout` menerima GET tanpa CSRF — kini hanya POST + token; GET menampilkan konfirmasi |
 
-**Rencana adopsi** — *belum satu pun dikerjakan*; urutan = nilai tertinggi dulu:
+**Rencana adopsi** — langkah 1, 2, dan 8 **selesai di 3.4.0**; sisanya belum dikerjakan; urutan = nilai tertinggi dulu:
 
 | # | Langkah | Sumber | Mengapa | Beban* | Dinyatakan selesai bila |
 |---|---|---|---|---|---|
-| 1 | Analisis statis di CI | PHPStan 2.4.1 | ±7.800 baris inti (`app/*.php` + `admin/index.php`) kini hanya diuji sintaks dan e2e | S | job CI hijau; kode baru bersih, warisan lama di-baseline |
-| 2 | Unit test fungsi murni | PHPUnit 11.5.58 | rantai audit, `qr_matrix()`, registri tema layak diuji cepat tanpa server | S | uji unit ikut berjalan di CI |
+| 1 ✅ 3.4.0 | Analisis statis di CI | PHPStan 2.4.1 | ±7.800 baris inti (`app/*.php` + `admin/index.php`) kini hanya diuji sintaks dan e2e | S | job CI hijau; kode baru bersih, warisan lama di-baseline |
+| 2 ✅ 3.4.0 | Unit test fungsi murni | PHPUnit 11.5.58 | rantai audit, `qr_matrix()`, registri tema layak diuji cepat tanpa server | S | uji unit ikut berjalan di CI |
 | 3 | Kirim email | PHPMailer 7.5.3 | invoice/kwitansi dan OTP cadangan WhatsApp — saat ini tak ada jalur email sama sekali | M | e2e memakai SMTP tiruan; tak ada pengiriman nyata di uji |
 | 4 | Grafik dashboard | ECharts 6.1.0 **atau** Chart.js 4.6.4 | grafik manual terbatas dan warnanya tak mengikuti mode gelap | M | uji e2e tema hijau di 3 tema, terang dan gelap |
 | 5 | Tabel besar & kotak pilih | DataTables 3.1.8 + Tom Select 2.7.0 | 63 tabel dan 53 `<select>` tanpa urut/cari | M | tabel tetap terbaca tanpa JS; tak ada tabrakan CSS |
 | 6 | Tanggal Hijriah | `Intl` bawaan — tanpa pustaka | sistem Haji/Umrah tanpa satu pun tanggal Hijriah | S | hasil sama dengan uji di bawah, di browser yang dipakai staf |
 | 7 | PDF resmi | FPDF 1.9.0 | unduhan PDF untuk arsip dan lampiran email (langkah 3) | M | PDF terbuka di pembaca umum; teks Indonesia tampil benar |
-| 8 | Perbaiki keluar sesi | tanpa pustaka | GET tanpa CSRF → staf bisa dipaksa keluar lewat tautan | S | hanya POST + token CSRF; uji e2e diperbarui |
+| 8 ✅ 3.4.0 | Perbaiki keluar sesi | tanpa pustaka | GET tanpa CSRF → staf bisa dipaksa keluar lewat tautan | S | hanya POST + token CSRF; uji e2e diperbarui |
 | 9 | Opsional, bila kebutuhan muncul | SweetAlert2, flatpickr, SortableJS, ZipStream, Intervention/image 3.11.10, commerceguys/addressing, Tabler | lihat status 🟡 pada tabel | — | — |
 
 \* Beban S/M/L = perkiraan kasar (S: ±1 hari, M: beberapa hari, L: berminggu-minggu). Perkiraan, bukan janji.

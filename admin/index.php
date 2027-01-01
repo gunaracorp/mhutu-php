@@ -94,13 +94,24 @@ if ($route === '/login' || $route === '') {
         $error = 'Email atau kata sandi salah.';
         audit('LOGIN_GAGAL', 'User', null, 'Percobaan login gagal: ' . $email);
     }
-    admin_render('login.php', ['error' => $error, 'expired' => isset($_GET['expired'])], 'auth');
+    admin_render('login.php', ['title' => 'Masuk', 'error' => $error, 'expired' => isset($_GET['expired'])], 'auth');
     exit;
 }
 
 if ($route === '/logout') {
-    admin_logout();
-    header('Location: ' . admin_url('/login'));
+    // KEAMANAN: membuka tautan (GET) tidak pernah mengakhiri sesi — jika tidak, siapa pun bisa
+    // memaksa admin keluar lewat tautan/gambar tersembunyi. Hanya POST + token CSRF yang keluar.
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        csrf_guard();
+        admin_logout();
+        header('Location: ' . admin_url('/login'));
+        exit;
+    }
+    if (!admin_logged_in()) {
+        header('Location: ' . admin_url('/login'));
+        exit;
+    }
+    admin_render('logout.php', ['title' => 'Keluar'], 'auth');
     exit;
 }
 

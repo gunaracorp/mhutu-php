@@ -21,7 +21,7 @@ bash tests/test-batch3-e2e.sh   # Rooming, Bus & Bagasi — 38 asersi
 bash tests/test-batch4-e2e.sh   # Agen Power Up (komisi tiered, downline, SPT PPh 23) — 47 asersi
 bash tests/test-batch5-e2e.sh   # Vault + 3-Way Match + Gudang — 67 asersi
 bash tests/test-batch6-e2e.sh   # Portal Jamaah OTP (login OTP, status 7 seksi, QR boarding) — 71 asersi (server di port 8086)
-bash tests/test-themes-e2e.sh    # SISTEM TEMA (v3.3.0): shell 3 tema, urutan CSS, izin, fallback, JSON island — 64 asersi
+bash tests/test-themes-e2e.sh    # SISTEM TEMA (v3.3.0): shell 3 tema, urutan CSS, izin, fallback, JSON island, keluar sesi POST+CSRF — 77 asersi
 ```
 
 ## Uji unit — PHPUnit 11 (tanpa Composer)

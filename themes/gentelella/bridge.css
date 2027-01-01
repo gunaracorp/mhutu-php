@@ -90,3 +90,6 @@
   }
   .content .kpi, .content .panel { box-shadow: none; }
 }
+
+/* tombol keluar = form POST+CSRF; display:contents agar tombol ikut flex topbar */
+.topbar .tb-logout { display: contents; }

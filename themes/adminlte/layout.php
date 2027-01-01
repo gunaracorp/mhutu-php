@@ -73,7 +73,7 @@ require __DIR__ . '/head.php';
               <a href="<?= e(admin_url('/tema')) ?>" class="btn btn-outline-secondary btn-sm float-end">Tampilan &amp; Tema</a>
             </li>
             <li class="user-footer">
-              <a href="<?= e(admin_url('/logout')) ?>" class="btn btn-outline-danger btn-sm float-end">Keluar</a>
+              <form method="post" action="<?= e(admin_url('/logout')) ?>" class="float-end"><?= csrf_field() ?><button type="submit" class="btn btn-outline-danger btn-sm">Keluar</button></form>
             </li>
           </ul>
         </li>

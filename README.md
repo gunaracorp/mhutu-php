@@ -436,7 +436,7 @@ lisensi disertakan dan SHA-256 setiap file tercatat (`themes/*/README.md`).
 ```bash
 php tests/setup-demo.php --force --theme=adminlte   # DB demo SQLite + 2 akun uji + tema default
 php -S 127.0.0.1:8077 router.php                    # → http://127.0.0.1:8077/admin/tema
-bash tests/test-themes-e2e.sh                        # 64 asersi (shell, izin, fallback, JSON island)
+bash tests/test-themes-e2e.sh                        # 77 asersi (shell, izin, fallback, JSON island, keluar sesi)
 ```
 
 Rincian arsitektur, cara menambah tema, keterbatasan yang jujur: **[docs/TEMA.md](docs/TEMA.md)**.

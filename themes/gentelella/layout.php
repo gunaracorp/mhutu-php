@@ -114,6 +114,7 @@ endforeach; ?>
   </div>
   <div class="topbar-right">
     <a class="tb-btn tb-docs" href="<?= e(u('/')) ?>" target="_blank" rel="noopener" title="Lihat situs publik"><?= icon_svg('external') ?><span>Situs</span></a>
+    <form class="tb-logout" method="post" action="<?= e(admin_url('/logout')) ?>" title="Keluar dari panel"><?= csrf_field() ?><button class="tb-btn" type="submit" aria-label="Keluar dari panel"><?= icon_svg('lock') ?></button></form>
     <button class="tb-btn theme-toggle" type="button" title="Mode gelap / terang" aria-label="Ganti mode terang / gelap" aria-pressed="false">
       <?= icon_svg('sun', 'theme-icon-light') ?>
       <?= icon_svg('moon', 'theme-icon-dark') ?>

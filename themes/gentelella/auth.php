@@ -9,7 +9,7 @@ if (!function_exists('theme_layout')) {
     http_response_code(404);
     exit;
 }
-$pageTitle = 'Masuk';
+$pageTitle = (string)($title ?? 'Masuk'); // judul dari pemanggil: Masuk (login) / Keluar (konfirmasi)
 $bodyAttrs = '';
 require __DIR__ . '/head.php';
 ?>

@@ -42,7 +42,7 @@ $badgeEnv = MHUTU_APP_ENV === 'staging' ? '<span class="env-badge">STAGING — T
     </nav>
     <div class="side-foot">
       <a href="<?= e(u('/')) ?>" target="_blank"><?= icon_svg('eye', 'ic-side') ?>Lihat Situs</a>
-      <a href="<?= e(admin_url('/logout')) ?>" class="side-out"><?= icon_svg('lock', 'ic-side') ?>Keluar</a>
+      <form method="post" action="<?= e(admin_url('/logout')) ?>" class="side-out-form"><?= csrf_field() ?><button type="submit" class="side-out"><?= icon_svg('lock', 'ic-side') ?>Keluar</button></form>
     </div>
   </aside>
   <div class="main">

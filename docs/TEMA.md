@@ -5,7 +5,7 @@
 > tanpa build, tanpa CDN, tanpa menyentuh satu pun file view.
 
 - Apa yang sudah berjalan sekarang: sistem tema lengkap (registri, pemilih, mode gelap,
-  palet perintah, uji e2e). Lihat `tests/test-themes-e2e.sh` (64 asersi) dan CHANGELOG 3.3.0.
+  palet perintah, uji e2e). Lihat `tests/test-themes-e2e.sh` (77 asersi) dan CHANGELOG 3.3.0 / 3.4.0.
 - Apa yang belum: lihat "Keterbatasan & langkah berikutnya" di dokumen ini.
 
 ## 1. Arsitektur
@@ -75,6 +75,12 @@ dinetralkan di `bridge.css` — daftar definitif dihasilkan `scripts/css-collisi
    - *Semua admin* — menjadi default sistem (hanya **DIREKTUR**).
 4. Mode gelap: ikon bulan/matahari di header (tersimpan per-browser).
 
+**Keluar sesi** (sejak 3.4.0) aman dari paksa-keluar: tombol "Keluar" di ketiga tema adalah form
+**POST + token CSRF** (tema bawaan tampil seperti tautan lama). Membuka `/admin/logout` dengan GET
+**tidak** mengakhiri sesi — hanya menampilkan halaman konfirmasi. Gentelella: bundle membuat form
+keluar sendiri dari `<meta name="csrf-token">` dan mengirim kolom `_token` (alias `_csrf` yang
+diterima `csrf_check()`); tanpa JS, tombol keluar di topbar tetap tersedia.
+
 | Tema | Default sistem? | Perlu disetujui DIREKTUR |
 |---|---|---|
 | `mhutu` — MHUTU Klasik | bawaan | — |
@@ -135,8 +141,6 @@ terpasang di tujuan.
 - **Tanpa Control Sidebar / widget demo AdminLTE**: hanya shell + interaksi inti yang diaktifkan.
 - **Font**: kedua tema memakai font sistem (bukan Source Sans 3 / Inter dari CDN). Bila ingin
   Inter asli, self-host `@fontsource-variable/inter` (OFL) di `themes/gentelella/vendor/fonts`.
-- **Logout masih GET** (warisan sebelum 3.3.0): `/admin/logout` menerima GET. Disarankan POST
-  dengan CSRF — lihat rekomendasi keamanan di `docs/OPEN-SOURCE-RADAR.md`.
 - Belum ada tema untuk **storefront publik** (`views/*.php`); sistem tema saat ini khusus panel admin.
 - Komponen interaktif kaya (DataTable, date-picker, grafik) belum dipakai view konten — daftar
   kandidat siap pakai ada di `docs/OPEN-SOURCE-RADAR.md`.

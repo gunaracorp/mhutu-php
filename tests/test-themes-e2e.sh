@@ -115,6 +115,31 @@ chk "audit tema tercatat (rantai tetap utuh)" "$(curl -s -b "$CJ" "$BASE/admin/"
 D2=$(curl -s -b "$CJ" "$BASE/admin/?theme=gentelella")
 chk "pratinjau ?theme=gentelella langsung aktif" "$(echo "$D2" | grep -q 'data-shell="admin"' && echo 1 || echo 0)"
 
+# ── Keluar sesi: membuka tautan (GET) tidak mengakhiri sesi; hanya POST + token CSRF ──
+for T in adminlte gentelella; do
+  X=$(curl -s -b "$CJ" -c "$CJ" "$BASE/admin/?theme=$T")
+  chk "$T: shell memuat form keluar POST + token" "$(echo "$X" | grep "method=\"post\" action=\"/admin/logout\"" | grep -q "name=\"_csrf\"" && echo 1 || echo 0)"
+done
+chk "Gentelella: meta csrf-token (dibaca bundle → kolom _token)" "$(curl -s -b "$CJ" "$BASE/admin/?theme=gentelella" | grep -q "name=\"csrf-token\" content=\"[0-9a-f]\{64\}\"" && echo 1 || echo 0)"
+D0=$(curl -s -b "$CJ" -c "$CJ" "$BASE/admin/?theme=mhutu")
+chk "tema bawaan: tombol keluar = form POST + token" "$(echo "$D0" | grep "class=\"side-out-form\"" | grep -q "name=\"_csrf\"" && echo 1 || echo 0)"
+TOK=$(echo "$D0" | grep -o "name=\"_csrf\" value=\"[^\"]*\"" | head -1 | sed "s/.*value=\"//;s/\"$//")
+G=$(curl -s -b "$CJ" -o /tmp/mhutu-logout.html -w "%{http_code}" "$BASE/admin/logout")
+chk "GET /admin/logout → halaman konfirmasi (200)" "$([ "$G" = "200" ] && echo 1 || echo 0)"
+chk "konfirmasi keluar: form POST + token CSRF" "$(grep -q "method=\"post\" action=\"/admin/logout\"" /tmp/mhutu-logout.html && grep -q "name=\"_csrf\"" /tmp/mhutu-logout.html && echo 1 || echo 0)"
+chk "sesi tetap hidup setelah GET logout" "$([ "$(curl -s -b "$CJ" -o /dev/null -w "%{http_code}" "$BASE/admin/")" = "200" ] && echo 1 || echo 0)"
+chk "POST tanpa token → 419" "$([ "$(curl -s -b "$CJ" -o /dev/null -w "%{http_code}" -X POST "$BASE/admin/logout")" = "419" ] && echo 1 || echo 0)"
+chk "sesi tetap hidup setelah POST tanpa token" "$([ "$(curl -s -b "$CJ" -o /dev/null -w "%{http_code}" "$BASE/admin/")" = "200" ] && echo 1 || echo 0)"
+P1=$(curl -s -b "$CJ" -o /dev/null -w "%{http_code} %{redirect_url}" -X POST --data-urlencode "_csrf=$TOK" "$BASE/admin/logout")
+chk "POST + token → 302 ke /admin/login" "$([ "$P1" = "302 $BASE/admin/login" ] && echo 1 || echo 0)"
+chk "sesi benar-benar mati setelah keluar" "$([ "$(curl -s -b "$CJ" -o /dev/null -w "%{http_code}" "$BASE/admin/")" = "302" ] && echo 1 || echo 0)"
+chk "belum login: GET logout diarahkan ke login (302)" "$([ "$(curl -s -o /dev/null -w "%{http_code}" "$BASE/admin/logout")" = "302" ] && echo 1 || echo 0)"
+# alias _token: bundle Gentelella membuat form keluar dari <meta name="csrf-token">
+login "$CJ2" admin@mhutu.test >/dev/null
+TOK2=$(curl -s -b "$CJ2" -c "$CJ2" "$BASE/admin/?theme=gentelella" | grep -o "name=\"csrf-token\" content=\"[^\"]*\"" | sed "s/.*content=\"//;s/\"$//")
+chk "POST + alias _token (Gentelella) → keluar (302)" "$([ "$(curl -s -b "$CJ2" -o /dev/null -w "%{http_code}" -X POST --data-urlencode "_token=$TOK2" "$BASE/admin/logout")" = "302" ] && echo 1 || echo 0)"
+rm -f "$CJ2" /tmp/mhutu-logout.html
+
 echo "================================"
 echo "HASIL: $PASS PASS, $FAIL FAIL"
 exit $FAIL

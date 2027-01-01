@@ -124,7 +124,7 @@ jobs:
           sleep 2
           curl -sf -o /dev/null http://127.0.0.1:8077/admin/login
 
-      - name: Uji sistem tema (64 asersi)
+      - name: Uji sistem tema (77 asersi)
         run: bash tests/test-themes-e2e.sh
 
       - name: Uji batch 1–6 dengan tiap tema sebagai default (DB demo baru per batch)

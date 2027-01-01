@@ -19,6 +19,7 @@ $a = $a ?? static fn (string $rel): string => theme_asset($theme_id, $rel);
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="csrf-token" content="<?= e(csrf_token()) ?>">
 <meta name="color-scheme" content="light dark">
 <title><?= e($pageTitle) ?> — Admin MHUTU</title>
 <link rel="icon" type="image/svg+xml" href="/assets/img/logo-mhutu.svg">
