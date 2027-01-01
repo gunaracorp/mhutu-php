@@ -4,7 +4,7 @@
     <div>
       <h2 style="margin:0">Manifest Kloter — <span class="mono"><?= e($dep['code']) ?></span></h2>
       <p class="hint" style="margin:6px 0 0">
-        <?= e($dep['pkgName'] ?? '') ?> · berangkat <?= e(tanggal_id($dep['departureDate'])) ?> · kembali <?= e(tanggal_id($dep['returnDate'])) ?>
+        <?= e($dep['pkgName'] ?? '') ?> · berangkat <?= tanggal_id_hijri($dep['departureDate']) ?> · kembali <?= tanggal_id_hijri($dep['returnDate']) ?>
       </p>
     </div>
     <div style="display:flex;gap:6px">

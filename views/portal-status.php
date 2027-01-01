@@ -41,7 +41,7 @@ require_once MHUTU_ROOT . '/app/qrcode.php'; ?>
     <div class="card-soft reveal d1" style="text-align:center">
       <span class="badge-status st-<?= e($pack['booking']['status']) ?>"><?= e(strtoupper((string)$pack['booking']['status'])) ?></span>
       <h2 style="margin:12px 0 2px"><?= e((string)$pack['booking']['pkgName']) ?></h2>
-      <p class="section-sub" style="margin:0"><?= e(tanggal_id((string)$pack['booking']['departureDate'])) ?> · <?= e((string)$pack['booking']['depCode']) ?></p>
+      <p class="section-sub" style="margin:0"><?= tanggal_id_hijri((string)$pack['booking']['departureDate'], ' ') ?> · <?= e((string)$pack['booking']['depCode']) ?></p>
       <?php $pct = (int)$pack['booking']['netAmount'] > 0 ? min(100, (int)round($pack['paid'] / (int)$pack['booking']['netAmount'] * 100)) : 0; ?>
       <div class="prog" role="progressbar" aria-valuenow="<?= $pct ?>" aria-valuemin="0" aria-valuemax="100"><i style="width:<?= $pct ?>%"></i></div>
       <div class="prog-lab">
@@ -53,8 +53,8 @@ require_once MHUTU_ROOT . '/app/qrcode.php'; ?>
     <div class="st-sec reveal"><h2><?= icon_svg('plane', 'ic-mini') ?> <?= e(t('portal_sec_itin')) ?></h2></div>
     <dl class="fact-list reveal">
       <div><dt><?= e(t('portal_package')) ?></dt><dd><?= e((string)$pack['booking']['pkgName']) ?> (<?= e(t('days')) ?>: <?= (int)$pack['booking']['durationDays'] ?>)</dd></div>
-      <div><dt><?= e(t('portal_departure')) ?></dt><dd><?= e(tanggal_id((string)$pack['booking']['departureDate'])) ?> — <?= e((string)$pack['booking']['depCode']) ?></dd></div>
-      <div><dt><?= e(t('portal_return')) ?></dt><dd><?= e($pack['booking']['returnDate'] ? tanggal_id((string)$pack['booking']['returnDate']) : '—') ?></dd></div>
+      <div><dt><?= e(t('portal_departure')) ?></dt><dd><?= tanggal_id_hijri((string)$pack['booking']['departureDate']) ?> — <?= e((string)$pack['booking']['depCode']) ?></dd></div>
+      <div><dt><?= e(t('portal_return')) ?></dt><dd><?= tanggal_id_hijri($pack['booking']['returnDate'] ? (string)$pack['booking']['returnDate'] : null) ?></dd></div>
       <div><dt><?= e(t('portal_hotel_mak')) ?></dt><dd><?= e((string)$pack['booking']['hotelMakkah']) ?></dd></div>
       <div><dt><?= e(t('portal_hotel_mad')) ?></dt><dd><?= e((string)$pack['booking']['hotelMadinah']) ?></dd></div>
       <div><dt><?= e(t('portal_airline')) ?></dt><dd><?= e((string)$pack['booking']['airline']) ?></dd></div>

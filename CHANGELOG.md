@@ -3,6 +3,36 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
+## [3.5.0] — BELUM DIRILIS (cabang `feat/v3.5.0-hijri-email-grafik`) — WAKTU & KIRIMAN
+
+Dalam pengerjaan; isi bagian ini bertambah sampai rilis. Langkah yang sudah masuk dan teruji
+dicatat begitu selesai — lihat tiap butir untuk buktinya.
+
+### Ditambahkan
+
+- **Tanggal Hijriah di samping tanggal Masehi — tanpa pustaka, tanpa permintaan jaringan.**
+  Server hanya menaruh penanda kosong: `hijri_hint()` menghasilkan `<small class="hijri" data-hijri="YYYY-MM-DD">`,
+  `tanggal_id_hijri()` menggabungkannya dengan tanggal Masehi dalam satu ekspresi aman-HTML
+  (`app/helpers.php`). Teksnya diisi di browser oleh `assets/js/hijri.js` lewat `Intl` bawaan
+  (kalender Umm al-Qura, lokal `id-u-ca-islamic-umalqura-nu-latn`). Browser/ICU tanpa kalender Islam
+  atau tanggal tak valid → penanda dilepas; tanggal Masehi tetap tampil utuh; tanpa JS: tak ada yang tampil.
+  Dipakai di: daftar keberangkatan (baris kedua di tiap sel tanggal — kolom tak melebar di ponsel),
+  manifest kloter, kartu keberangkatan halaman paket publik, status portal jamaah, dan boarding pass.
+  Contoh: `1 Februari 2027 (24 Syakban 1448 H)`.
+- **Uji**: `tests/unit/HijriTest.php` (4 uji; suite 47 → 51 uji, 1.568 → 1.593 asersi); 13 asersi e2e
+  server di `tests/test-themes-e2e.sh` (77 → 90: aset, penanda seed, shell 3 tema memuat skrip, situs publik);
+  `tests/browser-hijri-check.sh` — pengisian di Chrome sungguhan pada 3 tema terang/gelap + ponsel
+  (butuh `agent-browser`; **tidak dijalankan di CI**).
+- CSS `small.hijri` di `assets/css/admin-content.css` dan `assets/css/mhutu.css` (ikut warna teks tema).
+
+### Diketahui
+
+- Hijriah adalah **perkiraan hitungan** (Umm al-Qura). Silang-cek 13 tanggal terhadap perhitungan
+  kalender Islam tabel independen: 9 identik, 4 beda +1 hari. Tanggal resmi mengikuti rukyat Kemenag
+  dan dapat berbeda sehari — tooltip penanda menyebutnya.
+- Nama bulan selalu bahasa Indonesia (elemen ditandai `lang="id"`), termasuk di tampilan bahasa lain.
+- Tanggal disimpan tetap Masehi (ISO); Hijriah hanya soal tampilan dan dihitung di perangkat pengguna.
+
 ## [3.4.0] — 2027-01-02 — FONDASI TERUJI
 
 Fondasi mutu: **analisis statis PHPStan** dan **uji unit PHPUnit** masuk CI (tanpa Composer),

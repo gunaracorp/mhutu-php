@@ -23,6 +23,7 @@ $badgeEnv = MHUTU_APP_ENV === 'staging' ? '<span class="env-badge">STAGING — T
 <link rel="icon" type="image/svg+xml" href="/assets/img/logo-mhutu.svg">
 <link rel="stylesheet" href="/assets/css/admin.css?v=<?= MHUTU_ASSET_VER ?>">
 <link rel="stylesheet" href="/assets/css/admin-content.css?v=<?= MHUTU_ASSET_VER ?>">
+<script src="/assets/js/hijri.js?v=<?= MHUTU_ASSET_VER ?>" defer></script>
 </head>
 <body>
 <div class="shell">

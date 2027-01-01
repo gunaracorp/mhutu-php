@@ -39,7 +39,7 @@
       <?php foreach (($departures ?? []) as $d): ?>
         <div class="card-dep reveal">
           <span class="dep-code"><?= e($d['code']) ?></span>
-          <span class="dep-date"><?= icon_svg('plane', 'ic-mini') ?> <?= e(tanggal_id($d['departureDate'])) ?></span>
+          <span class="dep-date"><?= icon_svg('plane', 'ic-mini') ?> <?= tanggal_id_hijri($d['departureDate'], ' ') ?></span>
           <span class="dep-seats"><?= e(t('seats_left')) ?>: <strong><?= max(0, (int)$d['capacity'] - (int)$d['reserved']) ?></strong> / <?= (int)$d['capacity'] ?></span>
           <a class="btn btn-sm" href="<?= e(wa_link(setting('wa_number'), t('wa_ask_departure', ['kode' => $d['code']]))) ?>" target="_blank" rel="noopener"><?= e(t('cta_book_wa')) ?></a>
         </div>

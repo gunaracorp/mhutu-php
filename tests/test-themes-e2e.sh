@@ -140,6 +140,28 @@ TOK2=$(curl -s -b "$CJ2" -c "$CJ2" "$BASE/admin/?theme=gentelella" | grep -o "na
 chk "POST + alias _token (Gentelella) → keluar (302)" "$([ "$(curl -s -b "$CJ2" -o /dev/null -w "%{http_code}" -X POST --data-urlencode "_token=$TOK2" "$BASE/admin/logout")" = "302" ] && echo 1 || echo 0)"
 rm -f "$CJ2" /tmp/mhutu-logout.html
 
+# ── Tanggal Hijriah (v3.5.0): server menaruh tanggal ISO, teks diisi browser (tanpa pustaka) ──
+# Pengisian di browser sungguhan diperiksa tests/browser-hijri-check.sh (butuh Chrome; bukan CI).
+login "$CJ" admin@mhutu.test >/dev/null
+J=$(curl -s -w '\n%{http_code} %{content_type}' "$BASE/assets/js/hijri.js")
+chk "aset hijri.js: 200 application/javascript" "$(tail -1 <<<"$J" | grep -q '^200 application/javascript$' && echo 1 || echo 0)"
+chk "hijri.js: kalender Umm al-Qura lewat Intl + deteksi dukungan" "$(grep -q "islamic-umalqura-nu-latn" <<<"$J" && grep -q "resolvedOptions().calendar" <<<"$J" && echo 1 || echo 0)"
+chk "hijri.js: tanpa jaringan/pustaka eksternal (tak ada fetch/import/URL)" "$(grep -qiE "fetch\(|[^a-z]import |https?://" <<<"$J" && echo 0 || echo 1)"
+H=$(curl -s -b "$CJ" "$BASE/admin/keberangkatan")
+chk "keberangkatan: penanda berangkat seed DEP-HJK40-0303 (2 Mei 2027)" "$(echo "$H" | grep -q 'data-hijri="2027-05-02"' && echo 1 || echo 0)"
+chk "keberangkatan: penanda kembali seed DEP-HJK40-0303 (11 Juni 2027)" "$(echo "$H" | grep -q 'data-hijri="2027-06-11"' && echo 1 || echo 0)"
+chk "keberangkatan: 8 penanda (2 × 4 seed) tepat setelah tanggal Masehi di <td class=\"nw\">" "$([ "$(echo "$H" | grep -o 'data-hijri=' | wc -l)" = "8" ] && [ "$(echo "$H" | grep -o '<td class="nw">[^<]*<small class="hijri"' | wc -l)" = "8" ] && echo 1 || echo 0)"
+chk "keberangkatan: penanda kosong dari server (teks diisi browser), pemisah kosong di tabel" "$([ "$(echo "$H" | grep -o 'data-prefix=""' | wc -l)" = "8" ] && [ "$(echo "$H" | grep -o 'Kemenag"></small>' | wc -l)" = "8" ] && echo 1 || echo 0)"
+M=$(curl -s -b "$CJ" "$BASE/admin/operasional/manifest/1")
+chk "manifest kloter: pemisah ' · ' untuk berangkat & kembali (2 penanda)" "$([ "$(echo "$M" | grep -o 'data-prefix=" · "' | wc -l)" = "2" ] && echo 1 || echo 0)"
+for t in mhutu adminlte gentelella; do
+  chk "shell $t memuat hijri.js (defer)" "$(curl -s -b "$CJ" "$BASE/admin/?theme=$t" | grep -q '<script src="/assets/js/hijri.js?v=[^"]*" defer></script>' && echo 1 || echo 0)"
+done
+P=$(curl -s "$BASE/paket")
+chk "situs publik memuat hijri.js (layout)" "$(echo "$P" | grep -q '<script src="/assets/js/hijri.js?v=[^"]*" defer></script>' && echo 1 || echo 0)"
+PD=$(curl -s "$BASE/paket/umroh-9-hari-comfort")
+chk "paket-detail: penanda di kartu keberangkatan (1 Feb 2027, pemisah spasi)" "$(echo "$PD" | grep -q 'data-hijri="2027-02-01" data-prefix=" "' && echo 1 || echo 0)"
+
 echo "================================"
 echo "HASIL: $PASS PASS, $FAIL FAIL"
 exit $FAIL

@@ -11,8 +11,8 @@
         <tr>
           <td class="mono"><?= e($r['code']) ?></td>
           <td><?= e($r['pkgName'] ?? '—') ?><span class="hint"> (<?= e($r['pkgCode'] ?? '') ?>)</span></td>
-          <td><?= e(tanggal_id($r['departureDate'])) ?></td>
-          <td><?= e(tanggal_id($r['returnDate'])) ?></td>
+          <td class="nw"><?= tanggal_id_hijri($r['departureDate'], '') ?></td>
+          <td class="nw"><?= tanggal_id_hijri($r['returnDate'], '') ?></td>
           <td class="num"><?= (int)$r['capacity'] ?></td>
           <td class="num"><?= (int)$r['reserved'] ?></td>
           <td class="num"><strong><?= max(0, (int)$r['capacity'] - (int)$r['reserved']) ?></strong></td>

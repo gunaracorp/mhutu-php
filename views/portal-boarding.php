@@ -30,12 +30,14 @@ require_once MHUTU_ROOT . '/app/qrcode.php';
   .bp-cell .v { font-size:14.5px; font-weight:800; color:var(--navy); }
   .bp-foot { margin-top:14px; font-size:11px; color:#5b5140; border-top:1px dashed #e0d5bc; padding-top:10px; }
   .bp-check { color:var(--ok); font-weight:800; }
+  small.hijri { display:block; font-size:12px; font-weight:600; color:#5b5140; opacity:1; white-space:nowrap; }
   @media print {
     body { background:#fff; padding:0; }
     .toolbar { display:none; }
     .bpass { box-shadow:none; border:1.5px solid #d8ccae; break-inside:avoid; margin-bottom:14px; }
   }
 </style>
+<script src="/assets/js/hijri.js?v=<?= MHUTU_ASSET_VER ?>" defer></script>
 </head>
 <body>
 <div class="toolbar no-print">
@@ -59,7 +61,7 @@ require_once MHUTU_ROOT . '/app/qrcode.php';
       <div class="bp-name"><?= e((string)$pl['fullName']) ?></div>
       <div class="bp-grid">
         <div class="bp-cell"><div class="l"><?= e(t('portal_code')) ?></div><div class="v"><?= e((string)$pack['booking']['code']) ?></div></div>
-        <div class="bp-cell"><div class="l"><?= e(t('portal_departure')) ?></div><div class="v"><?= e(tanggal_id((string)$pack['booking']['departureDate'])) ?></div></div>
+        <div class="bp-cell"><div class="l"><?= e(t('portal_departure')) ?></div><div class="v"><?= tanggal_id_hijri((string)$pack['booking']['departureDate'], '') ?></div></div>
         <div class="bp-cell"><div class="l"><?= e(t('portal_hotel_mak')) ?></div><div class="v"><?= e(mb_substr((string)$pack['booking']['hotelMakkah'], 0, 22)) ?></div></div>
         <div class="bp-cell"><div class="l"><?= e(t('portal_room')) ?></div><div class="v"><?= e($pl['room'] ? (string)$pl['room']['roomNo'] : '—') ?><?= $pl['bus'] ? ' · ' . e((string)$pl['bus']['busNo']) . ' / ' . e((string)$pl['bus']['seatNo']) : '' ?></div></div>
         <div class="bp-cell"><div class="l"><?= e(t('portal_sec_bag')) ?></div><div class="v"><?= e($pl['bags'] !== [] ? (string)$pl['bags'][0]['code'] : '—') ?></div></div>

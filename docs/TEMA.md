@@ -5,7 +5,7 @@
 > tanpa build, tanpa CDN, tanpa menyentuh satu pun file view.
 
 - Apa yang sudah berjalan sekarang: sistem tema lengkap (registri, pemilih, mode gelap,
-  palet perintah, uji e2e). Lihat `tests/test-themes-e2e.sh` (77 asersi) dan CHANGELOG 3.3.0 / 3.4.0.
+  palet perintah, uji e2e). Lihat `tests/test-themes-e2e.sh` (90 asersi) dan CHANGELOG 3.3.0 / 3.4.0 / 3.5.0.
 - Apa yang belum: lihat "Keterbatasan & langkah berikutnya" di dokumen ini.
 
 ## 1. Arsitektur

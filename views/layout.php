@@ -24,6 +24,7 @@ $rtl = is_rtl();
 <?php endif; ?>
 <link rel="icon" type="image/svg+xml" href="/assets/img/logo-mhutu.svg">
 <link rel="stylesheet" href="/assets/css/mhutu.css?v=<?= MHUTU_ASSET_VER ?>">
+<script src="/assets/js/hijri.js?v=<?= MHUTU_ASSET_VER ?>" defer></script>
 </head>
 <body class="<?= $rtl ? 'rtl' : '' ?>">
 <?php require __DIR__ . '/partials/header.php'; ?>

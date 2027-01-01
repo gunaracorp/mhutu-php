@@ -145,3 +145,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.6px; }
 :where(.content) code, :where(.content) kbd { font: revert; color: inherit; }
 /* kode pendek (URL pemulihan, nama tombol) jangan patah di tengah token */
 .nw { white-space: nowrap; }
+/* pelengkap tanggal Hijriah (diisi assets/js/hijri.js); ikut warna teks tema terang/gelap */
+small.hijri { font-size: .88em; opacity: .72; white-space: nowrap; }
+/* di dalam tabel: baris kedua di bawah tanggal Masehi (kolom tak melebar, juga di ponsel) */
+.tbl small.hijri { display: block; }

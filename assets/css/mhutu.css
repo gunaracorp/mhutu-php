@@ -393,3 +393,6 @@ body.rtl .flow-step::after { content: '←'; transform: scaleX(-1); }
   .hero { padding: 140px 0 90px; }
   .flow-step::after { content: ''; }
 }
+
+/* pelengkap tanggal Hijriah (diisi assets/js/hijri.js) di samping tanggal Masehi */
+small.hijri { font-size: .88em; font-weight: 500; opacity: .72; white-space: nowrap; }

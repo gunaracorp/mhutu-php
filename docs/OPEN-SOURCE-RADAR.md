@@ -7,7 +7,7 @@
 
 | Sudah selesai (ada di repo, teruji) | Baru direncanakan (belum dipasang) | Perlu diverifikasi |
 |---|---|---|
-| AdminLTE 4.10.6 dan Gentelella 4.2.2 (+ Bootstrap 5.3.9) terpasang sebagai **tema panel admin** v3.3.0: MIT, berkas dist di-vendor tanpa CDN, SHA-256 tercatat, diuji e2e pada 3 tema (lihat `docs/TEMA.md`) | **Selesai di 3.4.0:** langkah 1–2 (PHPStan & PHPUnit di CI) dan 8 (keluar sesi POST + CSRF). **Belum:** PHPMailer, FPDF, DataTables, Tom Select, grafik, tanggal Hijriah | Lisensi yang tak terdeteksi GitHub (§2), ekstensi PHP di hosting sungguhan (`php -m`), dan seluruh angka di dokumen ini — semuanya berubah seiring waktu |
+| AdminLTE 4.10.6 dan Gentelella 4.2.2 (+ Bootstrap 5.3.9) terpasang sebagai **tema panel admin** v3.3.0: MIT, berkas dist di-vendor tanpa CDN, SHA-256 tercatat, diuji e2e pada 3 tema (lihat `docs/TEMA.md`) | **Selesai di 3.4.0:** langkah 1–2 (PHPStan & PHPUnit di CI) dan 8 (keluar sesi POST + CSRF). **3.5.0 (cabang fitur, belum digabung):** langkah 6 (tanggal Hijriah). **Belum:** PHPMailer, FPDF, DataTables, Tom Select, grafik | Lisensi yang tak terdeteksi GitHub (§2), ekstensi PHP di hosting sungguhan (`php -m`), dan seluruh angka di dokumen ini — semuanya berubah seiring waktu |
 
 Dokumen terkait: [`docs/TEMA.md`](TEMA.md) (sistem tema), `CHANGELOG.md` 3.3.0, `docs/ROADMAP-14-BATCH.md`.
 
@@ -190,14 +190,14 @@ salah satunya menarik, mintalah izin penulis lebih dulu.
 | Belum ada pengiriman email | tidak ada `mail()`, SMTP, atau pustaka email di `app/` dan `admin/` |
 | Belum ada pembuat PDF | invoice dicetak lewat `admin/views/invoice-print.php` + CSS |
 | Grafik digambar manual | satu grafik batang SVG di `admin/views/dashboard.php` (14 hari, warna tetap, tanpa sumbu/legenda) |
-| Tidak ada tanggal Hijriah | `tanggal_id()` hanya Masehi; "hijri"/"islamic" tidak muncul di repo |
+| Tanggal Hijriah — sebelumnya tak ada | Sebelum 3.5.0: `tanggal_id()` hanya Masehi; "hijri"/"islamic" tidak muncul di repo. Kini: `hijri_hint()` + `assets/js/hijri.js` (3.5.0, cabang fitur) |
 | Banyak tabel & pilihan | 63 `<table class="tbl…">`, 53 `<select>`, 13 input `type="date"`, 4 `confirm()` di `admin/views` |
 | Uang disimpan sebagai bilangan bulat | skema: kolom `amount` bertipe `I` |
 | QR, rantai audit, sistem tema sudah ada sendiri | `app/qrcode.php`, `audit()`, `app/theme.php` |
 | Tanpa Composer, PHPUnit, analisis statis | CI punya 3 job: lint PHP 8.2, e2e tema & 6 batch, validitas dokumen |
 | Keluar sesi: dulu lewat GET | Sebelum 3.4.0 `/admin/logout` menerima GET tanpa CSRF — kini hanya POST + token; GET menampilkan konfirmasi |
 
-**Rencana adopsi** — langkah 1, 2, dan 8 **selesai di 3.4.0**; sisanya belum dikerjakan; urutan = nilai tertinggi dulu:
+**Rencana adopsi** — langkah 1, 2, dan 8 **selesai di 3.4.0**; langkah 6 **dikerjakan di 3.5.0** (cabang `feat/v3.5.0-hijri-email-grafik`, belum digabung ke `main`); sisanya belum dikerjakan; urutan = nilai tertinggi dulu:
 
 | # | Langkah | Sumber | Mengapa | Beban* | Dinyatakan selesai bila |
 |---|---|---|---|---|---|
@@ -206,16 +206,23 @@ salah satunya menarik, mintalah izin penulis lebih dulu.
 | 3 | Kirim email | PHPMailer 7.5.3 | invoice/kwitansi dan OTP cadangan WhatsApp — saat ini tak ada jalur email sama sekali | M | e2e memakai SMTP tiruan; tak ada pengiriman nyata di uji |
 | 4 | Grafik dashboard | ECharts 6.1.0 **atau** Chart.js 4.6.4 | grafik manual terbatas dan warnanya tak mengikuti mode gelap | M | uji e2e tema hijau di 3 tema, terang dan gelap |
 | 5 | Tabel besar & kotak pilih | DataTables 3.1.8 + Tom Select 2.7.0 | 63 tabel dan 53 `<select>` tanpa urut/cari | M | tabel tetap terbaca tanpa JS; tak ada tabrakan CSS |
-| 6 | Tanggal Hijriah | `Intl` bawaan — tanpa pustaka | sistem Haji/Umrah tanpa satu pun tanggal Hijriah | S | hasil sama dengan uji di bawah, di browser yang dipakai staf |
+| 6 🔧 3.5.0 | Tanggal Hijriah | `Intl` bawaan — tanpa pustaka | sistem Haji/Umrah tanpa satu pun tanggal Hijriah | S | penanda terisi di Chrome pada 3 tema terang/gelap + ponsel (`tests/browser-hijri-check.sh` ✓); **masih perlu** diperiksa di browser yang dipakai staf |
 | 7 | PDF resmi | FPDF 1.9.0 | unduhan PDF untuk arsip dan lampiran email (langkah 3) | M | PDF terbuka di pembaca umum; teks Indonesia tampil benar |
 | 8 ✅ 3.4.0 | Perbaiki keluar sesi | tanpa pustaka | GET tanpa CSRF → staf bisa dipaksa keluar lewat tautan | S | hanya POST + token CSRF; uji e2e diperbarui |
 | 9 | Opsional, bila kebutuhan muncul | SweetAlert2, flatpickr, SortableJS, ZipStream, Intervention/image 3.11.10, commerceguys/addressing, Tabler | lihat status 🟡 pada tabel | — | — |
 
 \* Beban S/M/L = perkiraan kasar (S: ±1 hari, M: beberapa hari, L: berminggu-minggu). Perkiraan, bukan janji.
 
-### Tanggal Hijriah tanpa pustaka (teruji)
+### Tanggal Hijriah tanpa pustaka (teruji → diterapkan di 3.5.0, cabang fitur)
 
 Hasil identik di Node 24 dan HeadlessChrome 159 (ICU penuh): `2026-05-27` → **"10 Zulhijah 1447 H"**.
+
+Penerapannya: server menaruh penanda kosong `<small data-hijri="YYYY-MM-DD">` (`hijri_hint()`),
+`assets/js/hijri.js` mengisinya di browser (cuplikan di bawah = intinya). Bukti: 8/8 penanda terisi di
+daftar keberangkatan pada 3 tema × terang/gelap + ponsel; **silang-cek** 13 tanggal terhadap
+perhitungan kalender Islam tabel independen (algoritma Kuwaiti yang ditulis ulang untuk uji ini)
+→ 9 identik, 4 beda +1 hari, tidak ada yang beda bulan/tahun. Contoh: `2027-02-01` → 24 Syakban 1448 H
+(tabel: 23 Syakban). ICU mengeja bulan "Syakban" (tanpa tanda), tabel "Sya'ban".
 
 ```js
 /** Tanggal Hijriah (Umm al-Qura, hitungan tabel) — null bila ICU browser tak mendukung. */
