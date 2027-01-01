@@ -172,6 +172,35 @@ jobs:
       - name: Analisis statis (level 5 + baseline warisan lama)
         run: php -d memory_limit=1G /tmp/phpstan.phar analyse --no-progress --error-format=table
 
+  unit:
+    name: Uji unit PHPUnit 11.5.58 (PHP 8.2, SQLite sementara)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (git clone langsung, auto-negosiasi SHA-256)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/gunaracorp/mhutu-php.git" .
+          # Uji komit yang MEMICU (push / head PR), bukan selalu cabang default.
+          git fetch --depth 1 origin "$CHECKOUT_SHA" && git checkout --detach FETCH_HEAD
+          git log --oneline -1
+
+      - name: Pasang PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_sqlite, openssl, json, curl, dom, xml, xmlwriter, gd
+          coverage: none
+
+      - name: Unduh phpunit-11.5.58.phar (verifikasi SHA-256)
+        run: |
+          # PHAR resmi phar.phpunit.de; versi & hash dipatok. PHPUnit 11 = versi terbaru yang
+          # mendukung PHP 8.2 (12 butuh 8.3, 13 butuh 8.4). Alat CI saja — bukan dependensi runtime.
+          curl -fsSL -o /tmp/phpunit.phar https://phar.phpunit.de/phpunit-11.5.58.phar
+          echo "9d488cd5e62b8eea20dd50ea1e2b65ff6e3837183922f152c7264407f82c368e  /tmp/phpunit.phar" | sha256sum -c -
+
+      - name: Uji unit (DB SQLite sementara — config.php instalasi tak disentuh)
+        run: php -d memory_limit=512M /tmp/phpunit.phar
+
   markdown-check:
     name: Validitas dokumentasi
     runs-on: ubuntu-latest

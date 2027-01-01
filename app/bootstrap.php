@@ -77,13 +77,21 @@ register_shutdown_function(function () use ($__mlog): void {
 
 /* ================= Konfigurasi ================= */
 
-if (!is_file(MHUTU_ROOT . '/config.php')) {
+// config.php di akar. Variabel environment MHUTU_CONFIG_FILE boleh menunjuk berkas lain
+// (dipakai uji unit agar tak menyentuh instalasi sungguhan). Bila ditunjuk tetapi berkasnya
+// tidak ada → dianggap belum terpasang; TIDAK diam-diam jatuh ke config.php di akar.
+$configFile = (string)getenv('MHUTU_CONFIG_FILE');
+if ($configFile === '') {
+    $configFile = MHUTU_ROOT . '/config.php';
+}
+if (!is_file($configFile)) {
     // Belum terpasang: pakai config-sample agar installer tetap bisa jalan
     $GLOBALS['__MHUTU_CONFIG_MISSING'] = true;
     $GLOBALS['MHUTU_CONFIG'] = require MHUTU_ROOT . '/config-sample.php';
 } else {
-    $GLOBALS['MHUTU_CONFIG'] = require MHUTU_ROOT . '/config.php';
+    $GLOBALS['MHUTU_CONFIG'] = require $configFile;
 }
+unset($configFile);
 
 if (!empty($GLOBALS['MHUTU_CONFIG']['debug'])) {
     ini_set('display_errors', '1');

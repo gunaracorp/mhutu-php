@@ -24,6 +24,23 @@ bash tests/test-batch6-e2e.sh   # Portal Jamaah OTP (login OTP, status 7 seksi, 
 bash tests/test-themes-e2e.sh    # SISTEM TEMA (v3.3.0): shell 3 tema, urutan CSS, izin, fallback, JSON island — 64 asersi
 ```
 
+## Uji unit — PHPUnit 11 (tanpa Composer)
+
+```bash
+# PHAR resmi (PHPUnit 11 = versi terbaru untuk PHP 8.2); versi & hash sama dengan job CI "unit"
+curl -fsSL -o /tmp/phpunit.phar https://phar.phpunit.de/phpunit-11.5.58.phar
+php /tmp/phpunit.phar                                    # dari akar repo; memakai phpunit.xml.dist
+```
+
+Cakupan (tests/unit): QR (struktur ISO 18004, versi, PNG) · rantai audit tamper-evident (ubah,
+hapus, baris legacy, mati-lewat-setting) · Theme Manager (registri, prioritas, menu, fallback) ·
+penolong umum (escape, uang, tanggal, CSRF, ikon, cache) · cache settings.
+
+**Isolasi**: `tests/unit/bootstrap.php` menulis DB SQLite ke `sys_get_temp_dir()` dan
+menunjuknya lewat variabel environment `MHUTU_CONFIG_FILE` — `config.php` instalasi dan database
+sungguhan **tidak pernah disentuh**. Jangan jalankan dengan `MHUTU_CONFIG_FILE` yang menunjuk
+instalasi nyata.
+
 ## Analisis statis — PHPStan (hanya alat CI/lokal)
 
 ```bash

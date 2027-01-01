@@ -30,6 +30,7 @@ parameters:
     scanFiles:
         - app/bootstrap.php                 # konstanta MHUTU_* (define() bernilai literal)
         - tests/stubs/mhutu-constants.php    # MHUTU_ROOT: define(dirname(...)) tak dikenal PHPStan
+        - tests/stubs/phpunit.php             # kelas PHPUnit\TestCase (PHAR tak bisa dipindai)
     excludePaths:
         - data                              # runtime (SQLite, log, unggahan) — bukan kode
     reportUnmatchedIgnoredErrors: false

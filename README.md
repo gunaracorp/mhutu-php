@@ -269,7 +269,7 @@ flowchart LR
 | Server web | Apache + mod_rewrite | bridge nginx/built-in tersedia |
 | Frontend | HTML5 + CSS vanilla + JS vanilla | animasi CSS/SVG, nol library |
 | Grafik | SVG inline animasi | nol Chart.js, nol dependensi |
-| CI | GitHub Actions | `php -l` semua file · smoke test seed SQLite · analisis statis PHPStan · uji e2e (tema + 6 batch) |
+| CI | GitHub Actions | `php -l` semua file · smoke test seed SQLite · analisis statis PHPStan · uji unit PHPUnit · uji e2e (tema + 6 batch) |
 
 ---
 
@@ -553,7 +553,7 @@ Dari fondasi (selesai) menuju super web app penuh — detail tiap batch:
 mhutu-php/
 ├── .cpanel.yml              # titik masuk cPanel Git deploy
 ├── .cpanel/                 # deploy.sh · rollback.sh · autopull.sh
-├── .github/workflows/ci.yml # lint PHP + smoke test SQLite + PHPStan + uji e2e tema & batch
+├── .github/workflows/ci.yml # lint PHP + smoke test SQLite + PHPStan + PHPUnit + uji e2e tema & batch
 ├── .htaccess                # keamanan + pretty URL
 ├── index.php                # front controller storefront
 ├── admin/                   # panel admin (index + layout + 48 view, termasuk Operasional, Keuangan, Logistik & Ekosistem Agen)

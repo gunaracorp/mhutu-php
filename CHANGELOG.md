@@ -15,13 +15,26 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
   `define('MHUTU_ROOT', dirname(__DIR__))` (nilai hasil fungsi), sehingga semua pemakaian
   `MHUTU_ROOT` sempat dilaporkan "not found".
 
+- **Uji unit PHPUnit 11.5.58 di CI** (job `unit`, PHAR resmi SHA-256 dipatok, tanpa Composer):
+  46 uji / 1.566 asersi — QR (struktur ISO 18004, pemilihan versi, PNG), rantai audit
+  tamper-evident, Theme Manager, penolong umum, cache settings. Berjalan ±0,1 detik.
+  Isolasi lewat variabel environment `MHUTU_CONFIG_FILE` (`app/bootstrap.php`): DB SQLite
+  sementara di `sys_get_temp_dir()`; `config.php` instalasi & DB sungguhan tak disentuh.
+  Stub analisis `tests/stubs/phpunit.php` (PHAR tak bisa dipindai PHPStan).
+
 ### Diubah
 
+- `theme_list(bool $fresh = false)` + `theme_registry_reset()`: registri tema bisa dibangun ulang
+  (dipakai uji unit & alat diagnostik; permintaan normal tak terpengaruh).
 - **CI menguji komit yang memicu** (push / kepala PR) di semua job. Sebelumnya `git clone` tanpa
   cabang selalu mengambil `main`, sehingga centang CI pada pull request menguji `main`, bukan isi PR.
 
-### Diperbaiki — temuan PHPStan yang nyata
+### Diperbaiki
 
+- **`theme_is_personal()` melapor `true` untuk tema pribadi yang sudah tidak ada** — ditemukan
+  uji unit: dengan id yang sudah dihapus dari registri, halaman /admin/tema sempat menampilkan
+  pemberitahuan "Anda memakai tema pribadi …" padahal tema aktif adalah default.
+- Temuan PHPStan yang nyata:
 - `api/index.php`: enam `break` tak terjangkau setelah `api_out()` (`never` selalu berhenti).
 - Tipe balik `invoice_lines_replace()`, `fee_schedule_save()`, `fx_rate_save()`: tak pernah
   mengembalikan `array` — dihapus dari tipe deklarasi (`string|bool`).
@@ -34,6 +47,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
 ### Diketahui
 
+- Rantai audit tanpa "jangkar" eksternal tidak mendeteksi pemotongan EKOR (penghapusan event
+  terakhir); yang berubah hanya jumlah event. Tercatat sebagai uji yang mendokumentasikan batasan.
+- Seed tidak menulis event audit (hanya tindakan nyata) — smoke test CI memverifikasi rantai kosong
+  secara vakum; kelengkapan rantai diuji di uji unit.
 - Baseline PHPStan memuat 304 "variabel mungkin belum terdefinisi" dari view lama (variabel opsional
   hasil `extract`) dan 4 temuan kecil (dua `use` closure tak terpakai di `app/qrcode.php`, dua
   perbandingan defensif yang selalu salah). Turunkan bertahap dengan `--generate-baseline`.

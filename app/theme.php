@@ -59,11 +59,12 @@ function theme_manifest_defaults(): array
 /**
  * Registri tema terpasang: id → manifest. 'mhutu' selalu pertama.
  * Folder tanpa manifest.php + layout.php yang valid dilewati (bukan error).
+ * Cache per-request; $fresh = true membangun ulang (lihat theme_registry_reset()).
  */
-function theme_list(): array
+function theme_list(bool $fresh = false): array
 {
     static $list = null;
-    if ($list !== null) {
+    if ($list !== null && !$fresh) {
         return $list;
     }
     $list = [theme_default_id() => array_merge(theme_manifest_defaults(), [
@@ -93,6 +94,12 @@ function theme_list(): array
         $list[$id] = $m;
     }
     return $list;
+}
+
+/** Bangun ulang cache registri tema (dipanggil uji unit & alat diagnostik; permintaan normal tak perlu). */
+function theme_registry_reset(): void
+{
+    theme_list(true);
 }
 
 function theme_valid(string $id): bool
@@ -144,10 +151,12 @@ function theme_clear_personal(): void
     unset($_SESSION['admin_theme']);
 }
 
-/** Tersimpan di sesi (bukan default sistem)? */
+/** Tema pribadi yang SAAT INI terpakai (tersimpan di sesi, valid, dan bukan default sistem)? */
 function theme_is_personal(): bool
 {
-    return isset($_SESSION['admin_theme']) && $_SESSION['admin_theme'] !== theme_default();
+    $s = $_SESSION['admin_theme'] ?? '';
+    // id yang sudah tak ada di registri → tema aktifnya adalah default, jadi bukan tema pribadi
+    return is_string($s) && theme_valid($s) && $s !== theme_default();
 }
 
 /**
