@@ -36,6 +36,7 @@
 - [Panel Admin](#-panel-admin)
 - [Sistem Tema Panel Admin](#-sistem-tema-panel-admin-v330--wajah-terpilih)
 - [Kirim Email](#-kirim-email-v350--waktu--kiriman)
+- [Grafik Dashboard](#-grafik-dashboard-v350--waktu--kiriman)
 - [Portal Jamaah](#-portal-jamaah)
 - [API Publik](#-api-publik)
 - [Keamanan Berlapis](#-keamanan-berlapis)
@@ -269,7 +270,7 @@ flowchart LR
 | Database | MySQL 8/MariaDB + PDO | fallback SQLite otomatis (mode demo) |
 | Server web | Apache + mod_rewrite | bridge nginx/built-in tersedia |
 | Frontend | HTML5 + CSS vanilla + JS vanilla | animasi CSS/SVG, nol library |
-| Grafik | SVG inline animasi | nol Chart.js, nol dependensi |
+| Grafik | SVG inline (fallback) + Apache ECharts 6.1.0 di-vendor (`assets/vendor/`) | interaktif di dashboard, sadar mode gelap; tanpa ECharts SVG tetap tampil |
 | Email | PHPMailer 7.5.3 di-vendor di `app/lib/` | satu-satunya pustaka runtime (LGPL-2.1, tanpa Composer, berkas tak diubah, hash tercatat); bawaan mode SPOOL — tanpa pengiriman nyata |
 | CI | GitHub Actions | `php -l` semua file · smoke test seed SQLite · analisis statis PHPStan · uji unit PHPUnit · uji e2e (tema + email + 6 batch) + keutuhan vendor |
 
@@ -438,7 +439,7 @@ lisensi disertakan dan SHA-256 setiap file tercatat (`themes/*/README.md`).
 ```bash
 php tests/setup-demo.php --force --theme=adminlte   # DB demo SQLite + 2 akun uji + tema default
 php -S 127.0.0.1:8077 router.php                    # → http://127.0.0.1:8077/admin/tema
-bash tests/test-themes-e2e.sh                        # 90 asersi (shell, izin, fallback, JSON island, keluar sesi, tanggal Hijriah)
+bash tests/test-themes-e2e.sh                        # 102 asersi (shell, izin, fallback, JSON island, keluar sesi, tanggal Hijriah, grafik dashboard)
 ```
 
 Rincian arsitektur, cara menambah tema, keterbatasan yang jujur: **[docs/TEMA.md](docs/TEMA.md)**.
@@ -463,6 +464,19 @@ terkirim** sampai DIREKTUR menyetel SMTP. Tabel `mail_log` mencatat tiap percoba
 Uji: unit `MailTest` (10 uji), e2e `tests/test-mail-e2e.sh` (61 asersi: spool/off/**SMTP sungguhan ke
 SMTP tiruan lokal**/port tertutup/kait kwitansi/peran/CSRF), `tests/vendor-check.php`. Panduan lengkap:
 **[docs/EMAIL.md](docs/EMAIL.md)**.
+
+---
+## 📊 Grafik Dashboard (v3.5.0 — WAKTU & KIRIMAN)
+
+Dua grafik interaktif di Dashboard: **tren 14 hari** (batang nilai booking + garis pembayaran
+ter-rekonsiliasi) dan **status booking** (donat), di atas **Apache ECharts 6.1.0 di-vendor**
+(`assets/vendor/echarts/`, Apache-2.0, tanpa CDN, hash tercatat — dimuat **hanya** di Dashboard).
+
+- **Bertahap & selalu terbaca**: tanpa JavaScript/ECharts, grafik batang SVG + tabel data tetap tampil.
+- **Ikut tema**: warna diambil dari variabel CSS tema dan digambar ulang saat mode gelap berganti
+  (tema bawaan, AdminLTE, Gentelella). Data disiapkan server sebagai JSON (`app/charts.php`).
+
+Uji: unit `ChartTest` (6), asersi e2e di `tests/test-themes-e2e.sh`, `tests/browser-charts-check.sh` (Chrome).
 
 ---
 ## 🕌 Portal Jamaah OTP (v3.2.0 — JAMAAH TERHUBUNG)
@@ -592,7 +606,8 @@ mhutu-php/
 ├── views/                   # storefront (layout + 9 halaman)
 ├── assets/
 │   ├── css/                 # mhutu.css · admin.css (shell bawaan) · admin-content.css (konten semua tema)
-│   ├── js/                 # mhutu.js (interaksi) · hijri.js (tanggal Hijriah lewat Intl, v3.5.0)
+│   ├── js/                 # mhutu.js (interaksi) · hijri.js (tanggal Hijriah) · charts.js (grafik dashboard)
+│   ├── vendor/echarts/      # Apache ECharts 6.1.0 di-vendor (hanya dimuat di dashboard)
 │   └── img/logo-mhutu.svg   # logo Kaaba beranimasi
 ├── themes/                  # AdminLTE 4 · Gentelella v4 — manifest, layout, bridge.css, vendor dist (nol build)
 ├── tests/                   # uji unit + e2e batch 1–6 + tema + email + setup-demo + vendor-check + fake-smtp
@@ -707,7 +722,8 @@ Setiap perubahan penting dicatat di [CHANGELOG.md](CHANGELOG.md).
 [MIT](LICENSE) — bebas dipakai, diubah, dan dikomersialkan untuk penyelenggaraan ibadah.
 
 **Pustaka/aset pihak ketiga di repo** (berkas tidak diubah, lisensi disertakan, SHA-256 tercatat):
-PHPMailer 7.5.3 — LGPL-2.1-only (`app/lib/PHPMailer/`); AdminLTE, Gentelella, Bootstrap — MIT (`themes/*/vendor/`).
+PHPMailer 7.5.3 — LGPL-2.1-only (`app/lib/PHPMailer/`); Apache ECharts 6.1.0 — Apache-2.0 (`assets/vendor/echarts/`);
+AdminLTE, Gentelella, Bootstrap — MIT (`themes/*/vendor/`).
 
 ---
 

@@ -107,6 +107,12 @@ jobs:
           echo "aset vendor tema terlacak git: $N"
           test "$N" -ge 11
           test -f themes/adminlte/vendor/adminlte/adminlte.min.js
+          # Pustaka front-end di assets/vendor (ECharts, grafik dashboard) — `vendor/` di .gitignore
+          # juga mengabaikannya tanpa pengecualian; grafik dashboard diam-diam gagal, fallback SVG tetap tampil.
+          N2=$(git ls-files 'assets/vendor/*' | wc -l)
+          echo "aset vendor grafik terlacak git: $N2"
+          test "$N2" -ge 5
+          test -f assets/vendor/echarts/echarts.min.js
           test -f themes/gentelella/vendor/gentelella/js/main-v4-Db97wKXf.js
           # Jalur deploy cPanel tanpa rsync & rollback.sh menyalin EKSPLISIT per item:
           # `themes` wajib ada di daftar itu, jika tidak tema tak pernah sampai ke produksi.
@@ -128,7 +134,7 @@ jobs:
           sleep 2
           curl -sf -o /dev/null http://127.0.0.1:8077/admin/login
 
-      - name: Uji sistem tema (90 asersi)
+      - name: Uji sistem tema + grafik dashboard (102 asersi)
         run: bash tests/test-themes-e2e.sh
 
       - name: Uji email (61 asersi — spool/off/SMTP ke tiruan lokal, tanpa pengiriman nyata)

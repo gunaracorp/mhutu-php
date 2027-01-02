@@ -509,3 +509,4 @@ try {
 require_once __DIR__ . '/models.php';
 require_once __DIR__ . '/theme.php';   // Theme Manager panel admin (v3.3.0)
 require_once __DIR__ . '/mail.php';    // Kirim email — PHPMailer di-vendor (v3.5.0)
+require_once __DIR__ . '/charts.php';  // Data grafik dashboard — ECharts di-vendor (v3.5.0)

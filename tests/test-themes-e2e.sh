@@ -162,6 +162,24 @@ chk "situs publik memuat hijri.js (layout)" "$(echo "$P" | grep -q '<script src=
 PD=$(curl -s "$BASE/paket/umroh-9-hari-comfort")
 chk "paket-detail: penanda di kartu keberangkatan (1 Feb 2027, pemisah spasi)" "$(echo "$PD" | grep -q 'data-hijri="2027-02-01" data-prefix=" "' && echo 1 || echo 0)"
 
+# ── Grafik dashboard (v3.5.0): Apache ECharts di-vendor, pemuatan bertahap ──────────
+# Penggambaran di browser sungguhan (3 tema terang/gelap, ponsel, fallback) diperiksa
+# tests/browser-charts-check.sh (Chrome; bukan CI). Di sini: aset, markup, data, batas muatan.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+chk "aset grafik: echarts.min.js (200, JS)" "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$BASE/assets/vendor/echarts/echarts.min.js" | grep -q '^200 application/javascript$' && echo 1 || echo 0)"
+chk "aset grafik: charts.js (200, JS)" "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$BASE/assets/js/charts.js" | grep -q '^200 application/javascript$' && echo 1 || echo 0)"
+chk "vendor ECharts terlacak git + LICENSE + NOTICE ada" "$([ "$(git -C "$ROOT" ls-files --cached --others --exclude-standard -- assets/vendor | wc -l)" -ge 5 ] && [ -f "$ROOT/assets/vendor/echarts/NOTICE" ] && [ -f "$ROOT/assets/vendor/echarts/LICENSE" ] && echo 1 || echo 0)"
+D=$(curl -s -b "$CJ" "$BASE/admin/?theme=mhutu")
+chk "dashboard: 2 kanvas grafik (data-mhutu-chart) + 2 pulau JSON" "$(echo "$D" | grep -q 'data-mhutu-chart="trend" data-mhutu-chart-src="chart-trend"' && echo "$D" | grep -q 'data-mhutu-chart="donut" data-mhutu-chart-src="chart-status"' && [ "$(echo "$D" | grep -c '<script type="application/json" id="chart-')" = "2" ] && echo 1 || echo 0)"
+chk "dashboard: fallback SVG + 2 tabel data tetap ada (tanpa JS tetap terbaca)" "$([ "$(echo "$D" | grep -c 'class="chart-fallback"')" = "2" ] && echo "$D" | grep -q 'class="chart-svg"' && [ "$(echo "$D" | grep -c '<details class="chart-data">')" = "2" ] && echo 1 || echo 0)"
+chk "dashboard: ECharts lalu charts.js dimuat (defer, urutan benar)" "$(echo "$D" | grep -q '<script src="/assets/vendor/echarts/echarts.min.js?v=6.1.0" defer></script>' && echo "$D" | grep -q '<script src="/assets/js/charts.js?v=[^"]*" defer></script>' && [ "$(echo "$D" | grep -bo 'assets/vendor/echarts/echarts.min.js' | head -1 | cut -d: -f1)" -lt "$(echo "$D" | grep -bo 'assets/js/charts.js' | head -1 | cut -d: -f1)" ] && echo 1 || echo 0)"
+chk "dashboard: data tren (2 deret) + donat status" "$([ "$(echo "$D" | grep -o '"type":"trend"' | wc -l)" = "1" ] && [ "$(echo "$D" | grep -o '"name":"Nilai booking"\|"name":"Pembayaran diterima"' | wc -l)" = "2" ] && echo "$D" | grep -q '"type":"donut"' && echo 1 || echo 0)"
+chk "dashboard: atribut [data-chart] (dipakai bundel Gentelella utk auto-init) TIDAK dipakai MHUTU" "$(! echo "$D" | grep -q ' data-chart=' && echo 1 || echo 0)"
+chk "ECharts & charts.js hanya dimuat di dashboard" "$(! curl -s -b "$CJ" "$BASE/admin/jamaah?theme=adminlte" | grep -q 'assets/vendor/echarts\|assets/js/charts.js' && echo 1 || echo 0)"
+for t in mhutu adminlte gentelella; do
+  chk "dashboard $t: kanvas + pulau JSON hadir" "$(curl -s -b "$CJ" "$BASE/admin/?theme=$t" | grep -q 'data-mhutu-chart="trend"' && echo 1 || echo 0)"
+done
+
 echo "================================"
 echo "HASIL: $PASS PASS, $FAIL FAIL"
 exit $FAIL

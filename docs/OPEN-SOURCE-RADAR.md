@@ -7,7 +7,7 @@
 
 | Sudah selesai (ada di repo, teruji) | Baru direncanakan (belum dipasang) | Perlu diverifikasi |
 |---|---|---|
-| AdminLTE 4.10.6 dan Gentelella 4.2.2 (+ Bootstrap 5.3.9) terpasang sebagai **tema panel admin** v3.3.0: MIT, berkas dist di-vendor tanpa CDN, SHA-256 tercatat, diuji e2e pada 3 tema (lihat `docs/TEMA.md`) | **Selesai di 3.4.0:** langkah 1–2 (PHPStan & PHPUnit di CI) dan 8 (keluar sesi POST + CSRF). **3.5.0 (cabang fitur, belum digabung):** langkah 6 (tanggal Hijriah). **Belum:** PHPMailer, FPDF, DataTables, Tom Select, grafik | Lisensi yang tak terdeteksi GitHub (§2), ekstensi PHP di hosting sungguhan (`php -m`), dan seluruh angka di dokumen ini — semuanya berubah seiring waktu |
+| AdminLTE 4.10.6 dan Gentelella 4.2.2 (+ Bootstrap 5.3.9) terpasang sebagai **tema panel admin** v3.3.0: MIT, berkas dist di-vendor tanpa CDN, SHA-256 tercatat, diuji e2e pada 3 tema (lihat `docs/TEMA.md`) | **Selesai di 3.4.0:** langkah 1–2 (PHPStan & PHPUnit di CI) dan 8 (keluar sesi POST + CSRF). **3.5.0 (cabang fitur, belum digabung):** langkah 6 (tanggal Hijriah), 3 (kirim email — PHPMailer di-vendor) dan 4 (grafik dashboard — ECharts di-vendor). **Belum:** FPDF, DataTables, Tom Select | Lisensi yang tak terdeteksi GitHub (§2), ekstensi PHP di hosting sungguhan (`php -m`), dan seluruh angka di dokumen ini — semuanya berubah seiring waktu |
 
 Dokumen terkait: [`docs/TEMA.md`](TEMA.md) (sistem tema), `CHANGELOG.md` 3.3.0, `docs/ROADMAP-14-BATCH.md`.
 
@@ -84,8 +84,8 @@ Satu berkas dist, dimuat hanya di halaman yang memerlukannya.
 
 | Repositori | ★ | Lisensi | Commit terakhir | Versi terbit terbaru | Status & pemanfaatan di MHUTU |
 |---|---:|---|---|---|---|
-| [apache/echarts](https://github.com/apache/echarts) | 68.183 | Apache-2.0 | 2026-12-31 | 6.1.0 (2026-05-19) | 🟢 Disarankan — Grafik dashboard & keuangan; dist UMD siap pakai, tanpa syarat lisensi. Calon pengganti grafik SVG batang manual di `dashboard.php` (warna tetap, tanpa sumbu/legenda). |
-| [chartjs/Chart.js](https://github.com/chartjs/Chart.js) | 67.934 | MIT | 2026-12-31 | 4.6.4 (2026-12-24) | 🟢 Disarankan — Alternatif grafik yang ringan (`<canvas>`). Pilih **satu**: ECharts atau Chart.js. |
+| [apache/echarts](https://github.com/apache/echarts) | 68.183 | Apache-2.0 | 2026-12-31 | 6.1.0 (2026-05-19) | ✅ Terpasang (3.5.0, cabang) — dist resmi 6.1.0 di `assets/vendor/echarts` (hash tercatat, LICENSE + NOTICE disertakan); `assets/js/charts.js`; hanya dimuat di dashboard; warna ikut variabel CSS tema; SVG lama tetap sebagai fallback tanpa JS. |
+| [chartjs/Chart.js](https://github.com/chartjs/Chart.js) | 67.934 | MIT | 2026-12-31 | 4.6.4 (2026-12-24) | 🟡 Bila perlu — Alternatif grafik ringan (`<canvas>`, ±200 KB). MHUTU memilih ECharts (3.5.0); Chart.js dicadangkan bila ukuran bundle ECharts jadi masalah. |
 | [iamkun/dayjs](https://github.com/iamkun/dayjs) | 48.609 | MIT | 2026-12-30 | 1.11.23 (2026-08-17) | 🟡 Bila perlu — Util tanggal JS 2 kB. MHUTU memformat tanggal di server (`tanggal_id()`). **Bukan** untuk Hijriah — paketnya tidak punya plugin Hijriah (§2, §9). |
 | [nolimits4web/swiper](https://github.com/nolimits4web/swiper) | 41.955 | MIT | 2026-12-30 | 14.6.0 (2026-12-30) | 🟡 Bila perlu — Karusel untuk storefront publik (paket unggulan). Tema storefront belum ada — simpan untuk nanti. |
 | [floating-ui/floating-ui](https://github.com/floating-ui/floating-ui) | 33.187 | MIT | 2026-12-31 | 1.8.1 (2026-12-18) | 🟡 Bila perlu — Posisi tooltip/popover. MHUTU memakai `title` bawaan browser — sudah cukup. |
@@ -104,7 +104,7 @@ eksternal wajib diuji tabrakan kelas sebelum masuk (metode dan daftar tabrakanny
 
 ## 6. Tier C — Pustaka PHP (di-vendor tanpa Composer)
 
-Cocok dengan prinsip MHUTU "nol dependensi runtime". Kolom versi menampilkan batasan "utk PHP 8.2"
+Prinsip MHUTU: tanpa Composer; pustaka runtime hanya lewat proses vendor (rilis resmi + hash tercatat + lisensi dibaca ulang). Ada **dua** pustaka runtime di-vendor: PHPMailer 7.5.3 di `app/lib/PHPMailer/` (LGPL-2.1) dan Apache ECharts 6.1.0 di `assets/vendor/echarts/` (Apache-2.0, hanya dimuat di dashboard) — keduanya 3.5.0. Kolom versi menampilkan batasan "utk PHP 8.2"
 bila versi terbaru menolak PHP 8.2.
 
 | Repositori | ★ | Lisensi | Commit terakhir | Versi terbit terbaru | Status & pemanfaatan di MHUTU |
@@ -187,9 +187,9 @@ salah satunya menarik, mintalah izin penulis lebih dulu.
 
 | Temuan | Bukti |
 |---|---|
-| Belum ada pengiriman email | tidak ada `mail()`, SMTP, atau pustaka email di `app/` dan `admin/` |
+| Pengiriman email — sebelumnya tak ada | Sebelum 3.5.0: tidak ada `mail()`, SMTP, atau pustaka email di `app/` dan `admin/`. Kini: `app/mail.php` + PHPMailer 7.5.3 di `app/lib/` (mode SPOOL bawaan — tanpa pengiriman nyata; 3.5.0, cabang fitur) |
 | Belum ada pembuat PDF | invoice dicetak lewat `admin/views/invoice-print.php` + CSS |
-| Grafik digambar manual | satu grafik batang SVG di `admin/views/dashboard.php` (14 hari, warna tetap, tanpa sumbu/legenda) |
+| Grafik — dulu digambar manual | Sebelum 3.5.0: satu grafik batang SVG di `admin/views/dashboard.php` (14 hari, warna tetap, tanpa sumbu/legenda). Kini (3.5.0, cabang): ECharts untuk tren + donat status, SVG tetap sebagai fallback tanpa JS |
 | Tanggal Hijriah — sebelumnya tak ada | Sebelum 3.5.0: `tanggal_id()` hanya Masehi; "hijri"/"islamic" tidak muncul di repo. Kini: `hijri_hint()` + `assets/js/hijri.js` (3.5.0, cabang fitur) |
 | Banyak tabel & pilihan | 63 `<table class="tbl…">`, 53 `<select>`, 13 input `type="date"`, 4 `confirm()` di `admin/views` |
 | Uang disimpan sebagai bilangan bulat | skema: kolom `amount` bertipe `I` |
@@ -197,14 +197,14 @@ salah satunya menarik, mintalah izin penulis lebih dulu.
 | Tanpa Composer, PHPUnit, analisis statis | CI punya 3 job: lint PHP 8.2, e2e tema & 6 batch, validitas dokumen |
 | Keluar sesi: dulu lewat GET | Sebelum 3.4.0 `/admin/logout` menerima GET tanpa CSRF — kini hanya POST + token; GET menampilkan konfirmasi |
 
-**Rencana adopsi** — langkah 1, 2, dan 8 **selesai di 3.4.0**; langkah 6 **dikerjakan di 3.5.0** (cabang `feat/v3.5.0-hijri-email-grafik`, belum digabung ke `main`); sisanya belum dikerjakan; urutan = nilai tertinggi dulu:
+**Rencana adopsi** — langkah 1, 2, dan 8 **selesai di 3.4.0**; langkah 3, 4, dan 6 **dikerjakan di 3.5.0** (cabang `feat/v3.5.0-hijri-email-grafik`, belum digabung ke `main`); sisanya belum dikerjakan; urutan = nilai tertinggi dulu:
 
 | # | Langkah | Sumber | Mengapa | Beban* | Dinyatakan selesai bila |
 |---|---|---|---|---|---|
 | 1 ✅ 3.4.0 | Analisis statis di CI | PHPStan 2.4.1 | ±7.800 baris inti (`app/*.php` + `admin/index.php`) kini hanya diuji sintaks dan e2e | S | job CI hijau; kode baru bersih, warisan lama di-baseline |
 | 2 ✅ 3.4.0 | Unit test fungsi murni | PHPUnit 11.5.58 | rantai audit, `qr_matrix()`, registri tema layak diuji cepat tanpa server | S | uji unit ikut berjalan di CI |
-| 3 | Kirim email | PHPMailer 7.5.3 | invoice/kwitansi dan OTP cadangan WhatsApp — saat ini tak ada jalur email sama sekali | M | e2e memakai SMTP tiruan; tak ada pengiriman nyata di uji |
-| 4 | Grafik dashboard | ECharts 6.1.0 **atau** Chart.js 4.6.4 | grafik manual terbatas dan warnanya tak mengikuti mode gelap | M | uji e2e tema hijau di 3 tema, terang dan gelap |
+| 3 🔧 3.5.0 | Kirim email | PHPMailer 7.5.3 | kwitansi via email ke jamaah (email OTP belum — alur OTP mengenali jamaah lewat telepon) | M | ✓ e2e memakai SMTP tiruan (61 asersi), tak ada pengiriman nyata di uji; SMTP penyedia sungguhan & cPanel belum diuji |
+| 4 🔧 3.5.0 | Grafik dashboard | ECharts 6.1.0 (dipilih; Chart.js dicadangkan bila ukuran jadi masalah) | grafik manual terbatas dan warnanya tak mengikuti mode gelap | M | ✓ 2/2 kanvas tergambar di 3 tema × terang/gelap + ponsel, konsol bersih (`tests/browser-charts-check.sh`); e2e tema 102 asersi hijau |
 | 5 | Tabel besar & kotak pilih | DataTables 3.1.8 + Tom Select 2.7.0 | 63 tabel dan 53 `<select>` tanpa urut/cari | M | tabel tetap terbaca tanpa JS; tak ada tabrakan CSS |
 | 6 🔧 3.5.0 | Tanggal Hijriah | `Intl` bawaan — tanpa pustaka | sistem Haji/Umrah tanpa satu pun tanggal Hijriah | S | penanda terisi di Chrome pada 3 tema terang/gelap + ponsel (`tests/browser-hijri-check.sh` ✓); **masih perlu** diperiksa di browser yang dipakai staf |
 | 7 | PDF resmi | FPDF 1.9.0 | unduhan PDF untuk arsip dan lampiran email (langkah 3) | M | PDF terbuka di pembaca umum; teks Indonesia tampil benar |

@@ -52,6 +52,10 @@ class TestCase
     {
     }
 
+    public static function assertNotContains(mixed $needle, iterable $haystack, string $message = ''): void
+    {
+    }
+
     public static function assertArrayHasKey(mixed $key, array $array, string $message = ''): void
     {
     }

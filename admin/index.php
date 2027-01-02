@@ -123,7 +123,8 @@ $me = ['name' => $_SESSION['admin_name'], 'role' => $_SESSION['admin_role']];
 if ($route === '/' || $route === '') {
     admin_render('dashboard.php', [
         'stats' => admin_stats(),
-        'trend' => admin_trend_14(),
+        'series' => admin_trend_series(),
+        'bstat' => admin_booking_status_counts(),
         'auditBaru' => recent_audit(8),
         'chain' => audit_verify_chain(),
         'proc5' => procurement_dashboard_stats(),

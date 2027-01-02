@@ -49,6 +49,22 @@ dicatat begitu selesai — lihat tiap butir untuk buktinya.
   off, SMTP sungguhan, port tertutup, STARTTLS ditolak, kait kwitansi, peran, CSRF, validasi isian,
   sandi tidak dirender, `env_file`; installer menampilkan kebutuhan ekstensi `ctype`/`filter`/`hash`.
 
+- **Grafik dashboard interaktif — Apache ECharts 6.1.0 di-vendor** (`assets/vendor/echarts/`, Apache-2.0;
+  `LICENSE` + `NOTICE` disertakan; tarball npm resmi dicek terhadap `integrity`/`shasum`, SHA-256 tiap berkas
+  di `SHA256SUMS.json`, diperiksa CI bersama PHPMailer oleh `tests/vendor-check.php`). **Hanya dimuat di
+  halaman Dashboard** (`echarts.min.js` 1,12 MB ≈ 369 KB gzip) bersama `assets/js/charts.js`.
+- Dua grafik: **Tren 14 hari** (batang nilai booking + garis pembayaran ter-rekonsiliasi; deret harian kontinu —
+  `admin_trend_series()`) dan **Status Booking** (donat — `admin_booking_status_counts()`). Warna diambil dari
+  variabel CSS tema (`--ink`, `--gold`, …) dan digambar ulang saat mode terang/gelap berganti — benar di
+  tema bawaan, AdminLTE, Gentelella (terang & gelap).
+- **Pemuatan bertahap**: tanpa JS/ECharts grafik batang SVG lama + tabel data (`<details>`) tetap tampil;
+  kanvas hanya muncul bila berhasil digambar. Atribut milik MHUTU bernama `data-mhutu-chart` — `data-chart`
+  dipakai bundel Gentelella untuk auto-init (tabrakan → error konsol; lihat `docs/TEMA.md` §5).
+- Uji: `tests/unit/ChartTest.php` (6 uji; suite 61 → 67 uji, 1.681 → 1.739 asersi); 12 asersi e2e di
+  `tests/test-themes-e2e.sh` (90 → 102: aset, markup, data, hanya dimuat di dashboard); `tests/browser-charts-check.sh`
+  (Chrome: 2/2 kanvas tergambar di 3 tema × terang/gelap + ponsel, konsol bersih, fallback saat ECharts diblokir — bukan CI).
+
+### Keamanan
 ### Keamanan
 
 - **`data/` tidak lagi dilayani lewat web** (Apache: `RewriteRule ^data(/|$) - [F]`; server bawaan:

@@ -41,35 +41,100 @@
   </p>
 </div>
 
+<?php /* ═══ GRAFIK DASHBOARD (v3.5.0) — data dirakit di app/charts.php (JSON), digambar oleh ECharts
+       lewat assets/js/charts.js. TANPA JS/ECharts: grafik batang SVG + tabel di bawah tetap tampil. ═══ */
+$series = $series ?? [];   // admin_trend_series(): 14 hari kontinu
+$bstat = $bstat ?? [];     // admin_booking_status_counts(): status => jumlah
+$max = 1;
+$adaTrend = false;
+foreach ($series as $r) {
+    $max = max($max, (int)$r['total'], (int)$r['paid']);
+    $adaTrend = $adaTrend || (int)$r['total'] > 0 || (int)$r['paid'] > 0;
+}
+$bTotal = array_sum($bstat);
+$bWarna = ['completed' => 'ok', 'confirmed' => 'ok', 'pending_payment' => 'gold', 'draft' => 'gray', 'cancelled' => 'err', 'other' => 'gray']; // titik fallback
+$bItem = $bTotal > 0 ? chart_status_spec($bstat)['data'] : [];
+?>
 <div class="grid-2">
   <div class="panel">
-    <h2>Tren Booking 14 Hari <span class="step-tag">grafik otomatis</span></h2>
-    <?php $trend = $trend ?? [];
-    $max = 1;
-    foreach ($trend as $r) { $max = max($max, (int)$r['total']); }
-    if ($trend === []): ?>
-      <p class="hint">Belum ada booking 14 hari terakhir. Buat booking pertama untuk melihat grafik.</p>
+    <h2>Tren 14 Hari <span class="step-tag">grafik otomatis</span></h2>
+    <?php if (!$adaTrend): ?>
+      <p class="hint">Belum ada booking atau pembayaran 14 hari terakhir. Buat booking pertama untuk melihat grafik.</p>
     <?php else: ?>
-      <svg class="chart-svg" viewBox="0 0 560 160" preserveAspectRatio="none" role="img" aria-label="Tren booking">
-        <defs>
-          <linearGradient id="gbar" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#e8c96a"/><stop offset="1" stop-color="#c9a227"/>
-          </linearGradient>
-        </defs>
-        <?php $bw = 560 / max(1, count($trend)) - 8; $i = 0;
-        foreach ($trend as $r): $h = (int)round((int)$r['total'] / $max * 120); $x = $i * (560 / max(1, count($trend))) + 4; $y = 140 - $h; ?>
-          <rect class="chart-bar" x="<?= $x ?>" y="<?= $y ?>" width="<?= max(8, $bw) ?>" height="<?= max(2, $h) ?>" rx="4">
-            <title><?= e($r['d']) ?> — <?= e(money((int)$r['total'])) ?></title>
-            <animate attributeName="height" from="0" to="<?= max(2, $h) ?>" dur=".6s" fill="freeze"/>
-            <animate attributeName="y" from="140" to="<?= $y ?>" dur=".6s" fill="freeze"/>
-          </rect>
-        <?php $i++; endforeach; ?>
-        <line x1="0" y1="140.5" x2="560" y2="140.5" stroke="#e8e2d2" stroke-width="1.5"/>
-      </svg>
-      <p class="hint">Nilai booking per hari (Rp). Arahkan kursor ke batang untuk detail.</p>
+    <div class="chart-wrap">
+      <div class="chart-canvas" data-mhutu-chart="trend" data-mhutu-chart-src="chart-trend" role="img" aria-label="Grafik tren nilai booking dan pembayaran 14 hari terakhir" hidden></div>
+      <div class="chart-fallback">
+        <svg class="chart-svg" viewBox="0 0 560 160" preserveAspectRatio="none" role="img" aria-label="Tren nilai booking 14 hari terakhir (tanpa JavaScript)">
+          <defs>
+            <linearGradient id="gbar" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#e8c96a"/><stop offset="1" stop-color="#c9a227"/>
+            </linearGradient>
+          </defs>
+          <?php $bw = 560 / max(1, count($series)) - 6; $i = 0;
+          foreach ($series as $r): $h = (int)round((int)$r['total'] / $max * 120); $x = $i * (560 / max(1, count($series))) + 3; $y = 140 - $h; ?>
+            <rect class="chart-bar" x="<?= $x ?>" y="<?= $y ?>" width="<?= max(6, $bw) ?>" height="<?= max(2, $h) ?>" rx="4" fill="url(#gbar)">
+              <title><?= e($r['d']) ?> — nilai booking <?= e(money((int)$r['total'])) ?> (<?= (int)$r['n'] ?> booking) · pembayaran <?= e(money((int)$r['paid'])) ?></title>
+              <animate attributeName="height" from="0" to="<?= max(2, $h) ?>" dur=".6s" fill="freeze"/>
+              <animate attributeName="y" from="140" to="<?= $y ?>" dur=".6s" fill="freeze"/>
+            </rect>
+          <?php $i++; endforeach; ?>
+          <line x1="0" y1="140.5" x2="560" y2="140.5" stroke="#e8e2d2" stroke-width="1.5"/>
+        </svg>
+        <p class="hint">Nilai booking per hari (Rp). Arahkan kursor ke batang untuk detail.</p>
+      </div>
+    </div>
+    <details class="chart-data">
+      <summary>Data tabel</summary>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <tr><th>Hari</th><th>Nilai booking</th><th>Booking</th><th>Pembayaran diterima</th></tr>
+          <?php foreach ($series as $r): ?>
+            <tr><td class="nw"><?= e(tanggal_id($r['d'])) ?></td><td><?= e(money((int)$r['total'])) ?></td><td><?= (int)$r['n'] ?></td><td><?= e(money((int)$r['paid'])) ?></td></tr>
+          <?php endforeach; ?>
+        </table>
+      </div>
+    </details>
+    <p class="hint">Batang: nilai booking per hari · garis: pembayaran ter-rekonsiliasi per hari (Rp). Grafik interaktif butuh JavaScript — tanpa itu grafik batang di atas tetap tampil.</p>
+    <script type="application/json" id="chart-trend"><?= chart_json(chart_trend_spec($series)) ?></script>
     <?php endif; ?>
   </div>
 
+  <div class="panel">
+    <h2>Status Booking <span class="step-tag">grafik otomatis</span></h2>
+    <?php if ($bTotal === 0): ?>
+      <p class="hint">Belum ada booking. Buat booking pertama untuk melihat grafik.</p>
+    <?php else: ?>
+    <div class="chart-wrap">
+      <div class="chart-canvas" data-mhutu-chart="donut" data-mhutu-chart-src="chart-status" role="img" aria-label="Grafik jumlah booking per status" hidden></div>
+      <div class="chart-fallback">
+        <ul class="chart-legend">
+          <?php foreach ($bItem as $d): ?>
+            <li><span><span class="dot dot-<?= e($bWarna[$d['key']] ?? 'gray') ?>"></span><?= e($d['name']) ?></span><span><strong><?= (int)$d['value'] ?></strong> · <?= (int)round((int)$d['value'] / $bTotal * 100) ?>%</span></li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
+    </div>
+    <details class="chart-data">
+      <summary>Data tabel</summary>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <tr><th>Status</th><th>Booking</th><th>Porsi</th></tr>
+          <?php foreach ($bItem as $d): ?>
+            <tr><td><?= e($d['name']) ?></td><td><?= (int)$d['value'] ?></td><td><?= (int)round((int)$d['value'] / $bTotal * 100) ?>%</td></tr>
+          <?php endforeach; ?>
+        </table>
+      </div>
+    </details>
+    <p class="hint">Jumlah booking per status — total <?= (int)$bTotal ?> booking.</p>
+    <script type="application/json" id="chart-status"><?= chart_json(chart_status_spec($bstat)) ?></script>
+    <?php endif; ?>
+  </div>
+</div>
+
+<?php if ($adaTrend || $bTotal > 0): /* ECharts HANYA di halaman dashboard; defer menjamin urutan eksekusi */ ?>
+<script src="/assets/vendor/echarts/echarts.min.js?v=6.1.0" defer></script>
+<script src="/assets/js/charts.js?v=<?= MHUTU_ASSET_VER ?>" defer></script>
+<?php endif; ?>
   <div class="panel">
     <h2>Integritas Audit Trail</h2>
     <?php $chain = $chain ?? ['ok' => true, 'checked' => 0, 'total' => 0]; ?>
@@ -81,7 +146,6 @@
     <p class="hint" style="margin-top:12px">Setiap aksi admin di-hash SHA-256 berantai (baris n+1 berisi hash baris n). Mengubah catatan lama akan memutus rantai dan langsung terdeteksi — bukti audit siap untuk auditor eksternal.</p>
     <a class="btn btn-ghost btn-sm" href="<?= e(admin_url('/audit')) ?>" style="margin-top:14px">Buka Audit Trail</a>
   </div>
-</div>
 
 <div class="panel">
   <h2>Aktivitas Terbaru</h2>
