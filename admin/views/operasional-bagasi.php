@@ -111,7 +111,7 @@
 <div class="panel">
   <h2>Daftar Tag <span class="step-tag"><?= count($tags) ?> tag</span></h2>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table>
       <tr><th>Kode</th><th>Jamaah</th><th>Status</th><th>Scan Terakhir</th><th>Waktu</th></tr>
       <?php foreach ($tags as $t): ?>
         <tr>

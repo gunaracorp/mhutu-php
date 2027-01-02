@@ -88,7 +88,15 @@ Uji manual lokal: `php -S 127.0.0.1:8077 router.php` + `php tests/setup-demo.php
 - PHPMailer: `X-Mailer` diganti `MHUTU`, `Timeout` 10 detik, charset UTF-8, STARTTLS wajib kecuali
   `none` yang hanya untuk uji lokal.
 
-## 6. Asal-usul & lisensi pustaka
+## 6. Lampiran PDF kwitansi (v3.6.0)
+
+`mail_receipt_send()` melampirkan **kwitansi PDF** (`pdf_receipt_bytes()`, FPDF di-vendor) ke tiap email
+kwitansi lewat `attach_data` pada `mail_send()` — lampiran dari string (PHPMailer `addStringAttachment`),
+tanpa berkas sementara. Bila PDF tak dapat disusun (FPDF hilang, GD tidak ada untuk kode QR), email tetap
+terkirim **tanpa** lampiran dan kegagalan tercatat di log aplikasi — bukan di `mail_log` (status email tetap
+`spooled`/`sent`). Butir `attach_data` yang cacat dilewati `mail_build()`.
+
+## 7. Asal-usul & lisensi pustaka
 
 `app/lib/PHPMailer/README.md` memuat versi, tag, hash, dan syarat LGPL-2.1 yang dijalankan
 (berkas tidak diubah, `LICENSE` disertakan). Naik versi hanya utuh dari rilis resmi, lalu perbarui

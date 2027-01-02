@@ -595,6 +595,46 @@ if ($route === '/invoice/edit/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
+/* ---------- Dokumen PDF resmi (v3.6.0, FPDF di-vendor; app/pdf.php) ----------
+   Unduhan GET (baca, idempoten). Hanya untuk staf yang sudah login — sama dengan halaman
+   HTML-nya; tiap unduhan tercatat di audit trail. PDF gagal disusun → halaman "tak tersedia",
+   bukan berkas setengah jadi. */
+if (preg_match('~^/invoice/(\d+)/pdf$~', $route, $m)) {
+    $inv = invoice_by_id((int)$m[1]);
+    if (!$inv) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Tidak ditemukan']);
+        exit;
+    }
+    $bytes = pdf_invoice_bytes((int)$inv['id']);
+    if ($bytes === null) { // catatan hilang jangan jadi "berkas setengah jadi"; kegagalan penyusunan dicatat
+        audit('PDF_GAGAL', 'Invoice', (int)$inv['id'], 'Faktur PDF tak dapat disusun');
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'PDF tak tersedia']);
+        exit;
+    }
+    audit('INVOICE_PDF', 'Invoice', (int)$inv['id'], 'Faktur PDF diunduh — ' . (string)$inv['number']);
+    pdf_send('Faktur-' . (string)$inv['number'], $bytes);
+}
+if (preg_match('~^/pembayaran/kwitansi/(\d+)/pdf$~', $route, $m)) {
+    $st = db()->prepare('SELECT id, number FROM receipts WHERE id=? AND tenantId=1 LIMIT 1');
+    $st->execute([(int)$m[1]]);
+    $rcp = $st->fetch();
+    if (!$rcp) {
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'Tidak ditemukan']);
+        exit;
+    }
+    $bytes = pdf_receipt_bytes((int)$rcp['id']);
+    if ($bytes === null) {
+        audit('PDF_GAGAL', 'Receipt', (int)$rcp['id'], 'Kwitansi PDF tak dapat disusun');
+        http_response_code(404);
+        admin_render('403.php', ['title' => 'PDF tak tersedia']);
+        exit;
+    }
+    audit('RECEIPT_PDF', 'Receipt', (int)$rcp['id'], 'Kwitansi PDF diunduh — ' . (string)$rcp['number']);
+    pdf_send('Kwitansi-' . (string)$rcp['number'], $bytes);
+}
 if (str_starts_with($route, '/invoice/')) {
     $id = (int)substr($route, 9);
     $inv = invoice_by_id($id);

@@ -23,7 +23,7 @@ curl -s -b "$CJ" -c "$CJ" -o /dev/null -X POST "$BASE/admin/login" \
 
 # 2. Sidebar versi 3.1.0 + menu Batch 5
 DASH=$(curl -s -b "$CJ" "$BASE/admin/")
-chk "versi 3.5.0 WAKTU DAN KIRIMAN di sidebar" $(echo "$DASH" | grep -q "3.5.0" && echo "$DASH" | grep -qi "WAKTU DAN KIRIMAN" && echo 1 || echo 0)
+chk "versi 3.6.0 DAFTAR DAN DOKUMEN di sidebar" $(echo "$DASH" | grep -q "3.6.0" && echo "$DASH" | grep -qi "DAFTAR DAN DOKUMEN" && echo 1 || echo 0)
 for M in "Vault Dokumen" "Pembelian &amp; Supplier" "Gudang &amp; Inventori" "Stock Opname"; do
   chk "menu '$(echo $M | sed 's/&amp;/\&/g')' di sidebar" $(echo "$DASH" | grep -q "$M" && echo 1 || echo 0)
 done

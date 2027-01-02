@@ -11,7 +11,7 @@
       <?php for ($i = 0; $i < $n; $i++): ?>
         <tr>
           <td>
-            <select name="accountCode[]">
+            <select name="accountCode[]" data-mhutu-select>
               <option value="">— pilih akun —</option>
               <?php foreach ($accs as $a): ?>
                 <option value="<?= e($a['code']) ?>" <?= ($old['accountCode'][$i] ?? '') === $a['code'] ? 'selected' : '' ?>><?= e($a['code']) ?> — <?= e($a['name']) ?></option>

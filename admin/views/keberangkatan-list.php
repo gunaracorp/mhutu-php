@@ -5,7 +5,7 @@
     <a class="btn btn-sm" href="<?= e(admin_url('/keberangkatan/new')) ?>">+ Keberangkatan Baru</a>
   </div>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table>
       <tr><th>Kode</th><th>Paket</th><th>Berangkat</th><th>Kembali</th><th>Kursi</th><th>Terisi</th><th>Sisa</th><th>Status</th><th></th></tr>
       <?php foreach ($rows as $r): ?>
         <tr>

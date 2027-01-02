@@ -1,0 +1,50 @@
+{
+    "_meta": {
+        "version": "3.1.8",
+        "sources": [
+            {
+                "package": "datatables.net",
+                "source": "https://registry.npmjs.org/datatables.net/-/datatables.net-3.1.8.tgz",
+                "integrity": "sha512-Om8spX39z/egllPF8LMT1nk16b5hKvh+ET3XpBZkKzqlkx9wSh1/wI5qyLR+FlOpAZEBewtBLWbWFKY0k4B+5g==",
+                "shasum": "a629caace4274703e79d3ed5c9e60c370b7afeed"
+            },
+            {
+                "package": "datatables.net-dt",
+                "source": "https://registry.npmjs.org/datatables.net-dt/-/datatables.net-dt-3.1.8.tgz",
+                "integrity": "sha512-ZEo7r2VL6YqMGWhBnS/QAjxw08/xcpeOlgEcvH7V3gQJUsRMQoTsjPhCNIgcfjc9FpMH9bDiv8Z/I6mw368wxw==",
+                "shasum": "a2f8ff947b804b37b55341198256798ad8787c70"
+            }
+        ],
+        "note": "SHA-256 tiap berkas; tiap tarball npm asli terverifikasi terhadap integrity (sha512) + shasum (git sha1) registri"
+    },
+    "dataTables.min.js": {
+        "sha256": "0ed90f4fd0a1440a5eea9ace8c8f1796fe4b131625c4ffdf8799351e28b700c8",
+        "upstream_path": "dt/package/js/dataTables.min.js",
+        "bytes": 124148
+    },
+    "dataTables.dataTables.min.js": {
+        "sha256": "f71181e6ea1fec66e4645f773da5256da81b4847cc25a8c2302d20e2c3235cf1",
+        "upstream_path": "dtcss/package/js/dataTables.dataTables.min.js",
+        "bytes": 503
+    },
+    "dataTables.dataTables.min.css": {
+        "sha256": "156624d53bf9385a37f857fbc290361d4104d3536d30930fb86bce5cc0f19387",
+        "upstream_path": "dtcss/package/css/dataTables.dataTables.min.css",
+        "bytes": 30007
+    },
+    "License.txt": {
+        "sha256": "62b5fdd54371b4f6bd07a60dbc78b38814f49a8028213f540dc2733cad605382",
+        "upstream_path": "dt/package/License.txt",
+        "bytes": 1120
+    },
+    "package.datatables.net.json": {
+        "sha256": "4421976cd220215ab9340ee36aa331a57a5a34fc2d0899ed006f33bbc4981e14",
+        "upstream_path": "dt/package/package.json",
+        "bytes": 1022
+    },
+    "package.datatables.net-dt.json": {
+        "sha256": "61bcb41c5bb3ea00726a2703b663d4c6f07f0a7f6a095088e438e704427105f6",
+        "upstream_path": "dtcss/package/package.json",
+        "bytes": 1552
+    }
+}

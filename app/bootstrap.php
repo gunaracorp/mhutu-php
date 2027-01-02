@@ -16,9 +16,9 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Jakarta');
 
 define('MHUTU_ROOT', dirname(__DIR__));
-define('MHUTU_VERSION', '3.5.0');
-define('MHUTU_CODENAME', 'WAKTU DAN KIRIMAN');
-define('MHUTU_ASSET_VER', '3.5.0');
+define('MHUTU_VERSION', '3.6.0');
+define('MHUTU_CODENAME', 'DAFTAR DAN DOKUMEN');
+define('MHUTU_ASSET_VER', '3.6.0');
 define('MHUTU_LANGS', ['id', 'en', 'ar']);
 
 error_reporting(E_ALL);
@@ -510,3 +510,4 @@ require_once __DIR__ . '/models.php';
 require_once __DIR__ . '/theme.php';   // Theme Manager panel admin (v3.3.0)
 require_once __DIR__ . '/mail.php';    // Kirim email — PHPMailer di-vendor (v3.5.0)
 require_once __DIR__ . '/charts.php';  // Data grafik dashboard — ECharts di-vendor (v3.5.0)
+require_once __DIR__ . '/pdf.php';    // Dokumen PDF resmi — FPDF di-vendor (v3.6.0)

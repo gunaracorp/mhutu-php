@@ -8,7 +8,7 @@
     <a class="btn btn-sm" href="<?= e(admin_url('/jamaah/new')) ?>">+ Jamaah Baru</a>
   </div>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table="urut">
       <tr><th>Nama</th><th>J/K</th><th>Lahir</th><th>Telepon</th><th>Paspor</th><th>Exp.</th><th>Status</th><th></th></tr>
       <?php foreach ($d['rows'] as $r): ?>
         <tr>

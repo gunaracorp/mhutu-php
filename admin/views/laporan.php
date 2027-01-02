@@ -9,7 +9,7 @@
 <div class="panel">
   <h2>Neraca Saldo (dari jurnal posted)</h2>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table>
       <tr><th>Kode</th><th>Akun</th><th>Kategori</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Saldo</th></tr>
       <?php foreach (($fin['accounts'] ?? []) as $r): ?>
         <?php

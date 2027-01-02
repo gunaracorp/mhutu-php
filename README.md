@@ -13,7 +13,7 @@
 [![MySQL](https://img.shields.io/badge/DB-MySQL%20%7C%20SQLite-4479A1?logo=mysql&logoColor=white&style=for-the-badge)](#-arsitektur)
 [![cPanel Ready](https://img.shields.io/badge/Deploy-cPanel%20Git%201--Klik-F06A6A?logo=cpanel&logoColor=white&style=for-the-badge)](#-deployment-cpanel-git-auto-deploy)
 [![License MIT](https://img.shields.io/badge/License-MIT-black?logo=opensourceinitiative&logoColor=white&style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/v3.5.0-WAKTU%20DAN%20KIRIMAN-e8c96a?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/v3.6.0-DAFTAR%20DAN%20DOKUMEN-e8c96a?style=for-the-badge)](CHANGELOG.md)
 
 **Bahasa dokumentasi:** 🇮🇩 Indonesia (utama) · 🇬🇧 [English](#-english-quick-summary) · 🇸🇦 [العربية](#-ملخص-سريع-بالعربية)
 
@@ -35,8 +35,10 @@
 - [Deployment cPanel Git Auto-Deploy](#-deployment-cpanel-git-auto-deploy)
 - [Panel Admin](#-panel-admin)
 - [Sistem Tema Panel Admin](#-sistem-tema-panel-admin-v330--wajah-terpilih)
-- [Kirim Email](#-kirim-email-v350--waktu--kiriman)
-- [Grafik Dashboard](#-grafik-dashboard-v350--waktu--kiriman)
+- [Kirim Email](#-kirim-email-v350--waktu-dan-kiriman)
+- [Grafik Dashboard](#-grafik-dashboard-v350--waktu-dan-kiriman)
+- [Tabel & Kotak Pilih](#-tabel--kotak-pilih-v360--daftar-dan-dokumen)
+- [PDF Resmi](#-pdf-resmi-v360--daftar-dan-dokumen)
 - [Portal Jamaah](#-portal-jamaah)
 - [API Publik](#-api-publik)
 - [Keamanan Berlapis](#-keamanan-berlapis)
@@ -269,9 +271,11 @@ flowchart LR
 | Bahasa | PHP 8.2 (min 8.1) | `declare(strict_types=1)` di semua file |
 | Database | MySQL 8/MariaDB + PDO | fallback SQLite otomatis (mode demo) |
 | Server web | Apache + mod_rewrite | bridge nginx/built-in tersedia |
-| Frontend | HTML5 + CSS vanilla + JS vanilla | animasi CSS/SVG, nol library |
+| Frontend | HTML5 + CSS vanilla + JS vanilla | animasi CSS/SVG; pustaka UI di-vendor di `assets/vendor/` (baris Grafik, Tabel) — tanpa CDN |
 | Grafik | SVG inline (fallback) + Apache ECharts 6.1.0 di-vendor (`assets/vendor/`) | interaktif di dashboard, sadar mode gelap; tanpa ECharts SVG tetap tampil |
-| Email | PHPMailer 7.5.3 di-vendor di `app/lib/` | satu-satunya pustaka runtime (LGPL-2.1, tanpa Composer, berkas tak diubah, hash tercatat); bawaan mode SPOOL — tanpa pengiriman nyata |
+| Email | PHPMailer 7.5.3 di-vendor di `app/lib/` | satu-satunya pustaka PHP runtime (LGPL-2.1, tanpa Composer, berkas tak diubah, hash tercatat); bawaan mode SPOOL — tanpa pengiriman nyata |
+| Tabel & pilihan | DataTables 3.1.8 + Tom Select 2.7.0 di-vendor (`assets/vendor/`) | urut/cari 26 tabel daftar, 14 kotak pilih dapat dicari; hanya dimuat di halaman yang memakainya; tanpa JS tetap HTML biasa |
+| Dokumen PDF | FPDF 1.9.0 di-vendor di `app/lib/` | faktur & kwitansi PDF (QR, terbilang) untuk arsip/cetak + lampiran email; tanpa FPDF panel tetap tampil |
 | CI | GitHub Actions | `php -l` semua file · smoke test seed SQLite · analisis statis PHPStan · uji unit PHPUnit · uji e2e (tema + email + 6 batch) + keutuhan vendor |
 
 ---
@@ -439,7 +443,8 @@ lisensi disertakan dan SHA-256 setiap file tercatat (`themes/*/README.md`).
 ```bash
 php tests/setup-demo.php --force --theme=adminlte   # DB demo SQLite + 2 akun uji + tema default
 php -S 127.0.0.1:8077 router.php                    # → http://127.0.0.1:8077/admin/tema
-bash tests/test-themes-e2e.sh                        # 102 asersi (shell, izin, fallback, JSON island, keluar sesi, tanggal Hijriah, grafik dashboard)
+bash tests/test-themes-e2e.sh                        # 120 asersi (shell, izin, fallback, JSON island, keluar sesi, tanggal Hijriah, grafik dashboard, tabel & kotak pilih)
+bash tests/test-pdf-e2e.sh                           # PDF (v3.6.0): unduhan faktur & kwitansi, tepi id/tenant/login, audit, lampiran email, tautan panel — 41 asersi (37 di CI)
 ```
 
 Rincian arsitektur, cara menambah tema, keterbatasan yang jujur: **[docs/TEMA.md](docs/TEMA.md)**.
@@ -477,6 +482,37 @@ ter-rekonsiliasi) dan **status booking** (donat), di atas **Apache ECharts 6.1.0
   (tema bawaan, AdminLTE, Gentelella). Data disiapkan server sebagai JSON (`app/charts.php`).
 
 Uji: unit `ChartTest` (6), asersi e2e di `tests/test-themes-e2e.sh`, `tests/browser-charts-check.sh` (Chrome).
+
+---
+## 🗂️ Tabel & Kotak Pilih (v3.6.0 — DAFTAR DAN DOKUMEN)
+
+Daftar admin bisa **diurutkan & dicari** (DataTables 3.1.8 di-vendor) dan formulir dengan daftar panjang memakai
+**kotak pilih yang bisa dicari** (Tom Select 2.7.0 di-vendor) — keduanya di `assets/vendor/`, tanpa CDN, hash tercatat.
+
+- **Ringan & bertahap**: aset hanya dimuat di halaman yang memakainya (`data-mhutu-table` / `data-mhutu-select`);
+  tanpa JavaScript tabel tetap terbaca dan `<select>` tetap berfungsi. Paginasi daftar tetap milik server.
+- **Kenal data MHUTU**: tanggal `dd-mm-yyyy`/ISO, "2 Januari 2027", angka `Rp 1.234.567` / `12,5%` terurut benar.
+- **Ikut tema**: warna lewat token CSS dari variabel tema (tema bawaan, AdminLTE, Gentelella — terang & gelap).
+
+Uji: unit `UiAssetsTest`, Node `tests/js/tables-detectors.js`, 18 asersi e2e di `tests/test-themes-e2e.sh`,
+`tests/browser-ui-check.sh` (Chrome).
+
+---
+## 📄 PDF Resmi (v3.6.0 — DAFTAR DAN DOKUMEN)
+
+**Faktur** dan **kwitansi pembayaran** sebagai PDF baku — **FPDF 1.9.0 di-vendor** di `app/lib/fpdf/`
+(tanpa Composer, berkas tak diubah, hash blob Git tercatat), disusun `app/pdf.php` dengan kop, kaki, dan
+warna MHUTU.
+
+- **Kwitansi**: nama jamaah, jumlah, kanal, terbilang bahasa Indonesia, **kode QR** verifikasi, tempat
+  meterai, dua blok tanda tangan; status selain terkonsiliasi ditandai "BELUM SAH".
+- **Faktur**: tabel item, subtotal/pajak/diskon/total/dibayar/sisa, lanjut halaman bila item panjang.
+- Unduh dari halaman faktur (*Unduh PDF*), daftar tagihan, dan daftar pembayaran (*Kwitansi PDF*); tiap
+  unduhan tercatat di audit trail. Email kwitansi **dilampirkan PDF**-nya.
+- Teks dari database disanitasi (tanpa karakter kendali, dibatasi CP1252 font inti); FPDF hilang → panel
+  tetap menampilkan halaman HTML dan email tetap terkirim tanpa lampiran.
+
+Uji: unit `PdfTest`, `tests/test-pdf-e2e.sh` (bila ada `qpdf`/`pdftotext`: validitas pembaca umum + teks).
 
 ---
 ## 🕌 Portal Jamaah OTP (v3.2.0 — JAMAAH TERHUBUNG)
@@ -602,12 +638,15 @@ mhutu-php/
 │   ├── models.php          # query layer
 │   ├── theme.php            # Theme Manager panel admin (v3.3.0)
 │   ├── mail.php              # kirim email — spool/SMTP/off, log, kwitansi (v3.5.0)
+│   ├── pdf.php               # dokumen PDF resmi — faktur & kwitansi, FPDF di-vendor (v3.6.0)
 │   └── lib/PHPMailer/       # PHPMailer 7.5.3 di-vendor (LGPL-2.1, hash tercatat) — satu-satunya pustaka runtime
 ├── views/                   # storefront (layout + 9 halaman)
 ├── assets/
 │   ├── css/                 # mhutu.css · admin.css (shell bawaan) · admin-content.css (konten semua tema)
 │   ├── js/                 # mhutu.js (interaksi) · hijri.js (tanggal Hijriah) · charts.js (grafik dashboard)
 │   ├── vendor/echarts/      # Apache ECharts 6.1.0 di-vendor (hanya dimuat di dashboard)
+│   ├── vendor/datatables/    # DataTables 3.1.8 (tabel daftar: urut + cari)
+│   ├── vendor/tom-select/    # Tom Select 2.7.0 (kotak pilih yang bisa dicari)
 │   └── img/logo-mhutu.svg   # logo Kaaba beranimasi
 ├── themes/                  # AdminLTE 4 · Gentelella v4 — manifest, layout, bridge.css, vendor dist (nol build)
 ├── tests/                   # uji unit + e2e batch 1–6 + tema + email + setup-demo + vendor-check + fake-smtp
@@ -723,6 +762,8 @@ Setiap perubahan penting dicatat di [CHANGELOG.md](CHANGELOG.md).
 
 **Pustaka/aset pihak ketiga di repo** (berkas tidak diubah, lisensi disertakan, SHA-256 tercatat):
 PHPMailer 7.5.3 — LGPL-2.1-only (`app/lib/PHPMailer/`); Apache ECharts 6.1.0 — Apache-2.0 (`assets/vendor/echarts/`);
+DataTables 3.1.8 — MIT (`assets/vendor/datatables/`); Tom Select 2.7.0 — Apache-2.0 (`assets/vendor/tom-select/`);
+FPDF 1.9.0 — izin bebas ala MIT tanpa syarat pemberitahuan (`app/lib/fpdf/`);
 AdminLTE, Gentelella, Bootstrap — MIT (`themes/*/vendor/`).
 
 ---
@@ -731,7 +772,7 @@ AdminLTE, Gentelella, Bootstrap — MIT (`themes/*/vendor/`).
 
 ### 🕋 Dibangun dengan niat yang benar, untuk amanah yang bisa dibuktikan
 
-**MHUTU v3.5.0 — WAKTU DAN KIRIMAN** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
+**MHUTU v3.6.0 — DAFTAR DAN DOKUMEN** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
 
 *One language. One server. One click. Zero drama.*
 
@@ -769,6 +810,9 @@ blueprint into **86 MySQL/SQLite tables**. Highlights:
 - **v3.5.0 "WAKTU DAN KIRIMAN"**: Hijri dates beside Gregorian ones (browser `Intl`, zero libraries),
   transactional email through vendored PHPMailer (SPOOL by default — nothing is sent until SMTP is
   configured), ECharts dashboard (trend + booking status) that follows the light/dark theme
+- **v3.6.0 "DAFTAR DAN DOKUMEN"**: admin lists sortable & searchable (vendored DataTables) and searchable
+  select boxes (vendored Tom Select) — assets loaded only on pages that use them; official invoice &
+  receipt PDFs with a verification QR code (vendored FPDF), attached to receipt e-mails
 - **3 languages** (Indonesian, English, Arabic with RTL), animated landing page,
   web installer, health check, CI
 
@@ -791,6 +835,9 @@ no npm, no composer, no DevOps. Full guide: [docs/PANDUAN-CPANEL-GIT.md](docs/PA
 - **الإصدار 3.5.0 (WAKTU DAN KIRIMAN)**: تواريخ هجرية بجانب التواريخ الميلادية (عبر `Intl`، بلا مكتبات)،
   بريد إلكتروني عبر PHPMailer المضمّن (الوضع الافتراضي SPOOL — لا يُرسل شيء قبل ضبط SMTP)،
   رسوم لوحة التحكم عبر ECharts تتبع الوضع الفاتح/الداكن
+- **الإصدار 3.6.0 (DAFTAR DAN DOKUMEN)**: جداول لوحة الإدارة قابلة للترتيب والبحث (DataTables مضمّنة) وقوائم
+  اختيار قابلة للبحث (Tom Select) — تُحمّل الأصول في الصفحات التي تستخدمها فقط؛ فواتير ووصولات PDF رسمية
+  برمز تحقق QR (FPDF مضمّنة) تُرفق مع بريد الوصولات
 - **ثلاث لغات** (الإندونيسية، الإنجليزية، العربية مع دعم RTL كامل)
 
 يعمل على أي استضافة cPanel عادية: PHP 8.2 + MySQL فقط.

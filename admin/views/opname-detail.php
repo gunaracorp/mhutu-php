@@ -14,7 +14,7 @@
 
 <div class="panel">
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table>
       <tr><th>Item</th><th class="num">Saldo Sistem</th><th class="num">Hitungan Fisik</th><th class="num">Selisih</th><th>Penyesuaian</th></tr>
       <?php foreach ($lines as $l): ?>
         <tr>

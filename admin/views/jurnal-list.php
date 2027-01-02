@@ -8,7 +8,7 @@
     <a class="btn btn-sm" href="<?= e(admin_url('/jurnal/new')) ?>">+ Posting Jurnal</a>
   </div>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table="urut">
       <tr><th>Nomor</th><th>Tanggal</th><th>Memo</th><th>Sumber</th><th>Status</th></tr>
       <?php foreach ($d['rows'] as $r): ?>
         <?php $lines = journal_lines_of((int)$r['id']); $tot = array_sum(array_map(fn($l) => (int)$l['debit'], $lines)); ?>

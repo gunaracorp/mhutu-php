@@ -4,7 +4,7 @@
  * ───────────────────────────────────────────────────────────────────────────────
  * PHPStan membuang define() yang nilainya hasil pemanggilan fungsi. Di app/bootstrap.php:
  *     define('MHUTU_ROOT', dirname(__DIR__));   // dirname() → tidak dikenal analisis
- *     define('MHUTU_VERSION', '3.5.0');         // literal → dikenal
+ *     define('MHUTU_VERSION', '3.6.0');         // literal → dikenal
  * Akibatnya tiap pemakaian MHUTU_ROOT dilaporkan "not found" (positif palsu). Berkas ini
  * hanya di-pindai lewat `scanFiles` di phpstan.neon agar konstanta itu dikenal analisis.
  * Nilainya jalur akar repo yang sesungguhnya supaya require berbasis MHUTU_ROOT ikut terurai.

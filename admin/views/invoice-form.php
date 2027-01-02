@@ -8,7 +8,7 @@
     <form class="form" method="post" action="<?= e(admin_url('/invoice/save')) ?>">
       <?= csrf_field() ?>
       <label>Booking
-        <select name="bookingId" required>
+        <select name="bookingId" required data-mhutu-select>
           <?php foreach ($bookings as $b): ?>
             <option value="<?= (int)$b['id'] ?>"><?= e($b['code']) ?> — <?= e(money((int)$b['netAmount'])) ?></option>
           <?php endforeach; ?>

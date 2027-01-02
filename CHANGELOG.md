@@ -3,6 +3,70 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
+## [3.6.0] — 2027-01-02 — DAFTAR DAN DOKUMEN
+
+Dua langkah terakhir rencana adopsi open-source (`docs/OPEN-SOURCE-RADAR.md` §9): langkah 5 (tabel daftar &
+kotak pilih — DataTables + Tom Select) dan langkah 7 (PDF resmi — FPDF). Dengan ini langkah 1–8 seluruhnya
+kini dikerjakan. Dikembangkan di cabang `feat/v3.6.0-tabel-pdf` di atas 3.5.0 (PR #3); masuk ke `main` setelah
+penggabungan. Angka uji terakhir di cabang: unit 85 uji / 1.988 asersi; e2e tema 120, email 61, PDF 41;
+matriks 6 batch × 3 tema 906 PASS / 0 FAIL.
+
+### Ditambahkan
+
+- **Tabel daftar bisa diurutkan & dicari — DataTables 3.1.8 di-vendor** (`assets/vendor/datatables/`, MIT;
+  `datatables.net` + gaya bawaan `datatables.net-dt`, tarball npm resmi dicek terhadap `integrity`/`shasum`,
+  SHA-256 tiap berkas di `SHA256SUMS.json`, diperiksa CI oleh `tests/vendor-check.php`). **Penyempurnaan bertahap**:
+  tanpa JavaScript/aset, tabel HTML asli tetap utuh dan terbaca; paginasi daftar tetap milik server. Aset
+  **hanya dimuat di halaman** yang tabelnya ditandai `data-mhutu-table` (`admin_extra_assets()` di `app/helpers.php`
+  memeriksa isi halaman yang sudah dirender; dashboard dan halaman lain tak memuat apa pun).
+- 26 tabel daftar di 26 halaman: 15 daftar lengkap (urut + kotak cari + info — mis. audit trail, log aplikasi,
+  laporan laba rugi, SPT PPh 23, pengguna, paket, keberangkatan, papan operasional) dan 11 daftar yang sudah
+  dicari + dipaginasi server (mode `"urut"`: hanya mengurutkan baris halaman itu — kotak cari ganda membingungkan).
+  Urutan awal tetap dari server; kolom tanpa judul (aksi) dan `.no-sort` tak bisa diurutkan/dicari.
+- Jenis data dikenali dari format MHUTU (`assets/js/tables.js`): tanggal `dd-mm-yyyy` & ISO, "2 Januari 2027"
+  (dengan pelengkap Hijriah), angka gaya Indonesia (`Rp 1.234.567`, `12,5%`, `1.234,56`) → terurut benar, bukan
+  alfabetis; tanggal tak sah (31-04, 29-02 non-kabisat) ditolak. Teks antarmuka & `aria-label` bahasa Indonesia.
+- Warna, batas, dan jarak sel lewat token CSS `--dt-*` pada `.dt-container` (bukan `:root`: variabel tema gelap
+  ditimpa `bridge.css` pada `.content`/`body`, dan variabel CSS diselesaikan pada elemen tempat ia dideklarasikan)
+  → benar di tema bawaan, AdminLTE, Gentelella, terang & gelap.
+- **Kotak pilih yang bisa dicari — Tom Select 2.7.0 di-vendor** (`assets/vendor/tom-select/`, Apache-2.0; build
+  `base` tanpa plugin + gaya dasar). Untuk daftar panjang: 13 select bertanda pada 9 tampilan formulir, beberapa
+  tampil berulang per baris (kloter/agen/jamaah pada booking
+  baru, akun di jurnal umum, item & supplier pembelian, item gudang, jamaah vault, paket keberangkatan, filter akun
+  buku besar); pilihan 3–5 opsi tetap `<select>` asli. `<select>` asli tetap ada di formulir (nilai terkirim sama,
+  `required` tetap berlaku), urutan opsi tetap dari server, select yang muncul kemudian (baris formulir ditambah
+  JS) dipasang otomatis (`assets/js/selects.js`).
+- **Uji**: `tests/unit/UiAssetsTest.php` (7 uji; suite 67 → 74 uji, 1.739 → 1.856 asersi; 6 mutasi
+  `admin_extra_assets()` semuanya membuat uji gagal); `tests/js/tables-detectors.js` (Node, 31 pemeriksaan
+  pendeteksi — ikut CI; 4 mutasi terbunuh); 18 asersi e2e di `tests/test-themes-e2e.sh` (102 → 120: aset,
+  penanda, batas muatan per halaman, 3 shell, sumber HTML tetap tabel/select biasa); `tests/browser-ui-check.sh`
+  (Chrome — bukan CI): urut naik/turun/hapus urutan, cari → nol hasil → kembali, pilih opsi → `<select>` asli &
+  `FormData` ikut (termasuk pilihan ganda), 3 tema terang/gelap + ponsel, konsol bersih.
+
+- **PDF resmi: faktur & kwitansi — FPDF 1.9.0 di-vendor** (`app/lib/fpdf/`, 18 berkas tak diubah, tiap
+  berkas = hash blob Git tree resmi tag `1.9.0`; `license.txt` salinan utuh — izin bebas tanpa syarat
+  pemberitahuan). `app/pdf.php` menyusun A4 dengan kop, kaki, warna MHUTU: **faktur** (tabel item, subtotal/
+  pajak/diskon/total/dibayar/sisa, lanjut halaman bila item panjang) dan **kwitansi** (nama jamaah, jumlah, kanal,
+  terbilang bahasa Indonesia, **kode QR** verifikasi, tempat meterai, dua blok tanda tangan; status selain
+  terkonsiliasi ditandai "BELUM SAH").
+- Unduhan `GET /admin/invoice/{id}/pdf` dan `GET /admin/pembayaran/kwitansi/{id}/pdf` (staf yang login —
+  sama seperti halamannya; kwitansi dibatasi tenant); tiap unduhan tercatat di audit trail (`INVOICE_PDF`,
+  `RECEIPT_PDF`); penyusunan gagal → halaman "PDF tak tersedia" + `PDF_GAGAL`, bukan berkas setengah jadi.
+  Nama berkas dibuat aman (ASCII, tanpa pemisah jalur). Tombol *Unduh PDF* di halaman faktur, tautan PDF di
+  daftar tagihan, tautan *Kwitansi PDF* di daftar pembayaran.
+- Teks dari database melewati `pdf_text()`: karakter kendali dibuang (penjaga struktur PDF), UTF-8 dibatasi
+  ke CP1252 font inti (aksara non-Latin dibuang), metadata UTF-8. Kompresi aliran dimatikan → hasil
+  deterministik dan teks bisa diperiksa langsung. FPDF hilang/gagal → fungsi mengembalikan `null`.
+- Email kwitansi kini **dilampirkan PDF kwitansi** (`mail_send()` menerima `attach_data` — lampiran dari
+  string, tanpa berkas sementara); bila PDF tak dapat disusun, email tetap terkirim tanpa lampiran.
+- **Uji**: `tests/unit/PdfTest.php` (11 uji; suite 74 → 85 uji, 1.856 → 1.988 asersi; 9 mutasi terbunuh);
+  `tests/test-pdf-e2e.sh` (41 asersi lokal / 37 di CI: unduhan, header, tepi id/tenant/login, audit,
+  lampiran email, tautan panel; bila `qpdf`/`pdftotext` ada: validitas pembaca umum + teks Indonesia tampil).
+  Installer menampilkan kebutuhan ekstensi `gd` (kode QR).
+### Diperbaiki
+
+- Daftar isi README: tautan bagian Kirim Email & Grafik Dashboard menunjuk slug lama (codename 3.5.0 tak lagi
+  memakai "&") — diperbarui.
 ## [3.5.0] — 2027-01-02 — WAKTU DAN KIRIMAN
 
 Tanggal Hijriah di samping tanggal Masehi, kirim email (PHPMailer), dan grafik dashboard (ECharts) —

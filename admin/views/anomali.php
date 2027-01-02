@@ -48,7 +48,7 @@
     </form>
   </div>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table="urut">
       <tr><th>Jenis</th><th>Severitas</th><th style="min-width:280px">Detail</th><th>Referensi</th><th>Terdeteksi</th><th>Status</th><th style="min-width:150px">Tindakan</th></tr>
       <?php foreach ($d['rows'] as $r): ?>
         <tr>

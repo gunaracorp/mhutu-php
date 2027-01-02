@@ -3,7 +3,7 @@
   <h2>Log Aplikasi (120 baris terakhir — JSONL)</h2>
   <p class="hint">File: <span class="mono">data/logs/app.log</span> · error PHP: <span class="mono">data/logs/php-error.log</span></p>
   <div class="tbl-wrap" style="margin-top:14px">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table>
       <tr><th>Waktu</th><th>Jenis</th><th>Pesan</th><th>Lokasi</th><th>URI</th></tr>
       <?php foreach ($logs as $l): ?>
         <tr>

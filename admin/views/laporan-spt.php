@@ -21,7 +21,7 @@
 <div class="panel">
   <h2>Rekap per Agen <span class="step-tag"><?= count($rows) ?> agen berkomisi</span></h2>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table>
       <tr>
         <th>Kode</th><th>Nama Mitra</th><th>NPWP</th><th>Jumlah<br>Transaksi</th>
         <th>Komisi Bruto</th><th>Tarif</th><th>Potongan PPh 23</th><th>Komisi Netto</th>

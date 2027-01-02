@@ -6,7 +6,7 @@
     <input type="hidden" name="id" value="<?= (int)($r['id'] ?? 0) ?>">
     <div class="form-row">
       <label>Kloter (harga ikut paket)
-        <select name="departureId" required>
+        <select name="departureId" required data-mhutu-select>
           <?php foreach ($deps as $dep): ?>
             <option value="<?= (int)$dep['id'] ?>" <?= (int)($r['departureId'] ?? 0) === (int)$dep['id'] ? 'selected' : '' ?>>
               <?= e($dep['code']) ?> — <?= e($dep['pkgName']) ?> (<?= e(money((int)$dep['publishedPriceAmount'])) ?>/jamaah)
@@ -15,7 +15,7 @@
         </select>
       </label>
       <label>Agen (opsional)
-        <select name="agentId">
+        <select name="agentId" data-mhutu-select>
           <option value="">— Langsung (tanpa agen) —</option>
           <?php foreach ($agents as $ag): ?>
             <option value="<?= (int)$ag['id'] ?>" <?= (int)($r['agentId'] ?? 0) === (int)$ag['id'] ? 'selected' : '' ?>>
@@ -26,7 +26,7 @@
       </label>
     </div>
     <label>Jamaah (Ctrl/⌘+klik untuk pilih banyak)
-      <select name="pilgrims[]" multiple size="6" required>
+      <select name="pilgrims[]" multiple size="6" required data-mhutu-select>
         <?php foreach ($pilgrims as $pl): ?>
           <option value="<?= (int)$pl['id'] ?>" <?= in_array((int)$pl['id'], $selected, true) ? 'selected' : '' ?>><?= e($pl['fullName']) ?> — <?= e($pl['phone'] ?: 'tanpa telepon') ?></option>
         <?php endforeach; ?>

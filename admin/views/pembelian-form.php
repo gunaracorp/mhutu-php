@@ -13,7 +13,7 @@
     <h2>1 · Kepala PO</h2>
     <div style="display:flex;gap:12px;flex-wrap:wrap">
       <label style="min-width:240px">Supplier
-        <select name="supplierId" required>
+        <select name="supplierId" required data-mhutu-select>
           <?php foreach ($suppliers as $s): ?>
             <option value="<?= (int)$s['id'] ?>"><?= e($s['code']) ?> — <?= e($s['displayName']) ?></option>
           <?php endforeach; ?>
@@ -39,7 +39,7 @@
           <tr>
             <td><input name="desc[]" placeholder="<?= $i === 0 ? 'mis. Kit Umrah Standar' : 'garis ' . ($i + 1) . ' (opsional)' ?>"></td>
             <td>
-              <select name="item[]" style="width:100%">
+              <select name="item[]" style="width:100%" data-mhutu-select>
                 <option value="0">— tanpa item (jasa) —</option>
                 <?php foreach ($items as $it): ?>
                   <option value="<?= (int)$it['id'] ?>"><?= e($it['sku']) ?> — <?= e($it['name']) ?></option>

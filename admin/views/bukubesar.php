@@ -14,7 +14,7 @@
 <div class="panel">
   <form method="get" action="<?= e(admin_url('/bukubesar')) ?>" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:flex-end">
     <label style="display:flex;flex-direction:column;font-size:12px;font-weight:700;gap:4px">Akun
-      <select name="akun" style="padding:8px 11px;border:1.5px solid #d8ccae;border-radius:10px;min-width:220px">
+      <select name="akun" style="padding:8px 11px;border:1.5px solid #d8ccae;border-radius:10px;min-width:220px" data-mhutu-select>
         <option value="">— semua akun —</option>
         <?php foreach ($accounts as $a): ?>
           <option value="<?= e($a['code']) ?>" <?= ($f['akun'] ?? '') === $a['code'] ? 'selected' : '' ?>><?= e($a['code']) ?> — <?= e($a['name']) ?></option>
@@ -36,7 +36,7 @@
   </form>
 
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table="urut">
       <tr><th>Tanggal</th><th>Nomor</th><th style="min-width:220px">Uraian</th><th>Akun</th><th class="num">Debit</th><th class="num">Credit</th><th></th></tr>
       <?php foreach ($rows as $r): ?>
         <tr>

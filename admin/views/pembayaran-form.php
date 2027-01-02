@@ -8,7 +8,7 @@
     <form class="form" method="post" action="<?= e(admin_url('/pembayaran/save')) ?>">
       <?= csrf_field() ?>
       <label>Booking
-        <select name="bookingId" required>
+        <select name="bookingId" required data-mhutu-select>
           <?php foreach ($bookings as $b): ?>
             <option value="<?= (int)$b['id'] ?>"><?= e($b['code']) ?> — net <?= e(money((int)$b['netAmount'])) ?> (sisa <?= e(money(max(0, (int)$b['sisa']))) ?>)</option>
           <?php endforeach; ?>
@@ -17,7 +17,7 @@
       <div class="form-row">
         <label>Jumlah diterima (Rp)<input name="amount" inputmode="numeric" required placeholder="14250000"></label>
         <label>Invoice (opsional)
-          <select name="invoiceId">
+          <select name="invoiceId" data-mhutu-select>
             <option value="">— alokasi umum —</option>
             <?php foreach (db()->query("SELECT id, number, totalAmount FROM invoices WHERE status IN ('issued','partially_paid') ORDER BY id DESC")->fetchAll() as $iv): ?>
               <option value="<?= (int)$iv['id'] ?>"><?= e($iv['number']) ?> (<?= e(money((int)$iv['totalAmount'])) ?>)</option>

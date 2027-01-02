@@ -12,7 +12,7 @@
 <div class="panel">
   <h2>Event Audit (terbaru dulu)</h2>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table>
       <tr><th>#</th><th>Waktu</th><th>Aktor</th><th>Peran</th><th>Aksi</th><th>Objek</th><th>Ringkasan</th><th>Hash</th></tr>
       <?php foreach ($d['rows'] as $r): ?>
         <tr>

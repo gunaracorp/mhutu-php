@@ -210,8 +210,10 @@ function mail_can_configure(array $me): bool
  *
  * @param array<string, mixed> $cfg hasil mail_config()
  * @param list<string> $attach jalur berkas lampiran (opsional)
+ * @param array<int|string, mixed> $attachData lampiran dari string (v3.6.0: kwitansi PDF) — tiap butir
+ *               divalidasi di sini: array{name: string, data: string, mime?: string}
  */
-function mail_build(string $to, string $subject, string $html, string $text, array $cfg, array $attach = []): PHPMailer\PHPMailer\PHPMailer
+function mail_build(string $to, string $subject, string $html, string $text, array $cfg, array $attach = [], array $attachData = []): PHPMailer\PHPMailer\PHPMailer
 {
     mail_lib_load();
     $m = new PHPMailer\PHPMailer\PHPMailer(true); // exception aktif — ditangkap mail_send()
@@ -232,6 +234,12 @@ function mail_build(string $to, string $subject, string $html, string $text, arr
     }
     foreach ($attach as $path) {
         $m->addAttachment($path);
+    }
+    foreach ($attachData as $a) {
+        if (!is_array($a) || !is_string($a['name'] ?? null) || !is_string($a['data'] ?? null) || $a['data'] === '') {
+            continue; // butir lampiran cacat dilewati — email tetap terkirim tanpa lampiran itu
+        }
+        $m->addStringAttachment($a['data'], mail_one_line($a['name']), 'base64', (string)($a['mime'] ?? 'application/octet-stream'), 'attachment');
     }
     if (($cfg['mode'] ?? '') === 'smtp') {
         $m->isSMTP();
@@ -313,7 +321,8 @@ function mail_send(string $to, string $subject, string $html, string $text = '',
                 throw new RuntimeException('alamat pengirim belum valid — isi mail_from / email di pengaturan');
             }
             $attach = isset($meta['attach']) && is_array($meta['attach']) ? array_map('strval', $meta['attach']) : [];
-            $m = mail_build($to, $subject, $html, $text, $cfg, $attach);
+            $attachData = isset($meta['attach_data']) && is_array($meta['attach_data']) ? $meta['attach_data'] : [];
+            $m = mail_build($to, $subject, $html, $text, $cfg, $attach, $attachData);
             if ($mode === 'spool') {
                 $m->preSend(); // validasi + susun MIME, tanpa jaringan
                 $messageId = $m->getLastMessageID();
@@ -405,12 +414,17 @@ function mail_receipt_send(int $receiptId, ?string $onlyEmail = null): array
         return [];
     }
     $results = [];
+    $lampiran = pdf_receipt_bytes($receiptId); // null bila FPDF hilang/penyusunan gagal → email tetap terkirim tanpa lampiran
     foreach (mail_receipt_recipients((int)$r['bookingId']) as $to) {
         if ($onlyEmail !== null && strcasecmp($onlyEmail, $to['email']) !== 0) {
             continue;
         }
         $tpl = mail_receipt_template((string)$to['name'], $r);
-        $results[] = mail_send($to['email'], $tpl['subject'], $tpl['html'], $tpl['text'], ['relatedType' => 'Receipt', 'relatedId' => $receiptId]);
+        $meta = ['relatedType' => 'Receipt', 'relatedId' => $receiptId];
+        if ($lampiran !== null) { // v3.6.0: kwitansi PDF dilampirkan (pdf_receipt_bytes tak pernah melempar keluar)
+            $meta['attach_data'] = [['name' => pdf_filename('Kwitansi-' . (string)$r['number']), 'data' => $lampiran, 'mime' => 'application/pdf']];
+        }
+        $results[] = mail_send($to['email'], $tpl['subject'], $tpl['html'], $tpl['text'], $meta);
     }
 
     return $results;

@@ -17,7 +17,7 @@
     </form>
   </div>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table>
       <tr><th>Nomor</th><th>Agen</th><th>Booking</th><th>Tier / Jaringan</th><th>Basis</th><th>Rate</th><th>Komisi</th><th>Setelah PPh (est)</th><th>Status</th><th>Aksi</th></tr>
       <?php foreach ($d['rows'] as $r): ?>
         <tr>

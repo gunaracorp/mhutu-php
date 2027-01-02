@@ -21,7 +21,7 @@
 <div class="panel">
   <h2>Daftar Permintaan <span class="step-tag"><?= (int)$d['total'] ?> total</span></h2>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table>
       <tr><th>ID</th><th>Agen (Downline)</th><th>Upline</th><th>Perubahan</th><th>Alasan</th><th>Status</th><th>Aksi</th></tr>
       <?php foreach ($d['rows'] as $r): ?>
         <tr>

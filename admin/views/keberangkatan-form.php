@@ -7,7 +7,7 @@
     <div class="form-row">
       <label>Kode kloter<input name="code" required value="<?= e($r['code'] ?? '') ?>" placeholder="DEP-UMR9-0301"></label>
       <label>Paket
-        <select name="packageId" required>
+        <select name="packageId" required data-mhutu-select>
           <?php foreach ($pkgs as $p): ?>
             <option value="<?= (int)$p['id'] ?>" <?= (int)($r['packageId'] ?? 0) === (int)$p['id'] ? 'selected' : '' ?>><?= e($p['code']) ?> — <?= e($p['name']) ?></option>
           <?php endforeach; ?>
