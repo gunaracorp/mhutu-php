@@ -180,6 +180,35 @@ for t in mhutu adminlte gentelella; do
   chk "dashboard $t: kanvas + pulau JSON hadir" "$(curl -s -b "$CJ" "$BASE/admin/?theme=$t" | grep -q 'data-mhutu-chart="trend"' && echo 1 || echo 0)"
 done
 
+# ── Tabel & kotak pilih (v3.6.0): DataTables + Tom Select di-vendor, pemuatan bertahap ──────────
+# Perilaku di browser (urut, cari, pilih; 3 tema terang/gelap + ponsel) diperiksa
+# tests/browser-ui-check.sh (Chrome; bukan CI). Di sini: aset, penanda, batas muatan per halaman,
+# dan tabel/select tetap HTML biasa (tanpa JS tetap terbaca/berfungsi).
+ctu() { curl -s -o /dev/null -w '%{http_code} %{content_type}' "$BASE$1"; }
+chk "aset tabel: dataTables.min.js + integrasi gaya (200, JS)" "$(ctu /assets/vendor/datatables/dataTables.min.js | grep -q '^200 application/javascript$' && ctu /assets/vendor/datatables/dataTables.dataTables.min.js | grep -q '^200 application/javascript$' && echo 1 || echo 0)"
+chk "aset tabel: dataTables.dataTables.min.css (200, CSS)" "$(ctu /assets/vendor/datatables/dataTables.dataTables.min.css | grep -q '^200 text/css' && echo 1 || echo 0)"
+chk "aset pilih: tom-select.base.min.js (200, JS) + tom-select.default.min.css (200, CSS)" "$(ctu /assets/vendor/tom-select/tom-select.base.min.js | grep -q '^200 application/javascript$' && ctu /assets/vendor/tom-select/tom-select.default.min.css | grep -q '^200 text/css' && echo 1 || echo 0)"
+chk "aset tabel/pilih: tables.js + selects.js (200, JS)" "$(ctu /assets/js/tables.js | grep -q '^200 application/javascript$' && ctu /assets/js/selects.js | grep -q '^200 application/javascript$' && echo 1 || echo 0)"
+chk "vendor DataTables + Tom Select terlacak git + lisensi (MIT License.txt, Apache-2.0 LICENSE)" "$([ "$(git -C "$ROOT" ls-files --cached --others --exclude-standard -- assets/vendor/datatables assets/vendor/tom-select | wc -l)" -ge 12 ] && [ -f "$ROOT/assets/vendor/datatables/License.txt" ] && [ -f "$ROOT/assets/vendor/tom-select/LICENSE" ] && [ -f "$ROOT/assets/vendor/tom-select/tom-select.default.min.css" ] && echo 1 || echo 0)"
+A=$(curl -s -b "$CJ" "$BASE/admin/audit?theme=mhutu")
+chk "audit: tabel bertanda data-mhutu-table (urut + cari) pada <table class=\"tbl\">" "$(echo "$A" | grep -q '<table class="tbl" data-mhutu-table>' && echo 1 || echo 0)"
+chk "audit: DataTables (CSS, mesin, integrasi) + tables.js dimuat — semua defer, Tom Select TIDAK" "$(echo "$A" | grep -q '<link rel="stylesheet" href="/assets/vendor/datatables/dataTables.dataTables.min.css?v=3.1.8">' && echo "$A" | grep -q '<script src="/assets/vendor/datatables/dataTables.min.js?v=3.1.8" defer></script><script src="/assets/vendor/datatables/dataTables.dataTables.min.js?v=3.1.8" defer></script><script src="/assets/js/tables.js?v=[^"]*" defer></script>' && ! echo "$A" | grep -q 'tom-select\|selects.js' && echo 1 || echo 0)"
+off() { echo "$A" | grep -bo "$1" | head -1 | cut -d: -f1; }   # posisi byte (bukan nomor baris: <head> bisa satu baris panjang)
+chk "audit: aset pustaka tiba SEBELUM admin-content.css (penyetelan token tema menang)" "$([ "$(off 'dataTables.dataTables.min.css')" -lt "$(off 'assets/css/admin-content.css')" ] && echo 1 || echo 0)"
+chk "audit: baris data tetap <td>/<th> HTML biasa di sumber (tanpa JS tetap terbaca)" "$([ "$(echo "$A" | grep -c '<tr><th>#</th>')" = "1" ] && [ "$(echo "$A" | grep -c '<td class="mono">')" -ge 1 ] && echo 1 || echo 0)"
+J=$(curl -s -b "$CJ" "$BASE/admin/jamaah?theme=mhutu")
+chk "jamaah: mode \"urut\" (pencarian milik server — tak ada kotak cari ganda)" "$(echo "$J" | grep -q '<table class="tbl" data-mhutu-table="urut">' && echo 1 || echo 0)"
+chk "jamaah: formulir cari server tetap ada + aset tabel dimuat" "$(echo "$J" | grep -q 'name="q"' && echo "$J" | grep -q 'assets/js/tables.js' && echo 1 || echo 0)"
+chk "dashboard (tanpa penanda): tidak memuat DataTables/Tom Select sama sekali" "$(! curl -s -b "$CJ" "$BASE/admin/?theme=mhutu" | grep -q 'assets/vendor/datatables\|assets/vendor/tom-select\|assets/js/tables.js\|assets/js/selects.js' && echo 1 || echo 0)"
+for t in adminlte gentelella; do
+  chk "shell $t: halaman audit memuat aset tabel di <head> + jurnal baru memuat aset pilih" "$(curl -s -b "$CJ" "$BASE/admin/audit?theme=$t" | grep -q 'assets/vendor/datatables/dataTables.min.js?v=3.1.8" defer' && curl -s -b "$CJ" "$BASE/admin/jurnal/new?theme=$t" | grep -q 'assets/vendor/tom-select/tom-select.base.min.js?v=2.7.0" defer' && echo 1 || echo 0)"
+done
+F=$(curl -s -b "$CJ" "$BASE/admin/jurnal/new?theme=mhutu")
+chk "jurnal baru: 4 select akun bertanda data-mhutu-select; Tom Select + selects.js dimuat (defer)" "$([ "$(echo "$F" | grep -o 'data-mhutu-select>' | wc -l)" = "4" ] && echo "$F" | grep -q '<link rel="stylesheet" href="/assets/vendor/tom-select/tom-select.default.min.css?v=2.7.0"><script src="/assets/vendor/tom-select/tom-select.base.min.js?v=2.7.0" defer></script><script src="/assets/js/selects.js?v=[^"]*" defer></script>' && echo 1 || echo 0)"
+chk "jurnal baru: <select name=\"accountCode[]\"> asli tetap ada (tanpa JS tetap berfungsi), DataTables TIDAK dimuat" "$([ "$(echo "$F" | grep -c '<select name="accountCode\[\]" data-mhutu-select>')" = "4" ] && ! echo "$F" | grep -q 'datatables\|tables.js' && echo 1 || echo 0)"
+chk "gaya tema: admin-content.css menyetel token DataTables (.dt-container) & menimpa warna Tom Select" "$(grep -q '^\.dt-container {' "$ROOT/assets/css/admin-content.css" && grep -q '^\.ts-control, \.ts-control input, \.ts-dropdown { color: var(--ink)' "$ROOT/assets/css/admin-content.css" && echo 1 || echo 0)"
+chk "teks antarmuka bahasa Indonesia (tables.js: cari/info/aria; selects.js: tanpa hasil)" "$(grep -q "Cari di tabel ini" "$ROOT/assets/js/tables.js" && grep -q "aktifkan untuk mengurutkan" "$ROOT/assets/js/tables.js" && grep -q "Tidak ada yang cocok" "$ROOT/assets/js/selects.js" && echo 1 || echo 0)"
+
 echo "================================"
 echo "HASIL: $PASS PASS, $FAIL FAIL"
 exit $FAIL

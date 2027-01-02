@@ -28,7 +28,7 @@
 <div class="panel">
   <h2>Papan Operasional per Kloter</h2>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table>
       <tr>
         <th>Kloter</th><th>Paket</th><th>Berangkat</th>
         <th>Jamaah</th><th>Dokumen</th><th>Kesiapan</th>

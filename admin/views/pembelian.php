@@ -41,7 +41,7 @@
     </form>
   </div>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table="urut">
       <tr><th>Nomor PO</th><th>Supplier</th><th>Uraian</th><th class="num">Nilai</th><th class="num">Garis</th><th>Status</th><th>3-Way Match</th><th>Jatuh Tempo</th></tr>
       <?php foreach ($data['rows'] as $r): ?>
         <tr>

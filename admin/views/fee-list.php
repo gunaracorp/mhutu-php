@@ -15,7 +15,7 @@
     <a class="btn btn-sm" href="<?= e(admin_url('/fee/new')) ?>">+ Aturan Fee Baru</a>
   </div>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table>
       <tr><th>Channel</th><th class="num">Fee Variabel</th><th class="num">Fee Tetap</th><th class="num">Settlement</th><th class="num">Contoh Rp10 jt</th><th>Status</th><th style="min-width:170px">Aksi</th></tr>
       <?php foreach ($rows as $r): $c = $contoh[(int)$r['id']] ?? null; ?>
         <tr>

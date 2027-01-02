@@ -8,7 +8,7 @@
     <a class="btn btn-sm" href="<?= e(admin_url('/booking/new')) ?>">+ Booking Baru</a>
   </div>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table="urut">
       <tr><th>Kode</th><th>Paket</th><th>Kloter</th><th>Agen</th><th>Nilai Net</th><th>Status</th><th>Dibuat</th><th></th></tr>
       <?php foreach ($d['rows'] as $r): ?>
         <tr>

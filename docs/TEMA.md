@@ -5,7 +5,7 @@
 > tanpa build, tanpa CDN, tanpa menyentuh satu pun file view.
 
 - Apa yang sudah berjalan sekarang: sistem tema lengkap (registri, pemilih, mode gelap,
-  palet perintah, uji e2e). Lihat `tests/test-themes-e2e.sh` (102 asersi) dan CHANGELOG 3.3.0 / 3.4.0 / 3.5.0.
+  palet perintah, uji e2e). Lihat `tests/test-themes-e2e.sh` (120 asersi) dan CHANGELOG 3.3.0 / 3.4.0 / 3.5.0 / 3.6.0.
 - Apa yang belum: lihat "Keterbatasan & langkah berikutnya" di dokumen ini.
 
 ## 1. Arsitektur
@@ -145,5 +145,7 @@ terpasang di tujuan.
 - **Grafik dashboard (v3.5.0) memakai ECharts milik MHUTU** (`assets/vendor/echarts` + `assets/js/charts.js`),
   bukan widget grafik bundel Gentelella: bundel itu menginisialisasi otomatis elemen `[data-chart]` lalu
   mencoba memuat chunk ECharts-nya sendiri yang tidak ikut di-vendor (error konsol). Karena itu atribut
-  milik MHUTU bernama `data-mhutu-chart`. DataTable, Tom Select, flatpickr belum dipakai — kandidat ada di
-  `docs/OPEN-SOURCE-RADAR.md`.
+  milik MHUTU bernama `data-mhutu-chart`. DataTables/Tom Select **milik bundel Gentelella tidak dipakai** — v3.6.0
+  memakai salinan milik MHUTU di `assets/vendor/` (`data-mhutu-table` / `data-mhutu-select`, hanya dimuat di
+  halaman yang memakainya; warna lewat token CSS di `admin-content.css`). flatpickr belum dipakai — kandidat ada
+  di `docs/OPEN-SOURCE-RADAR.md`.

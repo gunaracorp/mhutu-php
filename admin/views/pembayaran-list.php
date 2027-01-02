@@ -5,7 +5,7 @@
     <a class="btn btn-sm" href="<?= e(admin_url('/pembayaran/new')) ?>">+ Catat Pembayaran</a>
   </div>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table="urut">
       <tr><th>Nomor</th><th>Booking</th><th>Jumlah</th><th>Kanal</th><th>Ref</th><th>Verifikasi</th><th>Diterima</th></tr>
       <?php foreach ($d['rows'] as $r): ?>
         <tr>

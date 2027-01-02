@@ -35,8 +35,9 @@
 - [Deployment cPanel Git Auto-Deploy](#-deployment-cpanel-git-auto-deploy)
 - [Panel Admin](#-panel-admin)
 - [Sistem Tema Panel Admin](#-sistem-tema-panel-admin-v330--wajah-terpilih)
-- [Kirim Email](#-kirim-email-v350--waktu--kiriman)
-- [Grafik Dashboard](#-grafik-dashboard-v350--waktu--kiriman)
+- [Kirim Email](#-kirim-email-v350--waktu-dan-kiriman)
+- [Grafik Dashboard](#-grafik-dashboard-v350--waktu-dan-kiriman)
+- [Tabel & Kotak Pilih](#-tabel--kotak-pilih-v360--daftar-dan-dokumen)
 - [Portal Jamaah](#-portal-jamaah)
 - [API Publik](#-api-publik)
 - [Keamanan Berlapis](#-keamanan-berlapis)
@@ -269,9 +270,10 @@ flowchart LR
 | Bahasa | PHP 8.2 (min 8.1) | `declare(strict_types=1)` di semua file |
 | Database | MySQL 8/MariaDB + PDO | fallback SQLite otomatis (mode demo) |
 | Server web | Apache + mod_rewrite | bridge nginx/built-in tersedia |
-| Frontend | HTML5 + CSS vanilla + JS vanilla | animasi CSS/SVG, nol library |
+| Frontend | HTML5 + CSS vanilla + JS vanilla | animasi CSS/SVG; pustaka UI di-vendor di `assets/vendor/` (baris Grafik, Tabel) — tanpa CDN |
 | Grafik | SVG inline (fallback) + Apache ECharts 6.1.0 di-vendor (`assets/vendor/`) | interaktif di dashboard, sadar mode gelap; tanpa ECharts SVG tetap tampil |
-| Email | PHPMailer 7.5.3 di-vendor di `app/lib/` | satu-satunya pustaka runtime (LGPL-2.1, tanpa Composer, berkas tak diubah, hash tercatat); bawaan mode SPOOL — tanpa pengiriman nyata |
+| Email | PHPMailer 7.5.3 di-vendor di `app/lib/` | satu-satunya pustaka PHP runtime (LGPL-2.1, tanpa Composer, berkas tak diubah, hash tercatat); bawaan mode SPOOL — tanpa pengiriman nyata |
+| Tabel & pilihan | DataTables 3.1.8 + Tom Select 2.7.0 di-vendor (`assets/vendor/`) | urut/cari 26 tabel daftar, 14 kotak pilih dapat dicari; hanya dimuat di halaman yang memakainya; tanpa JS tetap HTML biasa |
 | CI | GitHub Actions | `php -l` semua file · smoke test seed SQLite · analisis statis PHPStan · uji unit PHPUnit · uji e2e (tema + email + 6 batch) + keutuhan vendor |
 
 ---
@@ -439,7 +441,7 @@ lisensi disertakan dan SHA-256 setiap file tercatat (`themes/*/README.md`).
 ```bash
 php tests/setup-demo.php --force --theme=adminlte   # DB demo SQLite + 2 akun uji + tema default
 php -S 127.0.0.1:8077 router.php                    # → http://127.0.0.1:8077/admin/tema
-bash tests/test-themes-e2e.sh                        # 102 asersi (shell, izin, fallback, JSON island, keluar sesi, tanggal Hijriah, grafik dashboard)
+bash tests/test-themes-e2e.sh                        # 120 asersi (shell, izin, fallback, JSON island, keluar sesi, tanggal Hijriah, grafik dashboard, tabel & kotak pilih)
 ```
 
 Rincian arsitektur, cara menambah tema, keterbatasan yang jujur: **[docs/TEMA.md](docs/TEMA.md)**.
@@ -477,6 +479,20 @@ ter-rekonsiliasi) dan **status booking** (donat), di atas **Apache ECharts 6.1.0
   (tema bawaan, AdminLTE, Gentelella). Data disiapkan server sebagai JSON (`app/charts.php`).
 
 Uji: unit `ChartTest` (6), asersi e2e di `tests/test-themes-e2e.sh`, `tests/browser-charts-check.sh` (Chrome).
+
+---
+## 🗂️ Tabel & Kotak Pilih (v3.6.0 — DAFTAR DAN DOKUMEN)
+
+Daftar admin bisa **diurutkan & dicari** (DataTables 3.1.8 di-vendor) dan formulir dengan daftar panjang memakai
+**kotak pilih yang bisa dicari** (Tom Select 2.7.0 di-vendor) — keduanya di `assets/vendor/`, tanpa CDN, hash tercatat.
+
+- **Ringan & bertahap**: aset hanya dimuat di halaman yang memakainya (`data-mhutu-table` / `data-mhutu-select`);
+  tanpa JavaScript tabel tetap terbaca dan `<select>` tetap berfungsi. Paginasi daftar tetap milik server.
+- **Kenal data MHUTU**: tanggal `dd-mm-yyyy`/ISO, "2 Januari 2027", angka `Rp 1.234.567` / `12,5%` terurut benar.
+- **Ikut tema**: warna lewat token CSS dari variabel tema (tema bawaan, AdminLTE, Gentelella — terang & gelap).
+
+Uji: unit `UiAssetsTest`, Node `tests/js/tables-detectors.js`, 18 asersi e2e di `tests/test-themes-e2e.sh`,
+`tests/browser-ui-check.sh` (Chrome).
 
 ---
 ## 🕌 Portal Jamaah OTP (v3.2.0 — JAMAAH TERHUBUNG)
@@ -608,6 +624,8 @@ mhutu-php/
 │   ├── css/                 # mhutu.css · admin.css (shell bawaan) · admin-content.css (konten semua tema)
 │   ├── js/                 # mhutu.js (interaksi) · hijri.js (tanggal Hijriah) · charts.js (grafik dashboard)
 │   ├── vendor/echarts/      # Apache ECharts 6.1.0 di-vendor (hanya dimuat di dashboard)
+│   ├── vendor/datatables/    # DataTables 3.1.8 (tabel daftar: urut + cari)
+│   ├── vendor/tom-select/    # Tom Select 2.7.0 (kotak pilih yang bisa dicari)
 │   └── img/logo-mhutu.svg   # logo Kaaba beranimasi
 ├── themes/                  # AdminLTE 4 · Gentelella v4 — manifest, layout, bridge.css, vendor dist (nol build)
 ├── tests/                   # uji unit + e2e batch 1–6 + tema + email + setup-demo + vendor-check + fake-smtp
@@ -723,6 +741,7 @@ Setiap perubahan penting dicatat di [CHANGELOG.md](CHANGELOG.md).
 
 **Pustaka/aset pihak ketiga di repo** (berkas tidak diubah, lisensi disertakan, SHA-256 tercatat):
 PHPMailer 7.5.3 — LGPL-2.1-only (`app/lib/PHPMailer/`); Apache ECharts 6.1.0 — Apache-2.0 (`assets/vendor/echarts/`);
+DataTables 3.1.8 — MIT (`assets/vendor/datatables/`); Tom Select 2.7.0 — Apache-2.0 (`assets/vendor/tom-select/`);
 AdminLTE, Gentelella, Bootstrap — MIT (`themes/*/vendor/`).
 
 ---

@@ -386,6 +386,33 @@ function active_nav(string $prefix): bool
     return str_starts_with($path, $prefix) && $prefix !== '/';
 }
 
+
+/* ================= Aset UI per halaman (v3.6.0) ================= */
+
+/**
+ * Tag <link>/<script defer> pustaka UI yang HANYA diperlukan bila konten halaman memuat penandanya:
+ * `data-mhutu-table` → DataTables (urutkan + cari tabel daftar), `data-mhutu-select` → Tom Select
+ * (kotak pilih yang bisa dicari). Dipanggil shell tema di <head> dengan isi halaman yang sudah dirender;
+ * halaman tanpa penanda tidak memuat aset ini sama sekali. Tanpa aset/JS: tabel tetap terbaca dan
+ * <select> tetap berfungsi (penyempurnaan bertahap). Dipasang SEBELUM admin-content.css agar penyetelan
+ * token warna dari tema (di admin-content.css) menang atas nilai bawaan pustaka.
+ */
+function admin_extra_assets(string $content): string
+{
+    $out = '';
+    if (str_contains($content, 'data-mhutu-table')) {
+        $out .= '<link rel="stylesheet" href="/assets/vendor/datatables/dataTables.dataTables.min.css?v=3.1.8">'
+            . '<script src="/assets/vendor/datatables/dataTables.min.js?v=3.1.8" defer></script>'
+            . '<script src="/assets/vendor/datatables/dataTables.dataTables.min.js?v=3.1.8" defer></script>'
+            . '<script src="/assets/js/tables.js?v=' . MHUTU_ASSET_VER . '" defer></script>';
+    }
+    if (str_contains($content, 'data-mhutu-select')) {
+        $out .= '<link rel="stylesheet" href="/assets/vendor/tom-select/tom-select.default.min.css?v=2.7.0">'
+            . '<script src="/assets/vendor/tom-select/tom-select.base.min.js?v=2.7.0" defer></script>'
+            . '<script src="/assets/js/selects.js?v=' . MHUTU_ASSET_VER . '" defer></script>';
+    }
+    return $out;
+}
 function lang_switch_url(string $lang): string
 {
     $path = $GLOBALS['__route_path'] ?? '/';

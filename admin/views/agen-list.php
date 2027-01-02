@@ -8,7 +8,7 @@
     <a class="btn btn-sm" href="<?= e(admin_url('/agen/new')) ?>">+ Agen Baru</a>
   </div>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table="urut">
       <tr><th>Kode</th><th>Nama</th><th>Telepon</th><th>Mode Komisi</th><th>Rate</th><th>Target vs Realisasi (YTD)</th><th>PPh 23</th><th>Status</th><th></th></tr>
       <?php foreach ($d['rows'] as $r): $dash = agent_dashboard_data((int)$r['id']); ?>
         <tr>

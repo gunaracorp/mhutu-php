@@ -74,7 +74,7 @@
   <h2>Struktur Milik Agen Ini (sebagai downline)</h2>
   <?php if ($structures): ?>
     <div class="tbl-wrap">
-      <table class="tbl">
+      <table class="tbl" data-mhutu-table>
         <tr><th>Level</th><th>Upline</th><th>Bps</th><th>Status</th></tr>
         <?php foreach ($structures as $s): ?>
           <tr>

@@ -162,3 +162,62 @@ small.hijri { font-size: .88em; opacity: .72; white-space: nowrap; }
 .dot-gold { background: var(--gold); }
 .dot-err { background: var(--warn); }
 .dot-gray { background: var(--ink-soft); }
+
+/* ═══ Tabel daftar (DataTables 3, v3.6.0) ═══
+   Token di bawah dideklarasikan pada .dt-container (pembungkus tabel, DI DALAM .content), bukan :root:
+   variabel tema (--panel, --line, …) ditimpa bridge.css tema gelap pada .content/body, dan variabel
+   CSS diselesaikan pada elemen tempat ia dideklarasikan — di :root nilainya masih terang. Pada
+   elemen terdekat deklarasi ini menang atas :root bawaan pustaka. Semuanya mengarah ke variabel tema
+   → benar di tema bawaan, AdminLTE, Gentelella, terang & gelap. Jarak/batas sel idem .tbl th/.tbl td. */
+.dt-container {
+  --dt-row_background-stripe: 128, 128, 128;    /* netral: terlihat di terang maupun gelap */
+  --dt-row_background-hover: 128, 128, 128;
+  --dt-column-ordering_background: 128, 128, 128;
+  --dt-header_border: 2px solid var(--line);
+  --dt-footer_border: 1px solid var(--line);
+  --dt-body_border: 1px solid var(--line);
+  --dt-header_padding: 10px 12px;
+  --dt-body_padding: 11px 12px;
+  --dt-footer_padding: 10px 12px 6px;
+  --dt-control_color: var(--ink-soft);
+  --dt-order-arrow_color: var(--ink-soft);
+  --dt-order-arrow_color-current: var(--gold-text);
+  --dt-order-header_outline-hover: 2px solid var(--gold);
+  --dt-input_border: 1px solid var(--line);
+  --dt-input_border-radius: 10px;
+  --dt-input_padding: 8px 12px;
+  --dt-input_background: var(--panel);
+  --dt-input_color: var(--ink);
+  --dt-paging-button_background-current: var(--tint-gold);
+  --dt-paging-button_border-current: 1px solid var(--gold);
+  --dt-paging-button_background-hover: var(--tint-gray);
+  --dt-paging-button_background-current-hover: var(--tint-gold);
+  --dt-paging-button_color-disabled: var(--ink-soft);
+}
+table.tbl.is-dt thead th.dt-orderable-asc:hover, table.tbl.is-dt thead th.dt-orderable-desc:hover { color: var(--ink); }
+.dt-container .dt-layout-row:not(.dt-layout-table) { margin: 4px 0; }
+.dt-container .dt-search { margin-bottom: 8px; }
+.dt-container .dt-search label, .dt-container .dt-info { color: var(--ink-soft); font-size: 12.5px; }
+.dt-container .dt-search .dt-input { font: inherit; font-size: 14px; max-width: 260px; }
+
+/* ═══ Kotak pilih yang bisa dicari (Tom Select 2, v3.6.0) ═══
+   Pustaka memakai warna tetap (putih/abu); aturan di bawah (specificitas lebih tinggi, dimuat
+   setelahnya) mengarahkannya ke variabel tema. */
+.ts-control, .ts-control input, .ts-dropdown { color: var(--ink); font-family: inherit; }
+.ts-control { border: 1.5px solid var(--field-line); border-radius: 10px; background: var(--field-bg); padding: 8px 12px; box-shadow: none; font-size: 14.5px; }
+.ts-control, .ts-wrapper.single.input-active .ts-control, .ts-wrapper.single .ts-control { background: var(--field-bg); box-shadow: none; background-image: none; }
+.ts-dropdown.single, .ts-wrapper.single .ts-control, .ts-wrapper.single.dropdown-active .ts-control { border-color: var(--field-line); }
+.focus .ts-control { border-color: var(--gold); box-shadow: 0 0 0 2px var(--tint-gold) !important; }
+.ts-wrapper.single .ts-control::after { border-color: var(--ink-soft) transparent transparent; }
+.ts-wrapper.single.dropdown-active .ts-control::after { border-color: transparent transparent var(--ink-soft); }
+.ts-wrapper.single .ts-control::before { border: 0; background: none; }
+.ts-dropdown { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-hover); }
+.ts-dropdown .active { background-color: var(--tint-gold); color: var(--ink); }
+.ts-dropdown .create, .ts-dropdown .no-results { color: var(--ink-soft); }
+.ts-dropdown [data-selectable] .highlight { background: var(--tint-gold); }
+.ts-dropdown .selected { color: var(--ok); font-weight: 700; }
+.ts-dropdown .optgroup-header { background: var(--panel); color: var(--ink-soft); }
+.ts-wrapper.multi .ts-control [data-value] { background: var(--tint-gold); color: var(--gold-text); text-shadow: none; border-radius: 999px; box-shadow: none; background-image: none; }
+.ts-wrapper.multi .ts-control [data-value].active { background: var(--tint-err); color: var(--warn); }
+.ts-wrapper.multi .ts-control [data-value] .remove { border-left-color: transparent; }
+.ts-control input::placeholder { color: var(--ink-soft); opacity: 1; }

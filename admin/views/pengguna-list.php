@@ -5,7 +5,7 @@
     <a class="btn btn-sm" href="<?= e(admin_url('/pengguna/new')) ?>">+ Pengguna Baru</a>
   </div>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table>
       <tr><th>Nama</th><th>Email</th><th>Peran</th><th>MFA</th><th>Sandi terakhir diubah</th><th></th></tr>
       <?php foreach ($rows as $r): ?>
         <tr>

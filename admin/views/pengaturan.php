@@ -157,7 +157,7 @@ if (is_array($ms)):
     <h2 style="margin-top:22px">Catatan Pengiriman</h2>
     <p class="hint">30 hari: terkirim <strong><?= (int)($cnt['sent'] ?? 0) ?></strong> · antrean <strong><?= (int)($cnt['spooled'] ?? 0) ?></strong> · mati <strong><?= (int)($cnt['off'] ?? 0) ?></strong> · gagal <strong><?= (int)($cnt['failed'] ?? 0) ?></strong></p>
     <div class="tbl-wrap">
-      <table class="tbl">
+      <table class="tbl" data-mhutu-table>
         <tr><th>Waktu</th><th>Penerima</th><th>Subjek</th><th>Mode</th><th>Status</th><th>Keterangan</th></tr>
         <?php foreach (($mailLog ?? []) as $l): ?>
           <tr>

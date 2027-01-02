@@ -24,7 +24,7 @@
   <form class="form" method="post" action="<?= e(admin_url('/gudang/mutasi')) ?>" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
     <?= csrf_field() ?>
     <label style="min-width:220px">Item
-      <select name="itemId" required>
+      <select name="itemId" required data-mhutu-select>
         <?php foreach ($data['rows'] as $it): ?>
           <option value="<?= (int)$it['id'] ?>"><?= e($it['sku']) ?> — <?= e($it['name']) ?> (sisa <?= (int)$it['qtyOnHand'] ?> <?= e($it['unit']) ?>)</option>
         <?php endforeach; ?>

@@ -7,7 +7,7 @@
 
 | Sudah selesai (ada di repo, teruji) | Baru direncanakan (belum dipasang) | Perlu diverifikasi |
 |---|---|---|
-| AdminLTE 4.10.6 dan Gentelella 4.2.2 (+ Bootstrap 5.3.9) terpasang sebagai **tema panel admin** v3.3.0: MIT, berkas dist di-vendor tanpa CDN, SHA-256 tercatat, diuji e2e pada 3 tema (lihat `docs/TEMA.md`) | **Selesai di 3.4.0:** langkah 1–2 (PHPStan & PHPUnit di CI) dan 8 (keluar sesi POST + CSRF). **3.5.0 (cabang fitur, belum digabung):** langkah 6 (tanggal Hijriah), 3 (kirim email — PHPMailer di-vendor) dan 4 (grafik dashboard — ECharts di-vendor). **Belum:** FPDF, DataTables, Tom Select | Lisensi yang tak terdeteksi GitHub (§2), ekstensi PHP di hosting sungguhan (`php -m`), dan seluruh angka di dokumen ini — semuanya berubah seiring waktu |
+| AdminLTE 4.10.6 dan Gentelella 4.2.2 (+ Bootstrap 5.3.9) terpasang sebagai **tema panel admin** v3.3.0: MIT, berkas dist di-vendor tanpa CDN, SHA-256 tercatat, diuji e2e pada 3 tema (lihat `docs/TEMA.md`) | **Selesai di 3.4.0:** langkah 1–2 (PHPStan & PHPUnit di CI) dan 8 (keluar sesi POST + CSRF). **3.5.0 (cabang fitur, belum digabung):** langkah 6 (tanggal Hijriah), 3 (kirim email — PHPMailer di-vendor) dan 4 (grafik dashboard — ECharts di-vendor). **3.6.0 (cabang fitur, belum digabung):** langkah 5 (tabel daftar & kotak pilih — DataTables + Tom Select di-vendor). **Belum:** FPDF | Lisensi yang tak terdeteksi GitHub (§2), ekstensi PHP di hosting sungguhan (`php -m`), dan seluruh angka di dokumen ini — semuanya berubah seiring waktu |
 
 Dokumen terkait: [`docs/TEMA.md`](TEMA.md) (sistem tema), `CHANGELOG.md` 3.3.0, `docs/ROADMAP-14-BATCH.md`.
 
@@ -94,17 +94,17 @@ Satu berkas dist, dimuat hanya di halaman yang memerlukannya.
 | [sweetalert2/sweetalert2](https://github.com/sweetalert2/sweetalert2) | 18.107 | MIT | 2026-12-31 | 11.27.2 (2026-12-31) | 🟡 Bila perlu — Pengganti 4 pemakaian `confirm()` bawaan browser (konfirmasi hapus/batal); aksesibel (WAI-ARIA). |
 | [flatpickr/flatpickr](https://github.com/flatpickr/flatpickr) | 16.429 | MIT | 2022-09-27 | 4.6.13 (2022-04-14) | 🟡 Bila perlu — Pemilih tanggal (rentang laporan, batas tanggal). ⚠ Stabil tetapi **nonaktif** — rilis npm terakhir 2022. Pertimbangkan `<input type="date">` bawaan lebih dulu. |
 | [apexcharts/apexcharts.js](https://github.com/apexcharts/apexcharts.js) | 15.216 | Community / Komersial³ | 2026-12-31 | 8.11.0 (2026-12-31) | 🔴 Belajar saja — Bukan MIT. Lisensi "Community" hanya untuk organisasi di bawah USD 1 juta (ambang 1 Feb 2027) dan melarang penyertaan dalam produk yang didistribesikan → tidak untuk di-vendor ke repo MIT publik. |
-| [DataTables/DataTables](https://github.com/DataTables/DataTables) | 7.382 | MIT | 2022-01-25 | 3.1.8 (2026-12-10) | 🟢 Disarankan — Urut/cari/halaman untuk 63 tabel `tbl` di view admin. ⚠ Repo GitHub = "legacy repo" (2022); dist tetap hidup lewat npm `datatables.net` (Des 2026). |
+| [DataTables/DataTables](https://github.com/DataTables/DataTables) | 7.382 | MIT | 2022-01-25 | 3.1.8 (2026-12-10) | ✅ Terpasang di `assets/vendor/datatables` (3.1.8, MIT): 26 tabel daftar bisa diurutkan/dicari; tanpa JS tetap HTML. ⚠ Repo GitHub = "legacy repo" (2022); dist resmi diambil dari npm `datatables.net` + `datatables.net-dt`. |
 | [fontsource/fontsource](https://github.com/fontsource/fontsource) | 6.390 | MIT | 2026-12-31 | 6.0.2 (2026-12-30) | 🟡 Bila perlu — Font self-host — `@fontsource-variable/inter` (OFL-1.1) bila tak ingin font sistem (lihat TEMA.md). |
 | [apvarun/toastify-js](https://github.com/apvarun/toastify-js) | 2.543 | MIT | 2024-08-19 | 1.12.0 (2022-07-21) | 🟡 Bila perlu — Notifikasi kecil. MHUTU sudah memakai pesan flash inline → tidak perlu. Nonaktif sejak 2022. |
-| [orchidjs/tom-select](https://github.com/orchidjs/tom-select) | 2.251 | Apache-2.0 | 2026-12-25 | 2.7.0 (2026-11-07) | 🟢 Disarankan — Kotak pilih dengan pencarian untuk `<select>` berisi banyak opsi (53 `<select>` di view admin: jamaah/agen/paket). |
+| [orchidjs/tom-select](https://github.com/orchidjs/tom-select) | 2.251 | Apache-2.0 | 2026-12-25 | 2.7.0 (2026-11-07) | ✅ Terpasang di `assets/vendor/tom-select` (2.7.0): kotak pilih dapat dicari untuk daftar panjang; select asli tetap ada. Pilihan 3–5 opsi tetap `<select>` asli. |
 
 Prinsipnya *progressive enhancement*: tabel dan formulir harus tetap berfungsi tanpa JS, dan CSS tema
 eksternal wajib diuji tabrakan kelas sebelum masuk (metode dan daftar tabrakannya di `docs/TEMA.md`).
 
 ## 6. Tier C — Pustaka PHP (di-vendor tanpa Composer)
 
-Prinsip MHUTU: tanpa Composer; pustaka runtime hanya lewat proses vendor (rilis resmi + hash tercatat + lisensi dibaca ulang). Ada **dua** pustaka runtime di-vendor: PHPMailer 7.5.3 di `app/lib/PHPMailer/` (LGPL-2.1) dan Apache ECharts 6.1.0 di `assets/vendor/echarts/` (Apache-2.0, hanya dimuat di dashboard) — keduanya 3.5.0. Kolom versi menampilkan batasan "utk PHP 8.2"
+Prinsip MHUTU: tanpa Composer; pustaka runtime hanya lewat proses vendor (rilis resmi + hash tercatat + lisensi dibaca ulang). Ada **empat** pustaka/aset di-vendor: PHPMailer 7.5.3 di `app/lib/PHPMailer/` (LGPL-2.1), lalu di `assets/vendor/`: Apache ECharts 6.1.0 (Apache-2.0), DataTables 3.1.8 (MIT), Tom Select 2.7.0 (Apache-2.0) — setiap aset hanya dimuat di halaman yang memakainya. Kolom versi menampilkan batasan "utk PHP 8.2"
 bila versi terbaru menolak PHP 8.2.
 
 | Repositori | ★ | Lisensi | Commit terakhir | Versi terbit terbaru | Status & pemanfaatan di MHUTU |
@@ -197,7 +197,7 @@ salah satunya menarik, mintalah izin penulis lebih dulu.
 | Tanpa Composer, PHPUnit, analisis statis | CI punya 3 job: lint PHP 8.2, e2e tema & 6 batch, validitas dokumen |
 | Keluar sesi: dulu lewat GET | Sebelum 3.4.0 `/admin/logout` menerima GET tanpa CSRF — kini hanya POST + token; GET menampilkan konfirmasi |
 
-**Rencana adopsi** — langkah 1, 2, dan 8 **selesai di 3.4.0**; langkah 3, 4, dan 6 **dikerjakan di 3.5.0** (cabang `feat/v3.5.0-hijri-email-grafik`, belum digabung ke `main`); sisanya belum dikerjakan; urutan = nilai tertinggi dulu:
+**Rencana adopsi** — langkah 1, 2, dan 8 **selesai di 3.4.0**; langkah 3, 4, dan 6 **dikerjakan di 3.5.0** (cabang `feat/v3.5.0-hijri-email-grafik`, belum digabung ke `main`), langkah 5 **dikerjakan di 3.6.0** (cabang `feat/v3.6.0-tabel-pdf`, di atas 3.5.0); sisanya belum dikerjakan; urutan = nilai tertinggi dulu:
 
 | # | Langkah | Sumber | Mengapa | Beban* | Dinyatakan selesai bila |
 |---|---|---|---|---|---|
@@ -205,7 +205,7 @@ salah satunya menarik, mintalah izin penulis lebih dulu.
 | 2 ✅ 3.4.0 | Unit test fungsi murni | PHPUnit 11.5.58 | rantai audit, `qr_matrix()`, registri tema layak diuji cepat tanpa server | S | uji unit ikut berjalan di CI |
 | 3 🔧 3.5.0 | Kirim email | PHPMailer 7.5.3 | kwitansi via email ke jamaah (email OTP belum — alur OTP mengenali jamaah lewat telepon) | M | ✓ e2e memakai SMTP tiruan (61 asersi), tak ada pengiriman nyata di uji; SMTP penyedia sungguhan & cPanel belum diuji |
 | 4 🔧 3.5.0 | Grafik dashboard | ECharts 6.1.0 (dipilih; Chart.js dicadangkan bila ukuran jadi masalah) | grafik manual terbatas dan warnanya tak mengikuti mode gelap | M | ✓ 2/2 kanvas tergambar di 3 tema × terang/gelap + ponsel, konsol bersih (`tests/browser-charts-check.sh`); e2e tema 102 asersi hijau |
-| 5 | Tabel besar & kotak pilih | DataTables 3.1.8 + Tom Select 2.7.0 | 63 tabel dan 53 `<select>` tanpa urut/cari | M | tabel tetap terbaca tanpa JS; tak ada tabrakan CSS |
+| 5 🔧 3.6.0 | Tabel daftar & kotak pilih | DataTables 3.1.8 + Tom Select 2.7.0 (di-vendor; hanya dimuat di halaman yang memakainya) | 26 tabel daftar dan 13 select daftar panjang kini bisa diurutkan/dicari; paginasi tetap milik server | M | ✓ tabel tetap HTML biasa tanpa JS (18 asersi e2e; tema 120 hijau), tanpa tabrakan CSS di 3 tema terang/gelap (`tests/browser-ui-check.sh`) |
 | 6 🔧 3.5.0 | Tanggal Hijriah | `Intl` bawaan — tanpa pustaka | sistem Haji/Umrah tanpa satu pun tanggal Hijriah | S | penanda terisi di Chrome pada 3 tema terang/gelap + ponsel (`tests/browser-hijri-check.sh` ✓); **masih perlu** diperiksa di browser yang dipakai staf |
 | 7 | PDF resmi | FPDF 1.9.0 | unduhan PDF untuk arsip dan lampiran email (langkah 3) | M | PDF terbuka di pembaca umum; teks Indonesia tampil benar |
 | 8 ✅ 3.4.0 | Perbaiki keluar sesi | tanpa pustaka | GET tanpa CSRF → staf bisa dipaksa keluar lewat tautan | S | hanya POST + token CSRF; uji e2e diperbarui |

@@ -1,0 +1,34 @@
+{
+    "_meta": {
+        "version": "2.7.0",
+        "sources": [
+            {
+                "package": "tom-select",
+                "source": "https://registry.npmjs.org/tom-select/-/tom-select-2.7.0.tgz",
+                "integrity": "sha512-i/iuTfrzYfGPAILfgPdU9/CCSm8XcnomjO2bHjAcFQPV7od0ghVngjaMfB5x5Agkrpe+49/tK6soegrwWyi6Lg==",
+                "shasum": "87325ad8f308c1bdba3d1b8941171c3a485e4a94"
+            }
+        ],
+        "note": "SHA-256 tiap berkas; tiap tarball npm asli terverifikasi terhadap integrity (sha512) + shasum (git sha1) registri"
+    },
+    "tom-select.base.min.js": {
+        "sha256": "f9acd424917076cca73b02fa87b5d857ed390fab0dd80ba2a863f6f9a6ccb0e1",
+        "upstream_path": "ts/package/dist/js/tom-select.base.min.js",
+        "bytes": 42012
+    },
+    "tom-select.default.min.css": {
+        "sha256": "9586c9811b4c7280984568ff3af97c75423bafb2bfb42be188bbb67378db49c3",
+        "upstream_path": "ts/package/dist/css/tom-select.default.min.css",
+        "bytes": 9857
+    },
+    "LICENSE": {
+        "sha256": "f15dc64ea1f373c8af0ee7c020064360497addf335c9c2bcf27c3a6f56a6f0bd",
+        "upstream_path": "ts/package/LICENSE",
+        "bytes": 11350
+    },
+    "package.json": {
+        "sha256": "724d25728bc12be2a25b4ebbc25ffc4e1138ec291585986ee5495f346e511754",
+        "upstream_path": "ts/package/package.json",
+        "bytes": 4942
+    }
+}

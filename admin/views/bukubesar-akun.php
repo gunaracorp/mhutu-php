@@ -25,7 +25,7 @@
   </form>
 
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table="urut">
       <tr><th>Tanggal</th><th>Nomor</th><th style="min-width:240px">Uraian</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Saldo Berjalan</th></tr>
       <tr style="background:#faf7ef;font-style:italic">
         <td colspan="3">Saldo awal<?= $f['from'] !== '' ? ' sebelum ' . e(tanggal_id($f['from'])) : '' ?></td>

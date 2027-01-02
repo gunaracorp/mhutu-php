@@ -113,13 +113,20 @@ jobs:
           echo "aset vendor grafik terlacak git: $N2"
           test "$N2" -ge 5
           test -f assets/vendor/echarts/echarts.min.js
+          # DataTables + Tom Select (tabel daftar & kotak pilih, v3.6.0) di folder yang sama — juga wajib terkecualikan.
+          N3=$(git ls-files 'assets/vendor/datatables/*' 'assets/vendor/tom-select/*' | wc -l)
+          echo "aset vendor tabel/kotak-pilih terlacak git: $N3"
+          test "$N3" -ge 10
+          test -f assets/vendor/datatables/dataTables.min.js
+          test -f assets/vendor/tom-select/tom-select.base.min.js
           test -f themes/gentelella/vendor/gentelella/js/main-v4-Db97wKXf.js
           # Jalur deploy cPanel tanpa rsync & rollback.sh menyalin EKSPLISIT per item:
           # `themes` wajib ada di daftar itu, jika tidak tema tak pernah sampai ke produksi.
           grep -q 'lang themes views' .cpanel/deploy.sh
           grep -q 'lang themes views' .cpanel/rollback.sh
           echo "skrip deploy/rollback memuat themes: OK"
-          # Pustaka di-vendor (PHPMailer 7.5.3): tiap berkas = SHA-256 + hash blob Git dari tree resmi.
+          # Pustaka/aset di-vendor (PHPMailer, ECharts, DataTables, Tom Select): tiap berkas = SHA-256
+          # (+ hash blob Git untuk PHPMailer) sesuai SHA256SUMS.json; tak ada berkas asing.
           php tests/vendor-check.php
           # PHPMailer butuh ctype/filter/hash (bawaan PHP); pastikan aktif di runner ini.
           php -r 'exit(extension_loaded("ctype") && extension_loaded("filter") && extension_loaded("hash") ? 0 : 1);'
@@ -134,7 +141,7 @@ jobs:
           sleep 2
           curl -sf -o /dev/null http://127.0.0.1:8077/admin/login
 
-      - name: Uji sistem tema + grafik dashboard (102 asersi)
+      - name: Uji sistem tema + grafik dashboard (120 asersi)
         run: bash tests/test-themes-e2e.sh
 
       - name: Uji email (61 asersi — spool/off/SMTP ke tiruan lokal, tanpa pengiriman nyata)
@@ -213,6 +220,8 @@ jobs:
 
       - name: Uji unit (DB SQLite sementara — config.php instalasi tak disentuh)
         run: php -d memory_limit=512M /tmp/phpunit.phar
+      - name: Uji pendeteksi jenis data tabel (Node bawaan runner — tanpa instalasi)
+        run: node tests/js/tables-detectors.js assets/js/tables.js
 
   markdown-check:
     name: Validitas dokumentasi

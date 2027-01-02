@@ -10,6 +10,8 @@
  *   (2) bila ada, hash blob Git (SHA-1 atas "blob <ukuran>\0<isi>") — hash yang tercatat di tree
  *       resmi tag upstream (PHPMailer), dihitung ulang di sini tanpa git;
  *   (3) tidak ada berkas asing di luar daftar (kecuali SHA256SUMS.json dan README.md milik MHUTU).
+ * Vendor: PHPMailer (app/lib), ECharts + DataTables + Tom Select (assets/vendor) — _meta di tiap
+ * SHA256SUMS.json mencatat tarball sumber, integrity (sha512) dan shasum registri npm.
  * Menjamin berkas yang dimuat halaman persis yang diperiksa.
  */
 
@@ -24,6 +26,8 @@ $root = dirname(__DIR__);
 $vendors = [ // dir vendor (relatif akar repo) => daftar berkas yang diizinkan tak terdaftar
     'app/lib/PHPMailer' => ['SHA256SUMS.json', 'README.md', '.htaccess'],
     'assets/vendor/echarts' => ['SHA256SUMS.json', 'README.md'],
+    'assets/vendor/datatables' => ['SHA256SUMS.json', 'README.md'],
+    'assets/vendor/tom-select' => ['SHA256SUMS.json', 'README.md'],
 ];
 $bad = 0;
 $total = 0;

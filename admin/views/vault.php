@@ -36,7 +36,7 @@
       </select>
     </label>
     <label style="min-width:200px">Jamaah (opsional)
-      <select name="pilgrimId">
+      <select name="pilgrimId" data-mhutu-select>
         <option value="0">— tanpa jamaah —</option>
         <?php foreach ($pilgrims as $p): ?>
           <option value="<?= (int)$p['id'] ?>"><?= e($p['fullName']) ?></option>
@@ -69,7 +69,7 @@
     </form>
   </div>
   <div class="tbl-wrap">
-    <table class="tbl">
+    <table class="tbl" data-mhutu-table="urut">
       <tr><th>Berkas</th><th>Jenis</th><th>Jamaah</th><th class="num">Ukuran</th><th style="min-width:220px">SHA-256</th><th>Status</th><th style="min-width:210px">Aksi</th></tr>
       <?php foreach ($data['rows'] as $r): ?>
         <tr>

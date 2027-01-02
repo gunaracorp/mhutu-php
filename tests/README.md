@@ -21,10 +21,12 @@ bash tests/test-batch3-e2e.sh   # Rooming, Bus & Bagasi — 38 asersi
 bash tests/test-batch4-e2e.sh   # Agen Power Up (komisi tiered, downline, SPT PPh 23) — 47 asersi
 bash tests/test-batch5-e2e.sh   # Vault + 3-Way Match + Gudang — 67 asersi
 bash tests/test-batch6-e2e.sh   # Portal Jamaah OTP (login OTP, status 7 seksi, QR boarding) — 71 asersi (server di port 8086)
-bash tests/test-themes-e2e.sh    # SISTEM TEMA (v3.3.0): shell 3 tema, urutan CSS, izin, fallback, JSON island, keluar sesi POST+CSRF — 102 asersi (termasuk grafik dashboard: aset ECharts, markup, batas muatan)
+bash tests/test-themes-e2e.sh    # SISTEM TEMA (v3.3.0): shell 3 tema, urutan CSS, izin, fallback, JSON island, keluar sesi POST+CSRF — 120 asersi (termasuk grafik dashboard: aset ECharts, markup, batas muatan; tabel & kotak pilih: aset, penanda, batas muatan per halaman)
 bash tests/browser-charts-check.sh <dir> [base]  # GRAFIK DASHBOARD di browser (3 tema terang/gelap, ponsel, fallback; butuh agent-browser — TIDAK di CI)
 bash tests/test-mail-e2e.sh       # EMAIL (v3.5.0): spool/off/SMTP ke tiruan lokal, kait kwitansi, peran, CSRF, pelindung berkas, env_file — 61 asersi (server 8077)
 bash tests/browser-hijri-check.sh <dir> [base]  # TANGGAL HIJRIAH di browser sungguhan (3 tema terang/gelap + ponsel; butuh agent-browser/Chrome — TIDAK di CI)
+bash tests/browser-ui-check.sh <dir> [base]    # TABEL & KOTAK PILIH (v3.6.0) di browser: urut, cari, pilih → <select> asli ikut, 3 tema terang/gelap (butuh agent-browser — TIDAK di CI)
+node tests/js/tables-detectors.js assets/js/tables.js   # pendeteksi jenis data tabel (31 pemeriksaan; Node bawaan runner — ikut CI)
 ```
 
 ## Uji unit — PHPUnit 11 (tanpa Composer)
@@ -37,7 +39,8 @@ php /tmp/phpunit.phar                                    # dari akar repo; memak
 
 Cakupan (tests/unit): QR (struktur ISO 18004, versi, PNG) · rantai audit tamper-evident (ubah,
 hapus, baris legacy, mati-lewat-setting) · Theme Manager (registri, prioritas, menu, fallback) ·
-penolong umum (escape, uang, tanggal, CSRF, ikon, cache) · cache settings.
+penolong umum (escape, uang, tanggal, CSRF, ikon, cache) · cache settings · aset UI per halaman
+(`admin_extra_assets`: penanda → aset, semua skrip tunda, berkas ada, penanda view hanya pada <table>/<select> yang tepat).
 
 **Isolasi**: `tests/unit/bootstrap.php` menulis DB SQLite ke `sys_get_temp_dir()` dan
 menunjuknya lewat variabel environment `MHUTU_CONFIG_FILE` — `config.php` instalasi dan database
