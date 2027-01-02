@@ -30,11 +30,12 @@
 - [Fitur Lengkap (21 Modul)](#-fitur-lengkap-21-modul-terintegrasi)
 - [Perbandingan Kemampuan](#-perbandingan-kemampuan)
 - [Arsitektur](#-arsitektur)
-- [Model Data: 85 Tabel](#-model-data-85-tabel-porting-penuh)
+- [Model Data: 86 Tabel](#-model-data-86-tabel-porting-penuh)
 - [Instalasi Kilat](#-instalasi-kilat)
 - [Deployment cPanel Git Auto-Deploy](#-deployment-cpanel-git-auto-deploy)
 - [Panel Admin](#-panel-admin)
 - [Sistem Tema Panel Admin](#-sistem-tema-panel-admin-v330--wajah-terpilih)
+- [Kirim Email](#-kirim-email-v350--waktu--kiriman)
 - [Portal Jamaah](#-portal-jamaah)
 - [API Publik](#-api-publik)
 - [Keamanan Berlapis](#-keamanan-berlapis)
@@ -249,7 +250,7 @@ flowchart LR
     subgraph APP["app/ — PHP murni"]
         BS["bootstrap.php<br/>config · session · i18n"]
         HP["helpers.php<br/>e() · CSRF · audit()"]
-        SC["schema.php<br/>85 tabel dual-driver"]
+        SC["schema.php<br/>86 tabel dual-driver"]
         MD["models.php<br/>prepared statements"]
     end
     F --> APP
@@ -269,16 +270,17 @@ flowchart LR
 | Server web | Apache + mod_rewrite | bridge nginx/built-in tersedia |
 | Frontend | HTML5 + CSS vanilla + JS vanilla | animasi CSS/SVG, nol library |
 | Grafik | SVG inline animasi | nol Chart.js, nol dependensi |
-| CI | GitHub Actions | `php -l` semua file · smoke test seed SQLite · analisis statis PHPStan · uji unit PHPUnit · uji e2e (tema + 6 batch) |
+| Email | PHPMailer 7.5.3 di-vendor di `app/lib/` | satu-satunya pustaka runtime (LGPL-2.1, tanpa Composer, berkas tak diubah, hash tercatat); bawaan mode SPOOL — tanpa pengiriman nyata |
+| CI | GitHub Actions | `php -l` semua file · smoke test seed SQLite · analisis statis PHPStan · uji unit PHPUnit · uji e2e (tema + email + 6 batch) + keutuhan vendor |
 
 ---
 
-## 🗃️ Model Data: 85 Tabel (Porting Penuh)
+## 🗃️ Model Data: 86 Tabel (Porting Penuh)
 
-Porting 1:1 dari blueprint Prisma (81 model) + 3 tabel sistem + 1 tabel kontak.
+Porting 1:1 dari blueprint Prisma (81 model) + 3 tabel sistem + 1 tabel kontak + 1 tabel email (`mail_log`, v3.5.0).
 
 <details>
-<summary><b>📋 Klik untuk membuka daftar lengkap 85 tabel</b></summary>
+<summary><b>📋 Klik untuk membuka daftar lengkap 86 tabel</b></summary>
 
 **Inti SaaS & Keamanan** — `tenants` · `users` · `user_sessions` · `mfa_backup_codes` · `password_histories` · `subscription_plans` · `tenant_subscriptions`
 
@@ -444,6 +446,25 @@ Rujukan pustaka open-source berikutnya yang layak dipakai: **[docs/OPEN-SOURCE-R
 
 ---
 
+## 📧 Kirim Email (v3.5.0 — WAKTU & KIRIMAN)
+
+Email lewat **PHPMailer 7.5.3 di-vendor** (`app/lib/PHPMailer/`, LGPL-2.1, tanpa Composer, berkas
+tidak diubah; tiap berkas tercatat SHA-256 + hash blob Git dan diperiksa CI). Fungsi `mail()` bawaan
+PHP tidak dipakai. **Bawaan mode SPOOL: pesan hanya ditulis ke berkas — tidak ada email nyata yang
+terkirim** sampai DIREKTUR menyetel SMTP. Tabel `mail_log` mencatat tiap percobaan; kegagalan kirim juga masuk audit trail.
+
+- **Pemicu:** mencatat pembayaran → kwitansi ke email tiap jamaah pada booking (kegagalan email tak
+  menggagalkan pencatatan); tombol *Kirim Email Uji* di `Pengaturan → Email & SMTP` (hanya DIREKTUR).
+- **Aman secara desain:** injeksi header dinetralkan (CR/LF dilipat), sandi SMTP tidak pernah
+  dirender, `data/` (termasuk antrean email) tidak dapat diambil lewat web, mode SMTP tanpa host
+  jatuh ke SPOOL — tidak pernah kirim ke "tujuan mana pun" secara diam-diam.
+- **Rahasia:** `MHUTU_SMTP_PASS` lewat environment, `SetEnv`, atau berkas `env_file` di `config.php`.
+
+Uji: unit `MailTest` (10 uji), e2e `tests/test-mail-e2e.sh` (61 asersi: spool/off/**SMTP sungguhan ke
+SMTP tiruan lokal**/port tertutup/kait kwitansi/peran/CSRF), `tests/vendor-check.php`. Panduan lengkap:
+**[docs/EMAIL.md](docs/EMAIL.md)**.
+
+---
 ## 🕌 Portal Jamaah OTP (v3.2.0 — JAMAAH TERHUBUNG)
 
 Halaman publik `/portal` kini memakai **login OTP 6 digit** — tanpa password,
@@ -514,7 +535,8 @@ GET /api/stats          → statistik agregat
 | Brute force | Throttle login 5 percobaan/15 menit per sesi |
 | Kata sandi | `password_hash()` bcrypt; riwayat sandi (tabel siap) |
 | Session | httponly + samesite Lax + secure auto-HTTPS, regenerate saat login, idle timeout 60 menit |
-| File sensitif | `.htaccess` blokir `config.php`, `.env`, `*.sqlite`, `install.lock` |
+| File sensitif | `.htaccess` blokir `config.php`, `.env`, `*.sqlite`, `install.lock`; folder `data/` (DB, log, antrean email, unggahan), `app/` dan `tests/` ditolak (403) — unggahan hanya lewat `/admin/vault/download` |
+| Email | PHPMailer (SMTP + STARTTLS); `mail()` bawaan tak dipakai; CR/LF dilipat (anti injeksi header); sandi tak pernah dirender; tiap percobaan tercatat |
 | Upload | Folder uploads tanpa eksekusi PHP (`FilesMatch` deny) |
 | Log | Error JSONL terpusat + log PHP + viewer admin; `display_errors` off di produksi |
 | Kredensial | `config.php` di luar git; opsi `env_file` di luar webroot |
@@ -553,7 +575,7 @@ Dari fondasi (selesai) menuju super web app penuh — detail tiap batch:
 mhutu-php/
 ├── .cpanel.yml              # titik masuk cPanel Git deploy
 ├── .cpanel/                 # deploy.sh · rollback.sh · autopull.sh
-├── .github/workflows/ci.yml # lint PHP + smoke test SQLite + PHPStan + PHPUnit + uji e2e tema & batch
+├── .github/workflows/ci.yml # lint + smoke SQLite + PHPStan + PHPUnit + e2e tema/email/batch + keutuhan vendor
 ├── .htaccess                # keamanan + pretty URL
 ├── index.php                # front controller storefront
 ├── admin/                   # panel admin (index + layout + 48 view, termasuk Operasional, Keuangan, Logistik & Ekosistem Agen)
@@ -561,26 +583,29 @@ mhutu-php/
 ├── app/
 │   ├── bootstrap.php        # config · session · DB · i18n · auto-install
 │   ├── helpers.php          # e() · csrf · audit() · ikon · WA
-│   ├── schema.php           # 85 tabel dual-driver + seed
+│   ├── schema.php           # 86 tabel dual-driver + seed
 │   ├── migrations.php       # migrasi formal
 │   ├── models.php          # query layer
-│   └── theme.php            # Theme Manager panel admin (v3.3.0)
+│   ├── theme.php            # Theme Manager panel admin (v3.3.0)
+│   ├── mail.php              # kirim email — spool/SMTP/off, log, kwitansi (v3.5.0)
+│   └── lib/PHPMailer/       # PHPMailer 7.5.3 di-vendor (LGPL-2.1, hash tercatat) — satu-satunya pustaka runtime
 ├── views/                   # storefront (layout + 9 halaman)
 ├── assets/
 │   ├── css/                 # mhutu.css · admin.css (shell bawaan) · admin-content.css (konten semua tema)
-│   ├── js/mhutu.js          # vanilla interaksi
+│   ├── js/                 # mhutu.js (interaksi) · hijri.js (tanggal Hijriah lewat Intl, v3.5.0)
 │   └── img/logo-mhutu.svg   # logo Kaaba beranimasi
 ├── themes/                  # AdminLTE 4 · Gentelella v4 — manifest, layout, bridge.css, vendor dist (nol build)
-├── tests/                   # uji e2e batch 1–6 + tema + setup-demo.php
+├── tests/                   # uji unit + e2e batch 1–6 + tema + email + setup-demo + vendor-check + fake-smtp
 ├── lang/                    # id.php · en.php · ar.php
 ├── data/
 │   ├── seed/                # faqs.json · testimonials.json
-│   ├── uploads/ logs/ cache/ backup/
+│   ├── uploads/ logs/ cache/ backup/   # runtime (tak dilayani lewat web)
+│   └── mail-spool/          # antrean email mode SPOOL (dibuat saat perlu)
 ├── config-sample.php        # template config (installer → config.php)
 ├── install.php              # installer web 3 langkah
 ├── migrate.php              # CLI migrasi
 ├── cek-mhutu.php            # health check
-├── docs/                    # panduan cPanel · arsitektur · tema · radar open-source · roadmap · API
+├── docs/                    # panduan cPanel · arsitektur · tema · email · radar open-source · roadmap · API
 ├── README.md · CHANGELOG.md · LICENSE · VERSION
 ```
 
@@ -604,6 +629,11 @@ mhutu-php/
 | `session_name` / `session_lifetime` | `mhutu_sess` / 7 hari | — |
 
 Pengaturan runtime (Admin → Pengaturan) disimpan di tabel `settings`.
+
+**Email (v3.5.0, lihat [`docs/EMAIL.md`](docs/EMAIL.md))** — variabel environment menang atas pengaturan:
+`MHUTU_SMTP_HOST`, `MHUTU_SMTP_PORT`, `MHUTU_SMTP_SECURE` (`tls|ssl|none`), `MHUTU_SMTP_USER`,
+`MHUTU_SMTP_PASS` (bisa juga ditulis di berkas `env_file` di atas). Mode bawaan **SPOOL**: tidak ada
+pengiriman nyata.
 
 ---
 
@@ -659,7 +689,8 @@ Masih macet? Buka `cek-mhutu.php` — semua baris GAGAL punya petunjuk obat.
 # 2. Buat branch fitur
 git checkout -b fitur/nama-fitur
 # 3. Jaga disiplin proyek:
-#    - PHP 8.2 strict, nol dependensi runtime PHP baru (aset front-end tema = dist jadi + lisensi)
+#    - PHP 8.2 strict. Pustaka runtime hanya lewat proses vendor: rilis resmi + SHA-256/hash blob
+#      tercatat + lisensi longgar + dibaca ulang LICENSE (lihat docs/OPEN-SOURCE-RADAR.md)
 #    - setiap aksi penting memanggil audit()
 #    - semua output view lewat e()
 #    - tabel baru = update mhutu_tables() + migrasi formal
@@ -674,6 +705,9 @@ Setiap perubahan penting dicatat di [CHANGELOG.md](CHANGELOG.md).
 ## 📄 Lisensi
 
 [MIT](LICENSE) — bebas dipakai, diubah, dan dikomersialkan untuk penyelenggaraan ibadah.
+
+**Pustaka/aset pihak ketiga di repo** (berkas tidak diubah, lisensi disertakan, SHA-256 tercatat):
+PHPMailer 7.5.3 — LGPL-2.1-only (`app/lib/PHPMailer/`); AdminLTE, Gentelella, Bootstrap — MIT (`themes/*/vendor/`).
 
 ---
 

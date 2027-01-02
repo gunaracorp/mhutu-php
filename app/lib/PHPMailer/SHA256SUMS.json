@@ -1,0 +1,47 @@
+{
+    "LICENSE": {
+        "blob_sha1": "f166cc57b2783565bc48e8999103c572fca4c0e4",
+        "sha256": "a1a33180d02960ab1c5de36cf20b1a2f0fe9888d83826ad263da5db52f1b183b",
+        "bytes": 26529
+    },
+    "composer.json": {
+        "blob_sha1": "2e2798fb7b77e82760feb763c5b3e6d14286cf40",
+        "sha256": "6f1d55ea711065bbf77dd9e4d31eb1aa696c3ea834321befd2dadc980304b964",
+        "bytes": 3234
+    },
+    "src/DSNConfigurator.php": {
+        "blob_sha1": "22ead017c24a004f60fe85d710fd38dd642bb6e5",
+        "sha256": "c0ed4e4610c2a1f02641d5b5fbfc38bf29e06972e5e7735f3a5a220d05eb383d",
+        "bytes": 8030
+    },
+    "src/Exception.php": {
+        "blob_sha1": "09c1a2cfefaa986c846b41743e856c945beff3cd",
+        "sha256": "22ab858ae438d98f58f41f38ad2191d1b0d59570aebea0463a7948cfae1021b7",
+        "bytes": 1256
+    },
+    "src/OAuth.php": {
+        "blob_sha1": "c35575f3e4e5a0181547b42d60d4d38d867149a4",
+        "sha256": "516dd62f58fed91374254903db9139984bb6b8f30e6845070aef392208de1647",
+        "bytes": 4240
+    },
+    "src/OAuthTokenProvider.php": {
+        "blob_sha1": "cbda1a1296c4271ea9c819facc7c252e5c05f2a0",
+        "sha256": "f2318ea1b2841b2481b636e205c281a733f9de944a71ae403e0b59fa71219572",
+        "bytes": 1538
+    },
+    "src/PHPMailer.php": {
+        "blob_sha1": "100c674373692a47b0c6c3f489bc5d535bb62c4b",
+        "sha256": "479bf6da1be842e7863c1d4ac91bb931739345a95f2499ff5675b709a8557201",
+        "bytes": 216683
+    },
+    "src/POP3.php": {
+        "blob_sha1": "cece33f19cdfc18a3cd1a8233a7d5d01fa96b5b5",
+        "sha256": "9e56d82d73b17fece0d4a3108bbe7dd0d8f943324ab91c3f9d5e0cf6255948eb",
+        "bytes": 12820
+    },
+    "src/SMTP.php": {
+        "blob_sha1": "eb52f1b9021c12babeacc18d6b333541256b9e37",
+        "sha256": "6a23b646c2e5f39f1ac57218f9cbcb168ea37d281ead04069f3720c77b0184c2",
+        "bytes": 59132
+    }
+}

@@ -109,7 +109,7 @@ bila versi terbaru menolak PHP 8.2.
 
 | Repositori | ★ | Lisensi | Commit terakhir | Versi terbit terbaru | Status & pemanfaatan di MHUTU |
 |---|---:|---|---|---|---|
-| [PHPMailer/PHPMailer](https://github.com/PHPMailer/PHPMailer) | 22.360 | LGPL-2.1-only | 2026-12-31 | v7.5.3 (2026-12-29) | 🟢 Disarankan — **Celah nyata: repo belum mengirim email sama sekali.** SMTP+TLS, lampiran, tanpa `mail()`. LGPL-2.1: pakai sebagai pustaka terpisah tanpa mengubah berkasnya. |
+| [PHPMailer/PHPMailer](https://github.com/PHPMailer/PHPMailer) | 22.360 | LGPL-2.1-only | 2026-12-31 | v7.5.3 (2026-12-29) | ✅ Terpasang (3.5.0, cabang) — di-vendor di `app/lib/PHPMailer/` (berkas tak diubah, hash blob Git + SHA-256 tercatat, diperiksa CI); `app/mail.php`, mode SPOOL bawaan. Belum: lampiran PDF, email OTP. LGPL-2.1: dipakai sebagai pustaka terpisah tanpa mengubah berkasnya. |
 | [erusev/parsedown](https://github.com/erusev/parsedown) | 15.047 | MIT | 2026-02-18 | 1.8.0 (2026-02-16) | 🟡 Bila perlu — Markdown → HTML. Belum ada konten Markdown di MHUTU; bila dipakai, keluaran wajib disanitasi. |
 | [intervention/image](https://github.com/intervention/image) | 14.389 | MIT | 2026-12-29 | 4.4.4 (2026-12-19) · utk PHP 8.2: 3.11.10 | 🟡 Bila perlu — Resize/foto jamaah & paspor. MHUTU kini hanya memindahkan berkas unggahan. ⚠ Versi terbaru butuh PHP 8.3 → untuk PHP 8.2 pakai 3.11.10; butuh GD atau Imagick. |
 | [defuse/php-encryption](https://github.com/defuse/php-encryption) | 3.874 | MIT | 2023-06-19 | v2.4.0 (2023-06-19) | 🟡 Bila perlu — Enkripsi kolom sensitif (mis. paspor; kini hanya disimpan `passportMasked`). Stabil, commit terakhir Jun 2023. Alternatif tanpa pustaka: ekstensi Sodium bawaan PHP (cek `php -m`). |

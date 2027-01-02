@@ -32,7 +32,10 @@ parameters:
         - tests/stubs/mhutu-constants.php    # MHUTU_ROOT: define(dirname(...)) tak dikenal PHPStan
         - tests/stubs/phpunit.php             # kelas PHPUnit\TestCase (PHAR tak bisa dipindai)
     excludePaths:
-        - data                              # runtime (SQLite, log, unggahan) — bukan kode
+        analyse:                           # di-vendor: simbolnya dikenal, kode mereka TIDAK dianalisis
+            - app/lib
+        analyseAndIgnoreErrors:
+            - data                          # runtime (SQLite, log, unggahan) — bukan kode
     reportUnmatchedIgnoredErrors: false
 includes:
     - phpstan-baseline.neon

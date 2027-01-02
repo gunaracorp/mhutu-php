@@ -80,7 +80,7 @@ jobs:
           rm -f config.php
 
   e2e-tema:
-    name: Uji E2E panel — tema & 6 batch (SQLite + server bawaan PHP)
+    name: Uji E2E panel — tema, email & 6 batch (SQLite + server bawaan PHP)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout (git clone langsung, auto-negosiasi SHA-256)
@@ -113,6 +113,10 @@ jobs:
           grep -q 'lang themes views' .cpanel/deploy.sh
           grep -q 'lang themes views' .cpanel/rollback.sh
           echo "skrip deploy/rollback memuat themes: OK"
+          # Pustaka di-vendor (PHPMailer 7.5.3): tiap berkas = SHA-256 + hash blob Git dari tree resmi.
+          php tests/vendor-check.php
+          # PHPMailer butuh ctype/filter/hash (bawaan PHP); pastikan aktif di runner ini.
+          php -r 'exit(extension_loaded("ctype") && extension_loaded("filter") && extension_loaded("hash") ? 0 : 1);'
 
       - name: Siapkan demo (SQLite + skema + seed + akun uji + tema default)
         run: php tests/setup-demo.php --force --theme=mhutu
@@ -126,6 +130,9 @@ jobs:
 
       - name: Uji sistem tema (90 asersi)
         run: bash tests/test-themes-e2e.sh
+
+      - name: Uji email (61 asersi — spool/off/SMTP ke tiruan lokal, tanpa pengiriman nyata)
+        run: bash tests/test-mail-e2e.sh
 
       - name: Uji batch 1–6 dengan tiap tema sebagai default (DB demo baru per batch)
         run: |

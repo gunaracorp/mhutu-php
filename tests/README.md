@@ -22,6 +22,7 @@ bash tests/test-batch4-e2e.sh   # Agen Power Up (komisi tiered, downline, SPT PP
 bash tests/test-batch5-e2e.sh   # Vault + 3-Way Match + Gudang — 67 asersi
 bash tests/test-batch6-e2e.sh   # Portal Jamaah OTP (login OTP, status 7 seksi, QR boarding) — 71 asersi (server di port 8086)
 bash tests/test-themes-e2e.sh    # SISTEM TEMA (v3.3.0): shell 3 tema, urutan CSS, izin, fallback, JSON island, keluar sesi POST+CSRF — 90 asersi
+bash tests/test-mail-e2e.sh       # EMAIL (v3.5.0): spool/off/SMTP ke tiruan lokal, kait kwitansi, peran, CSRF, pelindung berkas, env_file — 61 asersi (server 8077)
 bash tests/browser-hijri-check.sh <dir> [base]  # TANGGAL HIJRIAH di browser sungguhan (3 tema terang/gelap + ponsel; butuh agent-browser/Chrome — TIDAK di CI)
 ```
 

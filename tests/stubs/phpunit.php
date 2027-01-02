@@ -76,6 +76,10 @@ class TestCase
     {
     }
 
+    public static function assertIsString(mixed $actual, string $message = ''): void
+    {
+    }
+
     public static function assertIsInt(mixed $actual, string $message = ''): void
     {
     }

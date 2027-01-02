@@ -25,8 +25,51 @@ dicatat begitu selesai — lihat tiap butir untuk buktinya.
   (butuh `agent-browser`; **tidak dijalankan di CI**).
 - CSS `small.hijri` di `assets/css/admin-content.css` dan `assets/css/mhutu.css` (ikut warna teks tema).
 
+- **Kirim email — PHPMailer 7.5.3 di-vendor, tanpa Composer** (`app/mail.php`, panduan `docs/EMAIL.md`).
+  Fungsi `mail()` bawaan PHP tidak dipakai. **Bawaan mode SPOOL**: pesan MIME utuh hanya ditulis ke
+  `data/mail-spool/` — tidak ada email nyata yang terkirim sampai DIREKTUR menyetel SMTP (mode `smtp`,
+  atau `off`). Mode `smtp` tanpa host otomatis jatuh ke SPOOL. `mail_send()` tidak pernah melempar
+  pengecualian; tiap percobaan tercatat di tabel `mail_log` (migrasi `0008_mail_log`), dan yang **gagal** juga
+  masuk audit trail (`MAIL_SEND`, alamat tersamar) — kirim yang berhasil tidak membanjiri audit
+  (setiap entri audit per email sukses mendorong kejadian lain keluar dari halaman audit).
+- **Pemicu email**: mencatat pembayaran (`/admin/pembayaran/save`) → kwitansi ke email tiap jamaah pada
+  booking yang punya email valid (kegagalan email tidak menggagalkan pencatatan); tombol *Kirim Email
+  Uji* di `Pengaturan → Email & SMTP` (form terpisah; **hanya DIREKTUR** yang bisa mengubah/menguji;
+  FINANCE dll hanya melihat status).
+- **Konfigurasi**: setting `mail_mode`, `smtp_host`, `smtp_port`, `smtp_secure`, `smtp_user`, `smtp_pass`,
+  `mail_from`, `mail_from_name`; environment `MHUTU_SMTP_HOST/PORT/SECURE/USER/PASS` **menang** atas
+  setting, dan boleh ditulis di berkas `env_file` (`config.php`) — untuk hosting yang tak bisa menyetel env.
+- **Vendor**: 9 berkas di `app/lib/PHPMailer/` (src, LICENSE LGPL-2.1, composer.json) — tidak diubah;
+  setiap berkas dicek terhadap **hash blob Git** tree resmi tag v7.5.3 + SHA-256 (`SHA256SUMS.json`);
+  `tests/vendor-check.php` menjalankannya di CI. PHPStan mengecualikan `app/lib` dari analisis
+  (simbol tetap dikenal).
+- **Uji**: `tests/unit/MailTest.php` (10 uji; suite 51 → 61 uji, 1.593 → 1.681 asersi; 8 dari 9 mutasi
+  terbunuh — 1 ekuivalen karena PHPMailer juga menetralkan CR/LF di header); `tests/test-mail-e2e.sh`
+  (61 asersi) memakai **SMTP tiruan** `tests/fake-smtp.php` (127.0.0.1:2525, tanpa TLS/auth): spool,
+  off, SMTP sungguhan, port tertutup, STARTTLS ditolak, kait kwitansi, peran, CSRF, validasi isian,
+  sandi tidak dirender, `env_file`; installer menampilkan kebutuhan ekstensi `ctype`/`filter`/`hash`.
+
+### Keamanan
+
+- **`data/` tidak lagi dilayani lewat web** (Apache: `RewriteRule ^data(/|$) - [F]`; server bawaan:
+  `router.php` 404). Sebelumnya `.htaccess` hanya memblokir `*.sqlite*` — `data/logs/*.log`, cadangan,
+  dan (di server bawaan) bahkan DB SQLite bisa diambil lewat URL. Unggahan tetap hanya lewat rute
+  terautentikasi `/admin/vault/download/{id}`; tidak ada tautan publik yang menunjuk ke `data/`.
+- **`app/` dan `tests/` ditolak** di Apache; skrip uji `tests/setup-demo.php` kini memeriksa
+  `PHP_SAPI === 'cli'` — tanpa itu, bila repo diterapkan utuh (deploy.sh resmi tidak menyalin `tests/`)
+  dan `register_argc_argv` aktif, `/tests/setup-demo.php?--force` bisa menimpa `config.php` dan
+  menghapus DB. Berlaku juga untuk `tests/vendor-check.php` dan `tests/fake-smtp.php`.
+- Email: CR/LF pada alamat/subjek/nama dilipat satu baris (anti injeksi header `Bcc:`/`Cc:`); sandi
+  SMTP tidak pernah dirender dan `mail_status()` tidak mengembalikannya; alamat di audit trail tersamar;
+  STARTTLS wajib kecuali `none` (hanya untuk uji lokal); `X-Mailer: MHUTU`.
+- Rule `.htaccess` baru perlu **diverifikasi di Apache/cPanel sungguhan** (hanya diuji pada aturan
+  penulisan + server bawaan PHP).
+
 ### Diketahui
 
+- Email: belum diuji dengan **SMTP penyedia sungguhan, Apache/cPanel, MySQL**; sandi yang disimpan lewat
+  formulir tersimpan polos di `settings` (gunakan `MHUTU_SMTP_PASS`/`env_file` di produksi); pesan SPOOL
+  tidak otomatis dikirim saat mode berganti (hanya tercatat); belum ada lampiran PDF, opt-out, atau email OTP.
 - Hijriah adalah **perkiraan hitungan** (Umm al-Qura). Silang-cek 13 tanggal terhadap perhitungan
   kalender Islam tabel independen: 9 identik, 4 beda +1 hari. Tanggal resmi mengikuti rukyat Kemenag
   dan dapat berbeda sehari — tooltip penanda menyebutnya.

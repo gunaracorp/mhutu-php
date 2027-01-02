@@ -13,6 +13,11 @@
  */
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') { // tak boleh dijalankan lewat web (bila repo diterapkan utuh)
+    http_response_code(403);
+    exit('CLI only');
+}
+
 $root = dirname(__DIR__);
 chdir($root);
 $force = in_array('--force', $argv ?? [], true);
