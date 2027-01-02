@@ -3,10 +3,13 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
-## [3.5.0] — BELUM DIRILIS (cabang `feat/v3.5.0-hijri-email-grafik`) — WAKTU & KIRIMAN
+## [3.5.0] — 2027-01-02 — WAKTU DAN KIRIMAN
 
-Dalam pengerjaan; isi bagian ini bertambah sampai rilis. Langkah yang sudah masuk dan teruji
-dicatat begitu selesai — lihat tiap butir untuk buktinya.
+Tanggal Hijriah di samping tanggal Masehi, kirim email (PHPMailer), dan grafik dashboard (ECharts) —
+tiga langkah rencana adopsi open-source (`docs/OPEN-SOURCE-RADAR.md` §9) sekaligus penguatan pembatas
+folder web. Dikembangkan di cabang `feat/v3.5.0-hijri-email-grafik` (PR #2); masuk ke `main` setelah
+penggabungan. Angka uji terakhir di cabang: unit 67 uji / 1.739 asersi; e2e tema 102, email 61;
+matriks 6 batch × 3 tema 906 PASS / 0 FAIL.
 
 ### Ditambahkan
 
@@ -65,7 +68,6 @@ dicatat begitu selesai — lihat tiap butir untuk buktinya.
   (Chrome: 2/2 kanvas tergambar di 3 tema × terang/gelap + ponsel, konsol bersih, fallback saat ECharts diblokir — bukan CI).
 
 ### Keamanan
-### Keamanan
 
 - **`data/` tidak lagi dilayani lewat web** (Apache: `RewriteRule ^data(/|$) - [F]`; server bawaan:
   `router.php` 404). Sebelumnya `.htaccess` hanya memblokir `*.sqlite*` — `data/logs/*.log`, cadangan,
@@ -91,6 +93,9 @@ dicatat begitu selesai — lihat tiap butir untuk buktinya.
   dan dapat berbeda sehari — tooltip penanda menyebutnya.
 - Nama bulan selalu bahasa Indonesia (elemen ditandai `lang="id"`), termasuk di tampilan bahasa lain.
 - Tanggal disimpan tetap Masehi (ISO); Hijriah hanya soal tampilan dan dihitung di perangkat pengguna.
+- Grafik: bundel ECharts 1,12 MB (≈369 KB gzip) hanya dimuat di Dashboard; tanpa JavaScript/ECharts hanya
+  grafik SVG statis + tabel data yang tampil. Warna grafik mengikuti variabel CSS tema bawaan, AdminLTE,
+  dan Gentelella — tema baru wajib menyediakan variabel itu (`--ink`, `--gold`, `--ok`, `--navy-2`, …).
 
 ## [3.4.0] — 2027-01-02 — FONDASI TERUJI
 

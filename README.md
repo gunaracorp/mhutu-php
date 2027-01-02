@@ -13,7 +13,7 @@
 [![MySQL](https://img.shields.io/badge/DB-MySQL%20%7C%20SQLite-4479A1?logo=mysql&logoColor=white&style=for-the-badge)](#-arsitektur)
 [![cPanel Ready](https://img.shields.io/badge/Deploy-cPanel%20Git%201--Klik-F06A6A?logo=cpanel&logoColor=white&style=for-the-badge)](#-deployment-cpanel-git-auto-deploy)
 [![License MIT](https://img.shields.io/badge/License-MIT-black?logo=opensourceinitiative&logoColor=white&style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/v3.4.0-FONDASI%20TERUJI-e8c96a?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/v3.5.0-WAKTU%20DAN%20KIRIMAN-e8c96a?style=for-the-badge)](CHANGELOG.md)
 
 **Bahasa dokumentasi:** 🇮🇩 Indonesia (utama) · 🇬🇧 [English](#-english-quick-summary) · 🇸🇦 [العربية](#-ملخص-سريع-بالعربية)
 
@@ -447,7 +447,7 @@ Rujukan pustaka open-source berikutnya yang layak dipakai: **[docs/OPEN-SOURCE-R
 
 ---
 
-## 📧 Kirim Email (v3.5.0 — WAKTU & KIRIMAN)
+## 📧 Kirim Email (v3.5.0 — WAKTU DAN KIRIMAN)
 
 Email lewat **PHPMailer 7.5.3 di-vendor** (`app/lib/PHPMailer/`, LGPL-2.1, tanpa Composer, berkas
 tidak diubah; tiap berkas tercatat SHA-256 + hash blob Git dan diperiksa CI). Fungsi `mail()` bawaan
@@ -466,7 +466,7 @@ SMTP tiruan lokal**/port tertutup/kait kwitansi/peran/CSRF), `tests/vendor-check
 **[docs/EMAIL.md](docs/EMAIL.md)**.
 
 ---
-## 📊 Grafik Dashboard (v3.5.0 — WAKTU & KIRIMAN)
+## 📊 Grafik Dashboard (v3.5.0 — WAKTU DAN KIRIMAN)
 
 Dua grafik interaktif di Dashboard: **tren 14 hari** (batang nilai booking + garis pembayaran
 ter-rekonsiliasi) dan **status booking** (donat), di atas **Apache ECharts 6.1.0 di-vendor**
@@ -731,7 +731,7 @@ AdminLTE, Gentelella, Bootstrap — MIT (`themes/*/vendor/`).
 
 ### 🕋 Dibangun dengan niat yang benar, untuk amanah yang bisa dibuktikan
 
-**MHUTU v3.3.0 — WAJAH TERPILIH** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
+**MHUTU v3.5.0 — WAKTU DAN KIRIMAN** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
 
 *One language. One server. One click. Zero drama.*
 
@@ -745,7 +745,7 @@ AdminLTE, Gentelella, Bootstrap — MIT (`themes/*/vendor/`).
 
 **MHUTU** is the world's most complete **pure-PHP 8.2** (zero framework, zero build
 step) Hajj & Umrah travel management platform, fully ported from an 81-model Prisma
-blueprint into **85 MySQL/SQLite tables**. Highlights:
+blueprint into **86 MySQL/SQLite tables**. Highlights:
 
 - **Tamper-evident audit trail** — chained SHA-256 hashes, live integrity verification
 - **True double-entry finance** — unbalanced journals are rejected; trial balance & P&L derive from journals
@@ -766,6 +766,9 @@ blueprint into **85 MySQL/SQLite tables**. Highlights:
 - **Legal identity**: developed & operated by **PT MHUTU GLOBAL SISTEM**; official MoU
   with **muhdin.id** serving all members end-to-end; designated system for **arofahajj.com**
 - **cPanel Git 1-click deploy** with release archives and instant rollback
+- **v3.5.0 "WAKTU DAN KIRIMAN"**: Hijri dates beside Gregorian ones (browser `Intl`, zero libraries),
+  transactional email through vendored PHPMailer (SPOOL by default — nothing is sent until SMTP is
+  configured), ECharts dashboard (trend + booking status) that follows the light/dark theme
 - **3 languages** (Indonesian, English, Arabic with RTL), animated landing page,
   web installer, health check, CI
 
@@ -776,7 +779,7 @@ no npm, no composer, no DevOps. Full guide: [docs/PANDUAN-CPANEL-GIT.md](docs/PA
 
 **MHUTU** منصة إدارة رحلات الحج والعمرة الأكثر اكتمالاً في العالم، مبنية بـ
 **PHP 8.2 الخالص** (بدون إطارات عمل، بدون خطوات بناء)، ومُنقولة بالكامل من مخطط
-81 نموذج بيانات إلى **85 جدول MySQL/SQLite**:
+81 نموذج بيانات إلى **86 جدول MySQL/SQLite**:
 
 - **سجل تدقيق مضاد للتلاعب** بسلاسل هاش SHA-256 مع تحقق حي من السلامة
 - **محاسبة قيد مزدوج حقيقية** — يرفض النظام القيود غير المتوازنة
@@ -785,6 +788,9 @@ no npm, no composer, no DevOps. Full guide: [docs/PANDUAN-CPANEL-GIT.md](docs/PA
   الوكلاء والعمولات، سجل التدقيق، الأمان، بوابة الحاج، REST API، أساس SaaS متعدد المستأجرين
 - **الهوية القانونية**: تطوير وتشغيل **PT MHUTU GLOBAL SISTEM**؛ مذكرة تفاهم رسمية مع **muhdin.id** لخدمة جميع الأعضاء من المنبع إلى المصلب؛ النظام المعتمد لـ **arofahajj.com**
 - **نشر بنقرة واحدة عبر cPanel Git** مع أرشيف الإصدارات والتراجع الفوري
+- **الإصدار 3.5.0 (WAKTU DAN KIRIMAN)**: تواريخ هجرية بجانب التواريخ الميلادية (عبر `Intl`، بلا مكتبات)،
+  بريد إلكتروني عبر PHPMailer المضمّن (الوضع الافتراضي SPOOL — لا يُرسل شيء قبل ضبط SMTP)،
+  رسوم لوحة التحكم عبر ECharts تتبع الوضع الفاتح/الداكن
 - **ثلاث لغات** (الإندونيسية، الإنجليزية، العربية مع دعم RTL كامل)
 
 يعمل على أي استضافة cPanel عادية: PHP 8.2 + MySQL فقط.
