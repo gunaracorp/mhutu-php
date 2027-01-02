@@ -3,6 +3,100 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
+## [3.5.0] — 2027-01-02 — WAKTU DAN KIRIMAN
+
+Tanggal Hijriah di samping tanggal Masehi, kirim email (PHPMailer), dan grafik dashboard (ECharts) —
+tiga langkah rencana adopsi open-source (`docs/OPEN-SOURCE-RADAR.md` §9) sekaligus penguatan pembatas
+folder web. Dikembangkan di cabang `feat/v3.5.0-hijri-email-grafik` (PR #2); masuk ke `main` setelah
+penggabungan. Angka uji terakhir di cabang: unit 67 uji / 1.739 asersi; e2e tema 102, email 61;
+matriks 6 batch × 3 tema 906 PASS / 0 FAIL.
+
+### Ditambahkan
+
+- **Tanggal Hijriah di samping tanggal Masehi — tanpa pustaka, tanpa permintaan jaringan.**
+  Server hanya menaruh penanda kosong: `hijri_hint()` menghasilkan `<small class="hijri" data-hijri="YYYY-MM-DD">`,
+  `tanggal_id_hijri()` menggabungkannya dengan tanggal Masehi dalam satu ekspresi aman-HTML
+  (`app/helpers.php`). Teksnya diisi di browser oleh `assets/js/hijri.js` lewat `Intl` bawaan
+  (kalender Umm al-Qura, lokal `id-u-ca-islamic-umalqura-nu-latn`). Browser/ICU tanpa kalender Islam
+  atau tanggal tak valid → penanda dilepas; tanggal Masehi tetap tampil utuh; tanpa JS: tak ada yang tampil.
+  Dipakai di: daftar keberangkatan (baris kedua di tiap sel tanggal — kolom tak melebar di ponsel),
+  manifest kloter, kartu keberangkatan halaman paket publik, status portal jamaah, dan boarding pass.
+  Contoh: `1 Februari 2027 (24 Syakban 1448 H)`.
+- **Uji**: `tests/unit/HijriTest.php` (4 uji; suite 47 → 51 uji, 1.568 → 1.593 asersi); 13 asersi e2e
+  server di `tests/test-themes-e2e.sh` (77 → 90: aset, penanda seed, shell 3 tema memuat skrip, situs publik);
+  `tests/browser-hijri-check.sh` — pengisian di Chrome sungguhan pada 3 tema terang/gelap + ponsel
+  (butuh `agent-browser`; **tidak dijalankan di CI**).
+- CSS `small.hijri` di `assets/css/admin-content.css` dan `assets/css/mhutu.css` (ikut warna teks tema).
+
+- **Kirim email — PHPMailer 7.5.3 di-vendor, tanpa Composer** (`app/mail.php`, panduan `docs/EMAIL.md`).
+  Fungsi `mail()` bawaan PHP tidak dipakai. **Bawaan mode SPOOL**: pesan MIME utuh hanya ditulis ke
+  `data/mail-spool/` — tidak ada email nyata yang terkirim sampai DIREKTUR menyetel SMTP (mode `smtp`,
+  atau `off`). Mode `smtp` tanpa host otomatis jatuh ke SPOOL. `mail_send()` tidak pernah melempar
+  pengecualian; tiap percobaan tercatat di tabel `mail_log` (migrasi `0008_mail_log`), dan yang **gagal** juga
+  masuk audit trail (`MAIL_SEND`, alamat tersamar) — kirim yang berhasil tidak membanjiri audit
+  (setiap entri audit per email sukses mendorong kejadian lain keluar dari halaman audit).
+- **Pemicu email**: mencatat pembayaran (`/admin/pembayaran/save`) → kwitansi ke email tiap jamaah pada
+  booking yang punya email valid (kegagalan email tidak menggagalkan pencatatan); tombol *Kirim Email
+  Uji* di `Pengaturan → Email & SMTP` (form terpisah; **hanya DIREKTUR** yang bisa mengubah/menguji;
+  FINANCE dll hanya melihat status).
+- **Konfigurasi**: setting `mail_mode`, `smtp_host`, `smtp_port`, `smtp_secure`, `smtp_user`, `smtp_pass`,
+  `mail_from`, `mail_from_name`; environment `MHUTU_SMTP_HOST/PORT/SECURE/USER/PASS` **menang** atas
+  setting, dan boleh ditulis di berkas `env_file` (`config.php`) — untuk hosting yang tak bisa menyetel env.
+- **Vendor**: 9 berkas di `app/lib/PHPMailer/` (src, LICENSE LGPL-2.1, composer.json) — tidak diubah;
+  setiap berkas dicek terhadap **hash blob Git** tree resmi tag v7.5.3 + SHA-256 (`SHA256SUMS.json`);
+  `tests/vendor-check.php` menjalankannya di CI. PHPStan mengecualikan `app/lib` dari analisis
+  (simbol tetap dikenal).
+- **Uji**: `tests/unit/MailTest.php` (10 uji; suite 51 → 61 uji, 1.593 → 1.681 asersi; 8 dari 9 mutasi
+  terbunuh — 1 ekuivalen karena PHPMailer juga menetralkan CR/LF di header); `tests/test-mail-e2e.sh`
+  (61 asersi) memakai **SMTP tiruan** `tests/fake-smtp.php` (127.0.0.1:2525, tanpa TLS/auth): spool,
+  off, SMTP sungguhan, port tertutup, STARTTLS ditolak, kait kwitansi, peran, CSRF, validasi isian,
+  sandi tidak dirender, `env_file`; installer menampilkan kebutuhan ekstensi `ctype`/`filter`/`hash`.
+
+- **Grafik dashboard interaktif — Apache ECharts 6.1.0 di-vendor** (`assets/vendor/echarts/`, Apache-2.0;
+  `LICENSE` + `NOTICE` disertakan; tarball npm resmi dicek terhadap `integrity`/`shasum`, SHA-256 tiap berkas
+  di `SHA256SUMS.json`, diperiksa CI bersama PHPMailer oleh `tests/vendor-check.php`). **Hanya dimuat di
+  halaman Dashboard** (`echarts.min.js` 1,12 MB ≈ 369 KB gzip) bersama `assets/js/charts.js`.
+- Dua grafik: **Tren 14 hari** (batang nilai booking + garis pembayaran ter-rekonsiliasi; deret harian kontinu —
+  `admin_trend_series()`) dan **Status Booking** (donat — `admin_booking_status_counts()`). Warna diambil dari
+  variabel CSS tema (`--ink`, `--gold`, …) dan digambar ulang saat mode terang/gelap berganti — benar di
+  tema bawaan, AdminLTE, Gentelella (terang & gelap).
+- **Pemuatan bertahap**: tanpa JS/ECharts grafik batang SVG lama + tabel data (`<details>`) tetap tampil;
+  kanvas hanya muncul bila berhasil digambar. Atribut milik MHUTU bernama `data-mhutu-chart` — `data-chart`
+  dipakai bundel Gentelella untuk auto-init (tabrakan → error konsol; lihat `docs/TEMA.md` §5).
+- Uji: `tests/unit/ChartTest.php` (6 uji; suite 61 → 67 uji, 1.681 → 1.739 asersi); 12 asersi e2e di
+  `tests/test-themes-e2e.sh` (90 → 102: aset, markup, data, hanya dimuat di dashboard); `tests/browser-charts-check.sh`
+  (Chrome: 2/2 kanvas tergambar di 3 tema × terang/gelap + ponsel, konsol bersih, fallback saat ECharts diblokir — bukan CI).
+
+### Keamanan
+
+- **`data/` tidak lagi dilayani lewat web** (Apache: `RewriteRule ^data(/|$) - [F]`; server bawaan:
+  `router.php` 404). Sebelumnya `.htaccess` hanya memblokir `*.sqlite*` — `data/logs/*.log`, cadangan,
+  dan (di server bawaan) bahkan DB SQLite bisa diambil lewat URL. Unggahan tetap hanya lewat rute
+  terautentikasi `/admin/vault/download/{id}`; tidak ada tautan publik yang menunjuk ke `data/`.
+- **`app/` dan `tests/` ditolak** di Apache; skrip uji `tests/setup-demo.php` kini memeriksa
+  `PHP_SAPI === 'cli'` — tanpa itu, bila repo diterapkan utuh (deploy.sh resmi tidak menyalin `tests/`)
+  dan `register_argc_argv` aktif, `/tests/setup-demo.php?--force` bisa menimpa `config.php` dan
+  menghapus DB. Berlaku juga untuk `tests/vendor-check.php` dan `tests/fake-smtp.php`.
+- Email: CR/LF pada alamat/subjek/nama dilipat satu baris (anti injeksi header `Bcc:`/`Cc:`); sandi
+  SMTP tidak pernah dirender dan `mail_status()` tidak mengembalikannya; alamat di audit trail tersamar;
+  STARTTLS wajib kecuali `none` (hanya untuk uji lokal); `X-Mailer: MHUTU`.
+- Rule `.htaccess` baru perlu **diverifikasi di Apache/cPanel sungguhan** (hanya diuji pada aturan
+  penulisan + server bawaan PHP).
+
+### Diketahui
+
+- Email: belum diuji dengan **SMTP penyedia sungguhan, Apache/cPanel, MySQL**; sandi yang disimpan lewat
+  formulir tersimpan polos di `settings` (gunakan `MHUTU_SMTP_PASS`/`env_file` di produksi); pesan SPOOL
+  tidak otomatis dikirim saat mode berganti (hanya tercatat); belum ada lampiran PDF, opt-out, atau email OTP.
+- Hijriah adalah **perkiraan hitungan** (Umm al-Qura). Silang-cek 13 tanggal terhadap perhitungan
+  kalender Islam tabel independen: 9 identik, 4 beda +1 hari. Tanggal resmi mengikuti rukyat Kemenag
+  dan dapat berbeda sehari — tooltip penanda menyebutnya.
+- Nama bulan selalu bahasa Indonesia (elemen ditandai `lang="id"`), termasuk di tampilan bahasa lain.
+- Tanggal disimpan tetap Masehi (ISO); Hijriah hanya soal tampilan dan dihitung di perangkat pengguna.
+- Grafik: bundel ECharts 1,12 MB (≈369 KB gzip) hanya dimuat di Dashboard; tanpa JavaScript/ECharts hanya
+  grafik SVG statis + tabel data yang tampil. Warna grafik mengikuti variabel CSS tema bawaan, AdminLTE,
+  dan Gentelella — tema baru wajib menyediakan variabel itu (`--ink`, `--gold`, `--ok`, `--navy-2`, …).
+
 ## [3.4.0] — 2027-01-02 — FONDASI TERUJI
 
 Fondasi mutu: **analisis statis PHPStan** dan **uji unit PHPUnit** masuk CI (tanpa Composer),

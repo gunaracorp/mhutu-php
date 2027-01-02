@@ -140,6 +140,46 @@ TOK2=$(curl -s -b "$CJ2" -c "$CJ2" "$BASE/admin/?theme=gentelella" | grep -o "na
 chk "POST + alias _token (Gentelella) → keluar (302)" "$([ "$(curl -s -b "$CJ2" -o /dev/null -w "%{http_code}" -X POST --data-urlencode "_token=$TOK2" "$BASE/admin/logout")" = "302" ] && echo 1 || echo 0)"
 rm -f "$CJ2" /tmp/mhutu-logout.html
 
+# ── Tanggal Hijriah (v3.5.0): server menaruh tanggal ISO, teks diisi browser (tanpa pustaka) ──
+# Pengisian di browser sungguhan diperiksa tests/browser-hijri-check.sh (butuh Chrome; bukan CI).
+login "$CJ" admin@mhutu.test >/dev/null
+J=$(curl -s -w '\n%{http_code} %{content_type}' "$BASE/assets/js/hijri.js")
+chk "aset hijri.js: 200 application/javascript" "$(tail -1 <<<"$J" | grep -q '^200 application/javascript$' && echo 1 || echo 0)"
+chk "hijri.js: kalender Umm al-Qura lewat Intl + deteksi dukungan" "$(grep -q "islamic-umalqura-nu-latn" <<<"$J" && grep -q "resolvedOptions().calendar" <<<"$J" && echo 1 || echo 0)"
+chk "hijri.js: tanpa jaringan/pustaka eksternal (tak ada fetch/import/URL)" "$(grep -qiE "fetch\(|[^a-z]import |https?://" <<<"$J" && echo 0 || echo 1)"
+H=$(curl -s -b "$CJ" "$BASE/admin/keberangkatan")
+chk "keberangkatan: penanda berangkat seed DEP-HJK40-0303 (2 Mei 2027)" "$(echo "$H" | grep -q 'data-hijri="2027-05-02"' && echo 1 || echo 0)"
+chk "keberangkatan: penanda kembali seed DEP-HJK40-0303 (11 Juni 2027)" "$(echo "$H" | grep -q 'data-hijri="2027-06-11"' && echo 1 || echo 0)"
+chk "keberangkatan: 8 penanda (2 × 4 seed) tepat setelah tanggal Masehi di <td class=\"nw\">" "$([ "$(echo "$H" | grep -o 'data-hijri=' | wc -l)" = "8" ] && [ "$(echo "$H" | grep -o '<td class="nw">[^<]*<small class="hijri"' | wc -l)" = "8" ] && echo 1 || echo 0)"
+chk "keberangkatan: penanda kosong dari server (teks diisi browser), pemisah kosong di tabel" "$([ "$(echo "$H" | grep -o 'data-prefix=""' | wc -l)" = "8" ] && [ "$(echo "$H" | grep -o 'Kemenag"></small>' | wc -l)" = "8" ] && echo 1 || echo 0)"
+M=$(curl -s -b "$CJ" "$BASE/admin/operasional/manifest/1")
+chk "manifest kloter: pemisah ' · ' untuk berangkat & kembali (2 penanda)" "$([ "$(echo "$M" | grep -o 'data-prefix=" · "' | wc -l)" = "2" ] && echo 1 || echo 0)"
+for t in mhutu adminlte gentelella; do
+  chk "shell $t memuat hijri.js (defer)" "$(curl -s -b "$CJ" "$BASE/admin/?theme=$t" | grep -q '<script src="/assets/js/hijri.js?v=[^"]*" defer></script>' && echo 1 || echo 0)"
+done
+P=$(curl -s "$BASE/paket")
+chk "situs publik memuat hijri.js (layout)" "$(echo "$P" | grep -q '<script src="/assets/js/hijri.js?v=[^"]*" defer></script>' && echo 1 || echo 0)"
+PD=$(curl -s "$BASE/paket/umroh-9-hari-comfort")
+chk "paket-detail: penanda di kartu keberangkatan (1 Feb 2027, pemisah spasi)" "$(echo "$PD" | grep -q 'data-hijri="2027-02-01" data-prefix=" "' && echo 1 || echo 0)"
+
+# ── Grafik dashboard (v3.5.0): Apache ECharts di-vendor, pemuatan bertahap ──────────
+# Penggambaran di browser sungguhan (3 tema terang/gelap, ponsel, fallback) diperiksa
+# tests/browser-charts-check.sh (Chrome; bukan CI). Di sini: aset, markup, data, batas muatan.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+chk "aset grafik: echarts.min.js (200, JS)" "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$BASE/assets/vendor/echarts/echarts.min.js" | grep -q '^200 application/javascript$' && echo 1 || echo 0)"
+chk "aset grafik: charts.js (200, JS)" "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$BASE/assets/js/charts.js" | grep -q '^200 application/javascript$' && echo 1 || echo 0)"
+chk "vendor ECharts terlacak git + LICENSE + NOTICE ada" "$([ "$(git -C "$ROOT" ls-files --cached --others --exclude-standard -- assets/vendor | wc -l)" -ge 5 ] && [ -f "$ROOT/assets/vendor/echarts/NOTICE" ] && [ -f "$ROOT/assets/vendor/echarts/LICENSE" ] && echo 1 || echo 0)"
+D=$(curl -s -b "$CJ" "$BASE/admin/?theme=mhutu")
+chk "dashboard: 2 kanvas grafik (data-mhutu-chart) + 2 pulau JSON" "$(echo "$D" | grep -q 'data-mhutu-chart="trend" data-mhutu-chart-src="chart-trend"' && echo "$D" | grep -q 'data-mhutu-chart="donut" data-mhutu-chart-src="chart-status"' && [ "$(echo "$D" | grep -c '<script type="application/json" id="chart-')" = "2" ] && echo 1 || echo 0)"
+chk "dashboard: fallback SVG + 2 tabel data tetap ada (tanpa JS tetap terbaca)" "$([ "$(echo "$D" | grep -c 'class="chart-fallback"')" = "2" ] && echo "$D" | grep -q 'class="chart-svg"' && [ "$(echo "$D" | grep -c '<details class="chart-data">')" = "2" ] && echo 1 || echo 0)"
+chk "dashboard: ECharts lalu charts.js dimuat (defer, urutan benar)" "$(echo "$D" | grep -q '<script src="/assets/vendor/echarts/echarts.min.js?v=6.1.0" defer></script>' && echo "$D" | grep -q '<script src="/assets/js/charts.js?v=[^"]*" defer></script>' && [ "$(echo "$D" | grep -bo 'assets/vendor/echarts/echarts.min.js' | head -1 | cut -d: -f1)" -lt "$(echo "$D" | grep -bo 'assets/js/charts.js' | head -1 | cut -d: -f1)" ] && echo 1 || echo 0)"
+chk "dashboard: data tren (2 deret) + donat status" "$([ "$(echo "$D" | grep -o '"type":"trend"' | wc -l)" = "1" ] && [ "$(echo "$D" | grep -o '"name":"Nilai booking"\|"name":"Pembayaran diterima"' | wc -l)" = "2" ] && echo "$D" | grep -q '"type":"donut"' && echo 1 || echo 0)"
+chk "dashboard: atribut [data-chart] (dipakai bundel Gentelella utk auto-init) TIDAK dipakai MHUTU" "$(! echo "$D" | grep -q ' data-chart=' && echo 1 || echo 0)"
+chk "ECharts & charts.js hanya dimuat di dashboard" "$(! curl -s -b "$CJ" "$BASE/admin/jamaah?theme=adminlte" | grep -q 'assets/vendor/echarts\|assets/js/charts.js' && echo 1 || echo 0)"
+for t in mhutu adminlte gentelella; do
+  chk "dashboard $t: kanvas + pulau JSON hadir" "$(curl -s -b "$CJ" "$BASE/admin/?theme=$t" | grep -q 'data-mhutu-chart="trend"' && echo 1 || echo 0)"
+done
+
 echo "================================"
 echo "HASIL: $PASS PASS, $FAIL FAIL"
 exit $FAIL

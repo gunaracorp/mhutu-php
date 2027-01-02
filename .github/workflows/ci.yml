@@ -80,7 +80,7 @@ jobs:
           rm -f config.php
 
   e2e-tema:
-    name: Uji E2E panel — tema & 6 batch (SQLite + server bawaan PHP)
+    name: Uji E2E panel — tema, email & 6 batch (SQLite + server bawaan PHP)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout (git clone langsung, auto-negosiasi SHA-256)
@@ -107,12 +107,22 @@ jobs:
           echo "aset vendor tema terlacak git: $N"
           test "$N" -ge 11
           test -f themes/adminlte/vendor/adminlte/adminlte.min.js
+          # Pustaka front-end di assets/vendor (ECharts, grafik dashboard) — `vendor/` di .gitignore
+          # juga mengabaikannya tanpa pengecualian; grafik dashboard diam-diam gagal, fallback SVG tetap tampil.
+          N2=$(git ls-files 'assets/vendor/*' | wc -l)
+          echo "aset vendor grafik terlacak git: $N2"
+          test "$N2" -ge 5
+          test -f assets/vendor/echarts/echarts.min.js
           test -f themes/gentelella/vendor/gentelella/js/main-v4-Db97wKXf.js
           # Jalur deploy cPanel tanpa rsync & rollback.sh menyalin EKSPLISIT per item:
           # `themes` wajib ada di daftar itu, jika tidak tema tak pernah sampai ke produksi.
           grep -q 'lang themes views' .cpanel/deploy.sh
           grep -q 'lang themes views' .cpanel/rollback.sh
           echo "skrip deploy/rollback memuat themes: OK"
+          # Pustaka di-vendor (PHPMailer 7.5.3): tiap berkas = SHA-256 + hash blob Git dari tree resmi.
+          php tests/vendor-check.php
+          # PHPMailer butuh ctype/filter/hash (bawaan PHP); pastikan aktif di runner ini.
+          php -r 'exit(extension_loaded("ctype") && extension_loaded("filter") && extension_loaded("hash") ? 0 : 1);'
 
       - name: Siapkan demo (SQLite + skema + seed + akun uji + tema default)
         run: php tests/setup-demo.php --force --theme=mhutu
@@ -124,8 +134,11 @@ jobs:
           sleep 2
           curl -sf -o /dev/null http://127.0.0.1:8077/admin/login
 
-      - name: Uji sistem tema (77 asersi)
+      - name: Uji sistem tema + grafik dashboard (102 asersi)
         run: bash tests/test-themes-e2e.sh
+
+      - name: Uji email (61 asersi — spool/off/SMTP ke tiruan lokal, tanpa pengiriman nyata)
+        run: bash tests/test-mail-e2e.sh
 
       - name: Uji batch 1–6 dengan tiap tema sebagai default (DB demo baru per batch)
         run: |

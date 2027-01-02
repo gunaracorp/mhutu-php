@@ -123,7 +123,8 @@ $me = ['name' => $_SESSION['admin_name'], 'role' => $_SESSION['admin_role']];
 if ($route === '/' || $route === '') {
     admin_render('dashboard.php', [
         'stats' => admin_stats(),
-        'trend' => admin_trend_14(),
+        'series' => admin_trend_series(),
+        'bstat' => admin_booking_status_counts(),
         'auditBaru' => recent_audit(8),
         'chain' => audit_verify_chain(),
         'proc5' => procurement_dashboard_stats(),
@@ -642,7 +643,13 @@ if ($route === '/pembayaran/save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $rcpId = (int)db()->query("SELECT id i FROM receipts WHERE number='" . $number . "'")->fetch()['i'];
     receipt_allocate($rcpId);
     $kom = commission_accrue_receipt($rcpId); // Batch 4: tiered + downline otomatis
-    audit('RECEIPT_CREATE', 'Receipt', $rcpId, $number . ' — ' . money($amount) . ' — booking #' . $bookingId . ($kom === false ? ' (tanpa komisi)' : ' (komisi diakrual)'));
+    // v3.5.0: kwitansi → email jamaah yang punya email (mode spool/smtp/off sesuai pengaturan).
+    // mail_send() tak pernah melempar pengecualian; kegagalan email TIDAK menggagalkan pencatatan pembayaran.
+    $mailed = 0;
+    foreach (mail_receipt_send($rcpId) as $mr) {
+        $mailed += $mr['ok'] ? 1 : 0;
+    }
+    audit('RECEIPT_CREATE', 'Receipt', $rcpId, $number . ' — ' . money($amount) . ' — booking #' . $bookingId . ($kom === false ? ' (tanpa komisi)' : ' (komisi diakrual)') . ($mailed > 0 ? ' (kwitansi → email: ' . $mailed . ')' : ''));
     header('Location: ' . admin_url('/pembayaran'));
     exit;
 }
@@ -1280,8 +1287,96 @@ if ($route === '/pengaturan') {
         audit('SETTINGS_SAVE', 'Tenant', 1, 'Pengaturan diperbarui');
         $saved = true;
     }
-    admin_render('pengaturan.php', ['saved' => $saved, 'title' => 'Pengaturan']);
+    admin_render('pengaturan.php', [
+        'saved' => $saved, 'mailSaved' => false, 'mailResult' => null, 'mailError' => null, 'mailTestTo' => '', 'canMail' => mail_can_configure($me),
+        'mailStatus' => mail_status(), 'mailLog' => mail_log_recent(12), 'title' => 'Pengaturan',
+    ]);
     exit;
+}
+
+/* ═══════════ PENGATURAN EMAIL (v3.5.0) — form terpisah, hanya DIREKTUR ═══════════ */
+if (str_starts_with($route, '/pengaturan/email') && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_guard();
+    if (!mail_can_configure($me)) {
+        audit('MAIL_SETTINGS_DENY', 'Tenant', 1, 'Role ' . (string)$me['role'] . ' mencoba mengubah/menguji pengaturan email');
+        http_response_code(403);
+        exit('Hanya DIREKTUR yang boleh mengubah atau menguji pengaturan email.');
+    }
+    $vars = [
+        'saved' => false, 'mailSaved' => false, 'mailResult' => null, 'mailError' => null, 'mailTestTo' => '',
+        'canMail' => true, // hanya DIREKTUR yang sampai ke sini
+        'mailStatus' => null, 'mailLog' => [],
+    ];
+    // $vars DIBERIKAN sebagai argumen: closure use ($vars) menangkap nilainya saat didefinisikan,
+    // sehingga hasil yang diisi belakangan ($mailSaved, $mailResult, …) tak akan terlihat.
+    $render = static function (array $vars): void {
+        $vars['mailStatus'] = mail_status();
+        $vars['mailLog'] = mail_log_recent(12);
+        admin_render('pengaturan.php', array_merge($vars, ['title' => 'Pengaturan']));
+    };
+
+    if ($route === '/pengaturan/email') {
+        // nilai divalidasi satu per satu; yang tak valid dilewati (tak pernah menyimpan sampah)
+        $errors = [];
+        $mode = (string)($_POST['mail_mode'] ?? '');
+        if (in_array($mode, ['spool', 'smtp', 'off'], true)) {
+            save_setting('mail_mode', $mode);
+        } else {
+            $errors[] = 'mode';
+        }
+        $host = mail_one_line((string)($_POST['smtp_host'] ?? ''));
+        if ($host === '' || preg_match('/^[A-Za-z0-9.\-\[\]:]+$/', $host) === 1) {
+            save_setting('smtp_host', $host);
+        } else {
+            $errors[] = 'host SMTP';
+        }
+        $port = (string)($_POST['smtp_port'] ?? '');
+        if ($port === '' || (ctype_digit($port) && (int)$port > 0 && (int)$port < 65536)) {
+            save_setting('smtp_port', $port);
+        } else {
+            $errors[] = 'port';
+        }
+        $secure = (string)($_POST['smtp_secure'] ?? '');
+        if (in_array($secure, ['tls', 'ssl', 'none'], true)) {
+            save_setting('smtp_secure', $secure);
+        } else {
+            $errors[] = 'keamanan';
+        }
+        save_setting('smtp_user', mail_one_line((string)($_POST['smtp_user'] ?? '')));
+        $pass = (string)($_POST['smtp_pass'] ?? '');
+        if (trim($pass) !== '' && !str_starts_with($pass, '•')) { // field kosong / placeholder = sandi tak diubah
+            save_setting('smtp_pass', $pass);
+        }
+        $from = mail_one_line((string)($_POST['mail_from'] ?? ''));
+        if ($from === '' || filter_var($from, FILTER_VALIDATE_EMAIL) !== false) {
+            save_setting('mail_from', $from);
+        } else {
+            $errors[] = 'alamat pengirim';
+        }
+        save_setting('mail_from_name', mb_substr(mail_one_line((string)($_POST['mail_from_name'] ?? '')), 0, 190));
+        settings_reset();
+        audit('MAIL_SETTINGS_SAVE', 'Tenant', 1, 'Pengaturan email diperbarui (mode ' . mail_mode() . ')' . ($errors !== [] ? ' — dilewati: ' . implode(', ', $errors) : ''));
+        $vars['mailSaved'] = true;
+        if ($errors !== []) {
+            $vars['mailError'] = 'Sebagian isian dilewati karena tak valid: ' . implode(', ', $errors) . '.';
+        }
+        $render($vars);
+        exit;
+    }
+
+    if ($route === '/pengaturan/email-uji') {
+        // Kirim email uji — ke alamat yang diketik admin; hasilnya (suatu mode apa pun) tercatat di log
+        $to = mail_one_line((string)($_POST['to'] ?? ''));
+        $vars['mailTestTo'] = $to;
+        if (filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
+            $vars['mailError'] = 'Alamat email uji tak valid.';
+        } else {
+            $tpl = mail_test_template((string)setting('site_name'));
+            $vars['mailResult'] = mail_send($to, $tpl['subject'], $tpl['html'], $tpl['text'], ['relatedType' => 'Test']);
+        }
+        $render($vars);
+        exit;
+    }
 }
 
 /* ═══════════ TAMPILAN & TEMA (v3.3.0) ═══════════

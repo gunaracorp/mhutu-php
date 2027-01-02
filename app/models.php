@@ -516,20 +516,51 @@ function admin_stats(): array
     }
 }
 
-function admin_trend_14(): array
+function admin_trend_series(int $days = 14): array
 {
-    // Tren nilai booking 14 hari terakhir (per hari) — untuk grafik SVG dashboard
-    // (tanggal dihitung di PHP agar identik di MySQL & SQLite)
+    // Deret KONTINU $days hari terakhir (hari ini ikut, hari kosong = 0) — untuk grafik dashboard:
+    // nilai booking (Rp) + jumlah booking + pembayaran ter-rekonsiliasi (Rp) per hari.
+    // Tanggal dihitung di PHP agar identik di MySQL & SQLite. Grafik kosong ≠ error halaman.
+    $days = max(1, min(90, $days));
+    $out = [];
+    for ($i = $days - 1; $i >= 0; $i--) {
+        $d = date('Y-m-d', strtotime('-' . $i . ' days'));
+        $out[$d] = ['d' => $d, 'total' => 0, 'n' => 0, 'paid' => 0];
+    }
     try {
-        $st = db()->prepare(
-            "SELECT substr(createdAt,1,10) AS d, COALESCE(SUM(netAmount),0) AS total, COUNT(*) AS n
-             FROM bookings WHERE createdAt >= ? GROUP BY d ORDER BY d"
-        );
-        $st->execute([date('Y-m-d H:i:s', strtotime('-14 days'))]);
-        return $st->fetchAll();
+        $since = date('Y-m-d 00:00:00', strtotime('-' . ($days - 1) . ' days'));
+        $st = db()->prepare("SELECT substr(createdAt,1,10) AS d, COALESCE(SUM(netAmount),0) AS total, COUNT(*) AS n FROM bookings WHERE createdAt >= ? GROUP BY d");
+        $st->execute([$since]);
+        foreach ($st->fetchAll() as $r) {
+            if (isset($out[$r['d']])) {
+                $out[$r['d']]['total'] = (int)$r['total'];
+                $out[$r['d']]['n'] = (int)$r['n'];
+            }
+        }
+        $st2 = db()->prepare("SELECT substr(receivedAt,1,10) AS d, COALESCE(SUM(amount),0) AS paid FROM receipts WHERE verificationStatus = 'reconciled' AND receivedAt >= ? GROUP BY d");
+        $st2->execute([$since]);
+        foreach ($st2->fetchAll() as $r) {
+            if (isset($out[$r['d']])) {
+                $out[$r['d']]['paid'] = (int)$r['paid'];
+            }
+        }
+    } catch (Throwable) {
+    }
+    return array_values($out);
+}
+
+/** Jumlah booking per status (utk grafik donat dashboard). */
+function admin_booking_status_counts(): array
+{
+    $out = [];
+    try {
+        foreach (db()->query('SELECT status, COUNT(*) AS n FROM bookings GROUP BY status') as $r) {
+            $out[(string)$r['status']] = (int)$r['n'];
+        }
     } catch (Throwable) {
         return [];
     }
+    return $out;
 }
 
 function recent_audit(int $limit = 8): array

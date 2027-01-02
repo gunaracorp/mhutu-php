@@ -12,6 +12,16 @@ Options -Indexes
     # RewriteCond %{HTTPS} off
     # RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
 
+    # Folder data/ (DB, log, cadangan, cache, antrean email, unggahan) TIDAK dilayani lewat web.
+    # Unggahan hanya lewat /admin/vault/download (terautentikasi). WAJIB sebelum aturan aset statis.
+    RewriteRule ^data(/|$) - [F]
+
+    # Skrip sumber app/ & lib pihak ketiga: hanya boleh di-include, tak boleh diminta langsung.
+    RewriteRule ^app(/|$) - [F]
+
+    # Perkakas uji (tests/) tak boleh dijalankan lewat web — bila repo diterapkan utuh.
+    RewriteRule ^tests(/|$) - [F]
+
     # Aset statis dilayani langsung
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d

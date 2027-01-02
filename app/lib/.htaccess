@@ -1,0 +1,17 @@
+# ═══════════════════════════════════════════════════════════════
+# MHUTU — pustaka di-vendor (PHPMailer 7.5.3, LGPL-2.1). Hanya boleh
+# di-include aplikasi (app/mail.php) — permintaan langsung ditolak.
+# (Lapisan kedua; lapisan pertama: RewriteRule ^app(/|$) - [F] di .htaccess akar.)
+# ═══════════════════════════════════════════════════════════════
+Options -Indexes
+<IfModule mod_authz_core.c>
+    <FilesMatch "\.(php|json|md|lock|sh|txt)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    <FilesMatch "\.(php|json|md|lock|sh|txt)$">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</IfModule>

@@ -14,6 +14,7 @@ data/*.sqlite-shm
 data/logs/*
 data/cache/*
 data/backup/*
+data/mail-spool/*
 !data/logs/.gitkeep
 !data/cache/.gitkeep
 !data/backup/.gitkeep
@@ -38,3 +39,8 @@ vendor/
 # Tanpa ini `vendor/` di atas membuat AdminLTE & Gentelella hilang dari clone/CI.
 !themes/*/vendor/
 !themes/*/vendor/**
+
+# Pustaka front-end di-vendor (ECharts di assets/vendor) IKUT di git — tanpa ini `vendor/` di atas
+# mengabaikannya dan grafik dashboard diam-diam gagal dimuat (fallback SVG tetap tampil).
+!assets/vendor/
+!assets/vendor/**

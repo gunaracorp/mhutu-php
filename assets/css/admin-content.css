@@ -145,3 +145,20 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.6px; }
 :where(.content) code, :where(.content) kbd { font: revert; color: inherit; }
 /* kode pendek (URL pemulihan, nama tombol) jangan patah di tengah token */
 .nw { white-space: nowrap; }
+/* pelengkap tanggal Hijriah (diisi assets/js/hijri.js); ikut warna teks tema terang/gelap */
+small.hijri { font-size: .88em; opacity: .72; white-space: nowrap; }
+/* di dalam tabel: baris kedua di bawah tanggal Masehi (kolom tak melebar, juga di ponsel) */
+.tbl small.hijri { display: block; }
+/* ── Grafik dashboard (ECharts, v3.5.0) — pemuatan bertahap: tanpa JS, .chart-fallback tampil ── */
+.chart-canvas { width: 100%; height: 280px; }
+.chart-canvas[hidden] { display: none; }
+.chart-wrap.is-chart .chart-fallback { display: none; }
+.chart-data { margin-top: 10px; }
+.chart-data > summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--ink-soft); }
+.chart-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.chart-legend li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-soft); margin-inline-end: 8px; vertical-align: -1px; }
+.dot-ok { background: var(--ok); }
+.dot-gold { background: var(--gold); }
+.dot-err { background: var(--warn); }
+.dot-gray { background: var(--ink-soft); }

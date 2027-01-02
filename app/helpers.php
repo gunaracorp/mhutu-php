@@ -50,6 +50,34 @@ function tanggal_id(?string $dt, bool $withTime = false): string
     return $out;
 }
 
+/**
+ * Penanda tanggal Hijriah (perkiraan, Umm al-Qura) sebagai pelengkap tanggal Masehi.
+ * Server hanya menaruh tanggal ISO; teksnya diisi di browser oleh assets/js/hijri.js
+ * lewat Intl bawaan — tanpa pustaka, tanpa JS elemennya tetap kosong (tanpa efek).
+ * $prefix: teks sebelum tanggal Hijriah (mis. ' · ' atau ' / '). '' bila elemen berdiri sendiri.
+ */
+function hijri_hint(?string $dt, string $prefix = ' · '): string
+{
+    if ($dt === null || $dt === '' || $dt === '0000-00-00') {
+        return '';
+    }
+    $ts = strtotime($dt);
+    if ($ts === false) {
+        return '';
+    }
+    return '<small class="hijri" lang="id" data-hijri="' . date('Y-m-d', $ts) . '" data-prefix="' . e($prefix) . '"'
+        . ' title="Perkiraan kalender Hijriah (Umm al-Qura); tanggal resmi mengikuti keputusan Kemenag"></small>';
+}
+
+/**
+ * Tanggal Masehi Indonesia (ter-escape) + pelengkap Hijriah dalam SATU ekspresi aman-HTML.
+ * Dipakai view: "1 Februari 2027 · (24 Syakban 1448 H)". Tanggal kosong → "—".
+ */
+function tanggal_id_hijri(?string $dt, string $prefix = ' · '): string
+{
+    return e(tanggal_id($dt)) . hijri_hint($dt, $prefix);
+}
+
 function excerpt_of(string $text, int $len = 160): string
 {
     $text = trim(strip_tags($text));

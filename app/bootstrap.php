@@ -16,9 +16,9 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Jakarta');
 
 define('MHUTU_ROOT', dirname(__DIR__));
-define('MHUTU_VERSION', '3.4.0');
-define('MHUTU_CODENAME', 'FONDASI TERUJI');
-define('MHUTU_ASSET_VER', '3.4.0');
+define('MHUTU_VERSION', '3.5.0');
+define('MHUTU_CODENAME', 'WAKTU DAN KIRIMAN');
+define('MHUTU_ASSET_VER', '3.5.0');
 define('MHUTU_LANGS', ['id', 'en', 'ar']);
 
 error_reporting(E_ALL);
@@ -124,6 +124,10 @@ if ($__envFile !== '' && is_file($__envFile)) {
             $GLOBALS['MHUTU_CONFIG']['db']['mysql'][$__map[$__k]] = $__v;
         } elseif ($__k === 'MHUTU_DEBUG') {
             $GLOBALS['MHUTU_CONFIG']['debug'] = in_array(strtolower($__v), ['1', 'true', 'yes'], true);
+        } elseif (in_array($__k, ['MHUTU_SMTP_HOST', 'MHUTU_SMTP_PORT', 'MHUTU_SMTP_SECURE', 'MHUTU_SMTP_USER', 'MHUTU_SMTP_PASS'], true) && getenv($__k) === false) {
+            // v3.5.0: sandi/opsi SMTP boleh datang dari env_file (di luar webroot) — berguna di hosting
+            // yang tak bisa menyetel env lewat Apache/FPM. Environment sungguhan tetap menang.
+            putenv($__k . '=' . $__v);
         }
     }
 }
@@ -263,6 +267,18 @@ function default_settings(): array
         // Tema panel admin — default sistem (lihat app/theme.php). Admin dapat
         // memilih tema pribadi di /admin/tema; id harus ada di theme_list().
         'admin_theme'        => 'mhutu',
+
+        // Email (v3.5.0, lihat app/mail.php). mail_mode: 'spool' (bawaan — pesan ditulis ke
+        // data/mail-spool, TIDAK dikirim) | 'smtp' | 'off'. smtp_secure: tls | ssl | none.
+        // Sandi: simpan di env MHUTU_SMTP_PASS (disarankan) atau setting smtp_pass.
+        'mail_mode'     => 'spool',
+        'smtp_host'     => '',
+        'smtp_port'     => '',
+        'smtp_secure'   => 'tls',
+        'smtp_user'     => '',
+        'smtp_pass'     => '',
+        'mail_from'     => '',
+        'mail_from_name' => '',
     ];
 }
 
@@ -492,3 +508,5 @@ try {
 
 require_once __DIR__ . '/models.php';
 require_once __DIR__ . '/theme.php';   // Theme Manager panel admin (v3.3.0)
+require_once __DIR__ . '/mail.php';    // Kirim email — PHPMailer di-vendor (v3.5.0)
+require_once __DIR__ . '/charts.php';  // Data grafik dashboard — ECharts di-vendor (v3.5.0)

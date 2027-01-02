@@ -39,5 +39,6 @@ $a = $a ?? static fn (string $rel): string => theme_asset($theme_id, $rel);
 <link rel="stylesheet" href="<?= e($a('vendor/adminlte/adminlte.min.css')) ?>">
 <link rel="stylesheet" href="/assets/css/admin-content.css?v=<?= MHUTU_ASSET_VER ?>">
 <link rel="stylesheet" href="<?= e($a('bridge.css')) ?>">
+<script src="/assets/js/hijri.js?v=<?= MHUTU_ASSET_VER ?>" defer></script>
 </head>
 <body class="<?= e($bodyClass) ?>">

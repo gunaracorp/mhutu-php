@@ -17,7 +17,7 @@ flowchart LR
     subgraph app
         BS[bootstrap.php\nconfig · session · i18n]
         HP[helpers.php\ne() · csrf · audit()]
-        SC[schema.php\n85 tabel dual-driver]
+        SC[schema.php\n86 tabel dual-driver]
         MG[migrations.php]
         MD[models.php\nquery layer]
     end

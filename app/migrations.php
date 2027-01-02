@@ -337,6 +337,16 @@ function migrations_list(): array
                 return 'kolom portal_otps (' . $nAlter . ' ALTER) + ' . $n . ' data demo rooming/bus/bagasi booking pertama';
             },
         ],
+        [
+            'mid'  => '0008_mail_log',
+            'note' => 'v3.5.0: tabel mail_log (catatan kirim email) + pengaturan mail_*/smtp_*',
+            'run'  => function (): string {
+                install_schema();
+                // nilai bawaan mail_*/smtp_* tak perlu disemai: setting() sudah memakai default_settings()
+                // untuk kunci yang belum ada di DB (seed_default_settings() menimpa SEMUA pengaturan — jangan dipanggil di sini).
+                return 'tabel mail_log tersedia; pengaturan email memakai nilai bawaan';
+            },
+        ],
     ];
 }
 

@@ -160,6 +160,7 @@ $myOk  = extension_loaded('pdo_mysql');
 $liOk  = extension_loaded('pdo_sqlite');
 $mbOk  = extension_loaded('mbstring');
 $sslOk = extension_loaded('openssl');
+$mailExtOk = extension_loaded('ctype') && extension_loaded('filter') && extension_loaded('hash'); // PHPMailer (app/mail.php)
 $rootWritable = is_writable(__DIR__);
 ?>
 <!DOCTYPE html>
@@ -216,6 +217,7 @@ code{background:#efe6cf;padding:1px 6px;border-radius:5px;font-size:13px}
       <tr><td>Ekstensi PDO SQLite (mode demo)</td><td><span class="badge <?= $liOk ? 'y' : 'n' ?>"><?= $liOk ? 'OK' : 'TIDAK ADA' ?></span></td></tr>
       <tr><td>Ekstensi mbstring (teks Arab)</td><td><span class="badge <?= $mbOk ? 'y' : 'n' ?>"><?= $mbOk ? 'OK' : 'TIDAK ADA' ?></span></td></tr>
       <tr><td>Ekstensi openssl</td><td><span class="badge <?= $sslOk ? 'y' : 'n' ?>"><?= $sslOk ? 'OK' : 'TIDAK ADA' ?></span></td></tr>
+      <tr><td>Ekstensi ctype + filter + hash (kirim email, PHPMailer)</td><td><span class="badge <?= $mailExtOk ? 'y' : 'n' ?>"><?= $mailExtOk ? 'OK' : 'TIDAK ADA' ?></span></td></tr>
       <tr><td>Folder aplikasi writable (untuk config.php &amp; data/)</td><td><span class="badge <?= $rootWritable ? 'y' : 'n' ?>"><?= $rootWritable ? 'OK' : 'GAGAL — chmod 755' ?></span></td></tr>
     </table>
     <?php if (!$phpOk): ?>

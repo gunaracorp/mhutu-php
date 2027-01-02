@@ -13,8 +13,8 @@
 declare(strict_types=1);
 
 /* ═══════════════════════════════════════════════════════════════
-   DEFINISI 85 TABEL (81 model blueprint + settings + migrations
-   + contact_messages)
+   DEFINISI 86 TABEL (81 model blueprint + settings + migrations
+   + contact_messages + mail_log (v3.5.0))
 
    Format kolom: "NamaTipe" →
      ID  = primary key autoincrement
@@ -133,6 +133,9 @@ function mhutu_tables(): array
         'settings' => ['id ID', 'key S UNI', 'value TN'],
         'migrations' => ['id ID', 'mid S UNI', 'note SN', 'doneAt S'],
         'contact_messages' => ['id ID', 'tenantId I', 'name S', 'email SN', 'phone S', 'subject SN', 'message T', 'status S', 'createdAt S'],
+
+        // v3.5.0 — catatan tiap percobaan kirim email (app/mail.php). status: sent|spooled|off|failed
+        'mail_log' => ['id ID', 'publicId S UNI', 'tenantId I', 'toEmail S', 'subject S', 'mode S', 'status S', 'error SN', 'messageId SN', 'relatedType SN', 'relatedId IN', 'spoolPath SN', 'senderName SN', 'senderRole SN', 'createdAt S', '@idx=createdAt', '@idx=toEmail'],
     ];
 }
 

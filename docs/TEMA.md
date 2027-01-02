@@ -5,7 +5,7 @@
 > tanpa build, tanpa CDN, tanpa menyentuh satu pun file view.
 
 - Apa yang sudah berjalan sekarang: sistem tema lengkap (registri, pemilih, mode gelap,
-  palet perintah, uji e2e). Lihat `tests/test-themes-e2e.sh` (77 asersi) dan CHANGELOG 3.3.0 / 3.4.0.
+  palet perintah, uji e2e). Lihat `tests/test-themes-e2e.sh` (102 asersi) dan CHANGELOG 3.3.0 / 3.4.0 / 3.5.0.
 - Apa yang belum: lihat "Keterbatasan & langkah berikutnya" di dokumen ini.
 
 ## 1. Arsitektur
@@ -142,5 +142,8 @@ terpasang di tujuan.
 - **Font**: kedua tema memakai font sistem (bukan Source Sans 3 / Inter dari CDN). Bila ingin
   Inter asli, self-host `@fontsource-variable/inter` (OFL) di `themes/gentelella/vendor/fonts`.
 - Belum ada tema untuk **storefront publik** (`views/*.php`); sistem tema saat ini khusus panel admin.
-- Komponen interaktif kaya (DataTable, date-picker, grafik) belum dipakai view konten — daftar
-  kandidat siap pakai ada di `docs/OPEN-SOURCE-RADAR.md`.
+- **Grafik dashboard (v3.5.0) memakai ECharts milik MHUTU** (`assets/vendor/echarts` + `assets/js/charts.js`),
+  bukan widget grafik bundel Gentelella: bundel itu menginisialisasi otomatis elemen `[data-chart]` lalu
+  mencoba memuat chunk ECharts-nya sendiri yang tidak ikut di-vendor (error konsol). Karena itu atribut
+  milik MHUTU bernama `data-mhutu-chart`. DataTable, Tom Select, flatpickr belum dipakai — kandidat ada di
+  `docs/OPEN-SOURCE-RADAR.md`.

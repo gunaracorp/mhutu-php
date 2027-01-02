@@ -154,7 +154,7 @@ curl -s -b "$ADJ" -c "$ADJ" -o /dev/null -X POST "$BASE/admin/login" \
   --data-urlencode "email=admin@mhutu.test" \
   --data-urlencode "pass=SandiUji-2026!"
 DASH=$(curl -s -b "$ADJ" "$BASE/admin/")
-chk "admin: sidebar v3.4.0 FONDASI TERUJI" $(echo "$DASH" | grep -q "3.4.0" && echo "$DASH" | grep -qi "FONDASI TERUJI" && echo 1 || echo 0)
+chk "admin: sidebar v3.5.0 WAKTU DAN KIRIMAN" $(echo "$DASH" | grep -q "3.5.0" && echo "$DASH" | grep -qi "WAKTU DAN KIRIMAN" && echo 1 || echo 0)
 chk "admin: menu 'Portal Jamaah' di sidebar" $(echo "$DASH" | grep -q "Portal Jamaah" && echo 1 || echo 0)
 chk "admin: panel dashboard Portal Jamaah Terhubung (BATCH 6)" $(echo "$DASH" | grep -q "Portal Jamaah Terhubung" && echo "$DASH" | grep -q "BATCH 6" && echo 1 || echo 0)
 chk "admin: KPI Masuk Sukses + Gagal/Terkunci" $(echo "$DASH" | grep -q "Masuk Sukses" && echo "$DASH" | grep -q "Gagal / Terkunci" && echo 1 || echo 0)

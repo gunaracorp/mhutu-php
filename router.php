@@ -8,6 +8,19 @@
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $file = __DIR__ . $path;
 
+// Folder data/ (DB, log, cadangan, cache, antrean email, unggahan) TIDAK dilayani lewat web —
+// unggahan hanya lewat /admin/vault/download (terautentikasi). Padanannya di Apache: .htaccess.
+if (preg_match('#^/data(/|$)#', $path) === 1) {
+    http_response_code(404);
+    return true;
+}
+
+// Skrip sumber di app/ dan lib pihak ketiga hanya boleh di-include, bukan dijalankan langsung.
+if (preg_match('#^/(app|tests|lang)(/|$)#', $path) === 1) {
+    http_response_code(404);
+    return true;
+}
+
 if ($path !== '/' && file_exists($file) && !is_dir($file)) {
     // aset statis / file nyata dilayani langsung
     return false;

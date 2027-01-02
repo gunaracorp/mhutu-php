@@ -47,7 +47,7 @@ Selesai. Anda kini punya: nama DB, user DB, password DB.
    - Langkah 1: pastikan semua prasyarat OK (PHP 8.2 di MultiPHP Manager bila belum).
    - Langkah 2: masukkan **nama DB, user DB, password DB** dari Bagian 1,
      lalu buat **email + password admin** (minimal 10 karakter).
-     Klik *PASANG MHUTU SEKARANG* — sistem membuat 85 tabel + data awal.
+     Klik *PASANG MHUTU SEKARANG* — sistem membuat 86 tabel + data awal.
    - Langkah 3: **wajib** — hapus / ganti nama `install.php` lewat *File Manager*
      (klik kanan file → Rename → `install.php.done`) agar tidak bisa diakses orang lain.
 5. Buka `https://mhutu.web.id/admin` → login → Anda sudah jalan!
