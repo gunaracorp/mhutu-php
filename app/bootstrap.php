@@ -16,9 +16,9 @@ declare(strict_types=1);
 date_default_timezone_set('Asia/Jakarta');
 
 define('MHUTU_ROOT', dirname(__DIR__));
-define('MHUTU_VERSION', '3.5.0');
-define('MHUTU_CODENAME', 'WAKTU DAN KIRIMAN');
-define('MHUTU_ASSET_VER', '3.5.0');
+define('MHUTU_VERSION', '3.6.0');
+define('MHUTU_CODENAME', 'DAFTAR DAN DOKUMEN');
+define('MHUTU_ASSET_VER', '3.6.0');
 define('MHUTU_LANGS', ['id', 'en', 'ar']);
 
 error_reporting(E_ALL);

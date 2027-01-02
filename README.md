@@ -13,7 +13,7 @@
 [![MySQL](https://img.shields.io/badge/DB-MySQL%20%7C%20SQLite-4479A1?logo=mysql&logoColor=white&style=for-the-badge)](#-arsitektur)
 [![cPanel Ready](https://img.shields.io/badge/Deploy-cPanel%20Git%201--Klik-F06A6A?logo=cpanel&logoColor=white&style=for-the-badge)](#-deployment-cpanel-git-auto-deploy)
 [![License MIT](https://img.shields.io/badge/License-MIT-black?logo=opensourceinitiative&logoColor=white&style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/v3.5.0-WAKTU%20DAN%20KIRIMAN-e8c96a?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/v3.6.0-DAFTAR%20DAN%20DOKUMEN-e8c96a?style=for-the-badge)](CHANGELOG.md)
 
 **Bahasa dokumentasi:** 🇮🇩 Indonesia (utama) · 🇬🇧 [English](#-english-quick-summary) · 🇸🇦 [العربية](#-ملخص-سريع-بالعربية)
 
@@ -772,7 +772,7 @@ AdminLTE, Gentelella, Bootstrap — MIT (`themes/*/vendor/`).
 
 ### 🕋 Dibangun dengan niat yang benar, untuk amanah yang bisa dibuktikan
 
-**MHUTU v3.5.0 — WAKTU DAN KIRIMAN** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
+**MHUTU v3.6.0 — DAFTAR DAN DOKUMEN** · PHP 8.2 · MySQL · cPanel Git Ready · **PT MHUTU GLOBAL SISTEM**
 
 *One language. One server. One click. Zero drama.*
 
@@ -810,6 +810,9 @@ blueprint into **86 MySQL/SQLite tables**. Highlights:
 - **v3.5.0 "WAKTU DAN KIRIMAN"**: Hijri dates beside Gregorian ones (browser `Intl`, zero libraries),
   transactional email through vendored PHPMailer (SPOOL by default — nothing is sent until SMTP is
   configured), ECharts dashboard (trend + booking status) that follows the light/dark theme
+- **v3.6.0 "DAFTAR DAN DOKUMEN"**: admin lists sortable & searchable (vendored DataTables) and searchable
+  select boxes (vendored Tom Select) — assets loaded only on pages that use them; official invoice &
+  receipt PDFs with a verification QR code (vendored FPDF), attached to receipt e-mails
 - **3 languages** (Indonesian, English, Arabic with RTL), animated landing page,
   web installer, health check, CI
 
@@ -832,6 +835,9 @@ no npm, no composer, no DevOps. Full guide: [docs/PANDUAN-CPANEL-GIT.md](docs/PA
 - **الإصدار 3.5.0 (WAKTU DAN KIRIMAN)**: تواريخ هجرية بجانب التواريخ الميلادية (عبر `Intl`، بلا مكتبات)،
   بريد إلكتروني عبر PHPMailer المضمّن (الوضع الافتراضي SPOOL — لا يُرسل شيء قبل ضبط SMTP)،
   رسوم لوحة التحكم عبر ECharts تتبع الوضع الفاتح/الداكن
+- **الإصدار 3.6.0 (DAFTAR DAN DOKUMEN)**: جداول لوحة الإدارة قابلة للترتيب والبحث (DataTables مضمّنة) وقوائم
+  اختيار قابلة للبحث (Tom Select) — تُحمّل الأصول في الصفحات التي تستخدمها فقط؛ فواتير ووصولات PDF رسمية
+  برمز تحقق QR (FPDF مضمّنة) تُرفق مع بريد الوصولات
 - **ثلاث لغات** (الإندونيسية، الإنجليزية، العربية مع دعم RTL كامل)
 
 يعمل على أي استضافة cPanel عادية: PHP 8.2 + MySQL فقط.

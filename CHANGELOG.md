@@ -3,10 +3,13 @@
 Semua perubahan penting pada proyek ini didokumentasikan di file ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) + SemVer.
 
-## [3.6.0] — BELUM DIRILIS (cabang `feat/v3.6.0-tabel-pdf`) — DAFTAR DAN DOKUMEN
+## [3.6.0] — 2027-01-02 — DAFTAR DAN DOKUMEN
 
-Dalam pengerjaan; isi bagian ini bertambah sampai rilis. Langkah yang sudah masuk dan teruji dicatat begitu
-selesai — lihat tiap butir untuk buktinya.
+Dua langkah terakhir rencana adopsi open-source (`docs/OPEN-SOURCE-RADAR.md` §9): langkah 5 (tabel daftar &
+kotak pilih — DataTables + Tom Select) dan langkah 7 (PDF resmi — FPDF). Dengan ini langkah 1–8 seluruhnya
+kini dikerjakan. Dikembangkan di cabang `feat/v3.6.0-tabel-pdf` di atas 3.5.0 (PR #3); masuk ke `main` setelah
+penggabungan. Angka uji terakhir di cabang: unit 85 uji / 1.988 asersi; e2e tema 120, email 61, PDF 41;
+matriks 6 batch × 3 tema 906 PASS / 0 FAIL.
 
 ### Ditambahkan
 
