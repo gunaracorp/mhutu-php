@@ -38,6 +38,7 @@
 - [Kirim Email](#-kirim-email-v350--waktu-dan-kiriman)
 - [Grafik Dashboard](#-grafik-dashboard-v350--waktu-dan-kiriman)
 - [Tabel & Kotak Pilih](#-tabel--kotak-pilih-v360--daftar-dan-dokumen)
+- [PDF Resmi](#-pdf-resmi-v360--daftar-dan-dokumen)
 - [Portal Jamaah](#-portal-jamaah)
 - [API Publik](#-api-publik)
 - [Keamanan Berlapis](#-keamanan-berlapis)
@@ -274,6 +275,7 @@ flowchart LR
 | Grafik | SVG inline (fallback) + Apache ECharts 6.1.0 di-vendor (`assets/vendor/`) | interaktif di dashboard, sadar mode gelap; tanpa ECharts SVG tetap tampil |
 | Email | PHPMailer 7.5.3 di-vendor di `app/lib/` | satu-satunya pustaka PHP runtime (LGPL-2.1, tanpa Composer, berkas tak diubah, hash tercatat); bawaan mode SPOOL — tanpa pengiriman nyata |
 | Tabel & pilihan | DataTables 3.1.8 + Tom Select 2.7.0 di-vendor (`assets/vendor/`) | urut/cari 26 tabel daftar, 14 kotak pilih dapat dicari; hanya dimuat di halaman yang memakainya; tanpa JS tetap HTML biasa |
+| Dokumen PDF | FPDF 1.9.0 di-vendor di `app/lib/` | faktur & kwitansi PDF (QR, terbilang) untuk arsip/cetak + lampiran email; tanpa FPDF panel tetap tampil |
 | CI | GitHub Actions | `php -l` semua file · smoke test seed SQLite · analisis statis PHPStan · uji unit PHPUnit · uji e2e (tema + email + 6 batch) + keutuhan vendor |
 
 ---
@@ -442,6 +444,7 @@ lisensi disertakan dan SHA-256 setiap file tercatat (`themes/*/README.md`).
 php tests/setup-demo.php --force --theme=adminlte   # DB demo SQLite + 2 akun uji + tema default
 php -S 127.0.0.1:8077 router.php                    # → http://127.0.0.1:8077/admin/tema
 bash tests/test-themes-e2e.sh                        # 120 asersi (shell, izin, fallback, JSON island, keluar sesi, tanggal Hijriah, grafik dashboard, tabel & kotak pilih)
+bash tests/test-pdf-e2e.sh                           # PDF (v3.6.0): unduhan faktur & kwitansi, tepi id/tenant/login, audit, lampiran email, tautan panel — 41 asersi (37 di CI)
 ```
 
 Rincian arsitektur, cara menambah tema, keterbatasan yang jujur: **[docs/TEMA.md](docs/TEMA.md)**.
@@ -493,6 +496,23 @@ Daftar admin bisa **diurutkan & dicari** (DataTables 3.1.8 di-vendor) dan formul
 
 Uji: unit `UiAssetsTest`, Node `tests/js/tables-detectors.js`, 18 asersi e2e di `tests/test-themes-e2e.sh`,
 `tests/browser-ui-check.sh` (Chrome).
+
+---
+## 📄 PDF Resmi (v3.6.0 — DAFTAR DAN DOKUMEN)
+
+**Faktur** dan **kwitansi pembayaran** sebagai PDF baku — **FPDF 1.9.0 di-vendor** di `app/lib/fpdf/`
+(tanpa Composer, berkas tak diubah, hash blob Git tercatat), disusun `app/pdf.php` dengan kop, kaki, dan
+warna MHUTU.
+
+- **Kwitansi**: nama jamaah, jumlah, kanal, terbilang bahasa Indonesia, **kode QR** verifikasi, tempat
+  meterai, dua blok tanda tangan; status selain terkonsiliasi ditandai "BELUM SAH".
+- **Faktur**: tabel item, subtotal/pajak/diskon/total/dibayar/sisa, lanjut halaman bila item panjang.
+- Unduh dari halaman faktur (*Unduh PDF*), daftar tagihan, dan daftar pembayaran (*Kwitansi PDF*); tiap
+  unduhan tercatat di audit trail. Email kwitansi **dilampirkan PDF**-nya.
+- Teks dari database disanitasi (tanpa karakter kendali, dibatasi CP1252 font inti); FPDF hilang → panel
+  tetap menampilkan halaman HTML dan email tetap terkirim tanpa lampiran.
+
+Uji: unit `PdfTest`, `tests/test-pdf-e2e.sh` (bila ada `qpdf`/`pdftotext`: validitas pembaca umum + teks).
 
 ---
 ## 🕌 Portal Jamaah OTP (v3.2.0 — JAMAAH TERHUBUNG)
@@ -618,6 +638,7 @@ mhutu-php/
 │   ├── models.php          # query layer
 │   ├── theme.php            # Theme Manager panel admin (v3.3.0)
 │   ├── mail.php              # kirim email — spool/SMTP/off, log, kwitansi (v3.5.0)
+│   ├── pdf.php               # dokumen PDF resmi — faktur & kwitansi, FPDF di-vendor (v3.6.0)
 │   └── lib/PHPMailer/       # PHPMailer 7.5.3 di-vendor (LGPL-2.1, hash tercatat) — satu-satunya pustaka runtime
 ├── views/                   # storefront (layout + 9 halaman)
 ├── assets/
@@ -742,6 +763,7 @@ Setiap perubahan penting dicatat di [CHANGELOG.md](CHANGELOG.md).
 **Pustaka/aset pihak ketiga di repo** (berkas tidak diubah, lisensi disertakan, SHA-256 tercatat):
 PHPMailer 7.5.3 — LGPL-2.1-only (`app/lib/PHPMailer/`); Apache ECharts 6.1.0 — Apache-2.0 (`assets/vendor/echarts/`);
 DataTables 3.1.8 — MIT (`assets/vendor/datatables/`); Tom Select 2.7.0 — Apache-2.0 (`assets/vendor/tom-select/`);
+FPDF 1.9.0 — izin bebas ala MIT tanpa syarat pemberitahuan (`app/lib/fpdf/`);
 AdminLTE, Gentelella, Bootstrap — MIT (`themes/*/vendor/`).
 
 ---

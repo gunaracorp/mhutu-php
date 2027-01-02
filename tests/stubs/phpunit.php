@@ -88,6 +88,10 @@ class TestCase
     {
     }
 
+    public static function assertLessThanOrEqual(mixed $expected, mixed $actual, string $message = ''): void
+    {
+    }
+
     public static function assertGreaterThan(mixed $expected, mixed $actual, string $message = ''): void
     {
     }

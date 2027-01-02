@@ -40,6 +40,26 @@ selesai — lihat tiap butir untuk buktinya.
   (Chrome — bukan CI): urut naik/turun/hapus urutan, cari → nol hasil → kembali, pilih opsi → `<select>` asli &
   `FormData` ikut (termasuk pilihan ganda), 3 tema terang/gelap + ponsel, konsol bersih.
 
+- **PDF resmi: faktur & kwitansi — FPDF 1.9.0 di-vendor** (`app/lib/fpdf/`, 18 berkas tak diubah, tiap
+  berkas = hash blob Git tree resmi tag `1.9.0`; `license.txt` salinan utuh — izin bebas tanpa syarat
+  pemberitahuan). `app/pdf.php` menyusun A4 dengan kop, kaki, warna MHUTU: **faktur** (tabel item, subtotal/
+  pajak/diskon/total/dibayar/sisa, lanjut halaman bila item panjang) dan **kwitansi** (nama jamaah, jumlah, kanal,
+  terbilang bahasa Indonesia, **kode QR** verifikasi, tempat meterai, dua blok tanda tangan; status selain
+  terkonsiliasi ditandai "BELUM SAH").
+- Unduhan `GET /admin/invoice/{id}/pdf` dan `GET /admin/pembayaran/kwitansi/{id}/pdf` (staf yang login —
+  sama seperti halamannya; kwitansi dibatasi tenant); tiap unduhan tercatat di audit trail (`INVOICE_PDF`,
+  `RECEIPT_PDF`); penyusunan gagal → halaman "PDF tak tersedia" + `PDF_GAGAL`, bukan berkas setengah jadi.
+  Nama berkas dibuat aman (ASCII, tanpa pemisah jalur). Tombol *Unduh PDF* di halaman faktur, tautan PDF di
+  daftar tagihan, tautan *Kwitansi PDF* di daftar pembayaran.
+- Teks dari database melewati `pdf_text()`: karakter kendali dibuang (penjaga struktur PDF), UTF-8 dibatasi
+  ke CP1252 font inti (aksara non-Latin dibuang), metadata UTF-8. Kompresi aliran dimatikan → hasil
+  deterministik dan teks bisa diperiksa langsung. FPDF hilang/gagal → fungsi mengembalikan `null`.
+- Email kwitansi kini **dilampirkan PDF kwitansi** (`mail_send()` menerima `attach_data` — lampiran dari
+  string, tanpa berkas sementara); bila PDF tak dapat disusun, email tetap terkirim tanpa lampiran.
+- **Uji**: `tests/unit/PdfTest.php` (11 uji; suite 74 → 85 uji, 1.856 → 1.988 asersi; 9 mutasi terbunuh);
+  `tests/test-pdf-e2e.sh` (41 asersi lokal / 37 di CI: unduhan, header, tepi id/tenant/login, audit,
+  lampiran email, tautan panel; bila `qpdf`/`pdftotext` ada: validitas pembaca umum + teks Indonesia tampil).
+  Installer menampilkan kebutuhan ekstensi `gd` (kode QR).
 ### Diperbaiki
 
 - Daftar isi README: tautan bagian Kirim Email & Grafik Dashboard menunjuk slug lama (codename 3.5.0 tak lagi

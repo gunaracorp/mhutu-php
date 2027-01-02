@@ -80,7 +80,7 @@ jobs:
           rm -f config.php
 
   e2e-tema:
-    name: Uji E2E panel — tema, email & 6 batch (SQLite + server bawaan PHP)
+    name: Uji E2E panel — tema, email, PDF & 6 batch (SQLite + server bawaan PHP)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout (git clone langsung, auto-negosiasi SHA-256)
@@ -119,6 +119,9 @@ jobs:
           test "$N3" -ge 10
           test -f assets/vendor/datatables/dataTables.min.js
           test -f assets/vendor/tom-select/tom-select.base.min.js
+          # FPDF 1.9.0 (faktur & kwitansi PDF, v3.6.0) di app/lib/fpdf — `app/` bukan area .gitignore, tetap diperiksa ada.
+          test -f app/lib/fpdf/fpdf.php
+          test -f app/lib/fpdf/font/helvetica.json
           test -f themes/gentelella/vendor/gentelella/js/main-v4-Db97wKXf.js
           # Jalur deploy cPanel tanpa rsync & rollback.sh menyalin EKSPLISIT per item:
           # `themes` wajib ada di daftar itu, jika tidak tema tak pernah sampai ke produksi.
@@ -146,6 +149,8 @@ jobs:
 
       - name: Uji email (61 asersi — spool/off/SMTP ke tiruan lokal, tanpa pengiriman nyata)
         run: bash tests/test-mail-e2e.sh
+      - name: Uji PDF (37 asersi — faktur & kwitansi, lampiran email, tepi id/tenant/login)
+        run: bash tests/test-pdf-e2e.sh
 
       - name: Uji batch 1–6 dengan tiap tema sebagai default (DB demo baru per batch)
         run: |

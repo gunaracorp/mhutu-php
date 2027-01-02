@@ -19,7 +19,7 @@
           <td class="num"><strong><?= e(money((int)$r['totalAmount'])) ?></strong></td>
           <td><?= e(tanggal_id($r['dueAt'])) ?></td>
           <td><span class="chip <?= $r['status'] === 'paid' ? 'ok' : ($r['status'] === 'void' ? 'err' : 'warn') ?>"><?= e(str_replace('_', ' ', (string)$r['status'])) ?></span></td>
-          <td><a class="btn btn-ghost btn-sm" href="<?= e(admin_url('/invoice/' . $r['id'])) ?>">Cetak</a></td>
+          <td class="nw"><a class="btn btn-ghost btn-sm" href="<?= e(admin_url('/invoice/' . $r['id'])) ?>">Cetak</a> <a class="btn btn-ghost btn-sm" href="<?= e(admin_url('/invoice/' . (int)$r['id'] . '/pdf')) ?>">PDF</a></td>
         </tr>
       <?php endforeach; ?>
       <?php if ($d['rows'] === []): ?><tr><td colspan="8" class="hint">Tidak ada invoice.</td></tr><?php endif; ?>

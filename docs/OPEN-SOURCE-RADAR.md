@@ -7,7 +7,7 @@
 
 | Sudah selesai (ada di repo, teruji) | Baru direncanakan (belum dipasang) | Perlu diverifikasi |
 |---|---|---|
-| AdminLTE 4.10.6 dan Gentelella 4.2.2 (+ Bootstrap 5.3.9) terpasang sebagai **tema panel admin** v3.3.0: MIT, berkas dist di-vendor tanpa CDN, SHA-256 tercatat, diuji e2e pada 3 tema (lihat `docs/TEMA.md`) | **Selesai di 3.4.0:** langkah 1–2 (PHPStan & PHPUnit di CI) dan 8 (keluar sesi POST + CSRF). **3.5.0 (cabang fitur, belum digabung):** langkah 6 (tanggal Hijriah), 3 (kirim email — PHPMailer di-vendor) dan 4 (grafik dashboard — ECharts di-vendor). **3.6.0 (cabang fitur, belum digabung):** langkah 5 (tabel daftar & kotak pilih — DataTables + Tom Select di-vendor). **Belum:** FPDF | Lisensi yang tak terdeteksi GitHub (§2), ekstensi PHP di hosting sungguhan (`php -m`), dan seluruh angka di dokumen ini — semuanya berubah seiring waktu |
+| AdminLTE 4.10.6 dan Gentelella 4.2.2 (+ Bootstrap 5.3.9) terpasang sebagai **tema panel admin** v3.3.0: MIT, berkas dist di-vendor tanpa CDN, SHA-256 tercatat, diuji e2e pada 3 tema (lihat `docs/TEMA.md`) | **Selesai di 3.4.0:** langkah 1–2 (PHPStan & PHPUnit di CI) dan 8 (keluar sesi POST + CSRF). **3.5.0 (cabang fitur, belum digabung):** langkah 6 (tanggal Hijriah), 3 (kirim email — PHPMailer di-vendor) dan 4 (grafik dashboard — ECharts di-vendor). **3.6.0 (cabang fitur, belum digabung):** langkah 5 (tabel daftar & kotak pilih — DataTables + Tom Select di-vendor) dan 7 (PDF resmi — FPDF di-vendor). **Langkah 1–8 seluruhnya kini dikerjakan** (3.5.0 & 3.6.0 masih di cabang fitur, belum digabung); langkah 9 opsional belum | Lisensi yang tak terdeteksi GitHub (§2), ekstensi PHP di hosting sungguhan (`php -m`), dan seluruh angka di dokumen ini — semuanya berubah seiring waktu |
 
 Dokumen terkait: [`docs/TEMA.md`](TEMA.md) (sistem tema), `CHANGELOG.md` 3.3.0, `docs/ROADMAP-14-BATCH.md`.
 
@@ -104,7 +104,7 @@ eksternal wajib diuji tabrakan kelas sebelum masuk (metode dan daftar tabrakanny
 
 ## 6. Tier C — Pustaka PHP (di-vendor tanpa Composer)
 
-Prinsip MHUTU: tanpa Composer; pustaka runtime hanya lewat proses vendor (rilis resmi + hash tercatat + lisensi dibaca ulang). Ada **empat** pustaka/aset di-vendor: PHPMailer 7.5.3 di `app/lib/PHPMailer/` (LGPL-2.1), lalu di `assets/vendor/`: Apache ECharts 6.1.0 (Apache-2.0), DataTables 3.1.8 (MIT), Tom Select 2.7.0 (Apache-2.0) — setiap aset hanya dimuat di halaman yang memakainya. Kolom versi menampilkan batasan "utk PHP 8.2"
+Prinsip MHUTU: tanpa Composer; pustaka runtime hanya lewat proses vendor (rilis resmi + hash tercatat + lisensi dibaca ulang). Ada **lima** pustaka/aset di-vendor: PHPMailer 7.5.3 (LGPL-2.1) dan FPDF 1.9.0 (izin bebas ala MIT) di `app/lib/`, lalu di `assets/vendor/`: Apache ECharts 6.1.0 (Apache-2.0), DataTables 3.1.8 (MIT), Tom Select 2.7.0 (Apache-2.0) — setiap aset hanya dimuat di halaman yang memakainya. Kolom versi menampilkan batasan "utk PHP 8.2"
 bila versi terbaru menolak PHP 8.2.
 
 | Repositori | ★ | Lisensi | Commit terakhir | Versi terbit terbaru | Status & pemanfaatan di MHUTU |
@@ -117,7 +117,7 @@ bila versi terbaru menolak PHP 8.2.
 | [brick/money](https://github.com/brick/money) | 1.947 | MIT | 2026-10-06 | 0.15.2 (2026-09-29) | 🟡 Bila perlu — Aritmetika uang multi-mata-uang (pesanan pemasok memakai `currency` + `rateToIdr`). MHUTU menyimpan uang sebagai bilangan bulat → opsional. |
 | [maennchen/ZipStream-PHP](https://github.com/maennchen/ZipStream-PHP) | 1.914 | MIT | 2026-12-30 | 3.2.2 (2026-04-11) | 🟡 Bila perlu — Streaming ZIP: unduh banyak dokumen jamaah sekaligus tanpa memboroskan memori. Butuh ekstensi `zlib` + `mbstring`. |
 | [commerceguys/addressing](https://github.com/commerceguys/addressing) | 973 | MIT | 2026-12-28 | v2.4.0 (2026-12-13) | 🟡 Bila perlu — Validasi & format alamat internasional (data CLDR). Skema MHUTU belum punya data wilayah. |
-| [setasign/FPDF](https://github.com/setasign/FPDF) | 786 | MIT¹ | 2026-05-31 | 1.9.0 (2026-05-31) | 🟡 Bila perlu — PDF murni PHP — unduhan PDF invoice/kwitansi dan lampiran email (MHUTU kini hanya punya cetak CSS). MIT menurut `composer.json`¹. Butuh `zlib` + `gd` menurut `composer.json`. |
+| [setasign/FPDF](https://github.com/setasign/FPDF) | 786 | MIT¹ | 2026-05-31 | 1.9.0 (2026-05-31) | ✅ Terpasang (3.6.0, cabang) — Terpasang di `app/lib/fpdf` (1.9.0, 18 berkas, hash blob Git tag 1.9.0); `app/pdf.php`: faktur & kwitansi PDF ber-QR + lampiran email. GD dipakai (PNG QR); zlib tidak — kompresi aliran dimatikan. MIT menurut `composer.json`¹. |
 
 Ekstensi yang disyaratkan (`ctype`, `filter`, `hash`, `mbstring`, `zlib`, `openssl`, `gd`) lazim tersedia
 di hosting, tetapi **tidak dijamin** — periksa dengan `php -m` di hosting sungguhan, jangan berasumsi.
@@ -197,7 +197,7 @@ salah satunya menarik, mintalah izin penulis lebih dulu.
 | Tanpa Composer, PHPUnit, analisis statis | CI punya 3 job: lint PHP 8.2, e2e tema & 6 batch, validitas dokumen |
 | Keluar sesi: dulu lewat GET | Sebelum 3.4.0 `/admin/logout` menerima GET tanpa CSRF — kini hanya POST + token; GET menampilkan konfirmasi |
 
-**Rencana adopsi** — langkah 1, 2, dan 8 **selesai di 3.4.0**; langkah 3, 4, dan 6 **dikerjakan di 3.5.0** (cabang `feat/v3.5.0-hijri-email-grafik`, belum digabung ke `main`), langkah 5 **dikerjakan di 3.6.0** (cabang `feat/v3.6.0-tabel-pdf`, di atas 3.5.0); sisanya belum dikerjakan; urutan = nilai tertinggi dulu:
+**Rencana adopsi** — langkah 1, 2, dan 8 **selesai di 3.4.0**; langkah 3, 4, dan 6 **dikerjakan di 3.5.0** (cabang `feat/v3.5.0-hijri-email-grafik`, belum digabung ke `main`), langkah 5 dan 7 **dikerjakan di 3.6.0** (cabang `feat/v3.6.0-tabel-pdf`, di atas 3.5.0) — langkah 1–8 seluruhnya kini dikerjakan; langkah 9 opsional belum; urutan = nilai tertinggi dulu:
 
 | # | Langkah | Sumber | Mengapa | Beban* | Dinyatakan selesai bila |
 |---|---|---|---|---|---|
@@ -207,7 +207,7 @@ salah satunya menarik, mintalah izin penulis lebih dulu.
 | 4 🔧 3.5.0 | Grafik dashboard | ECharts 6.1.0 (dipilih; Chart.js dicadangkan bila ukuran jadi masalah) | grafik manual terbatas dan warnanya tak mengikuti mode gelap | M | ✓ 2/2 kanvas tergambar di 3 tema × terang/gelap + ponsel, konsol bersih (`tests/browser-charts-check.sh`); e2e tema 102 asersi hijau |
 | 5 🔧 3.6.0 | Tabel daftar & kotak pilih | DataTables 3.1.8 + Tom Select 2.7.0 (di-vendor; hanya dimuat di halaman yang memakainya) | 26 tabel daftar dan 13 select daftar panjang kini bisa diurutkan/dicari; paginasi tetap milik server | M | ✓ tabel tetap HTML biasa tanpa JS (18 asersi e2e; tema 120 hijau), tanpa tabrakan CSS di 3 tema terang/gelap (`tests/browser-ui-check.sh`) |
 | 6 🔧 3.5.0 | Tanggal Hijriah | `Intl` bawaan — tanpa pustaka | sistem Haji/Umrah tanpa satu pun tanggal Hijriah | S | penanda terisi di Chrome pada 3 tema terang/gelap + ponsel (`tests/browser-hijri-check.sh` ✓); **masih perlu** diperiksa di browser yang dipakai staf |
-| 7 | PDF resmi | FPDF 1.9.0 | unduhan PDF untuk arsip dan lampiran email (langkah 3) | M | PDF terbuka di pembaca umum; teks Indonesia tampil benar |
+| 7 🔧 3.6.0 | PDF resmi | FPDF 1.9.0 (di-vendor, hash blob Git tag) | unduhan PDF untuk arsip dan lampiran email (langkah 3) | M | ✓ `qpdf --check` bersih & teks Indonesia tampil benar di `pdftotext` (e2e PDF 41 asersi, 37 di CI); faktur + kwitansi ber-QR, lampiran email kwitansi |
 | 8 ✅ 3.4.0 | Perbaiki keluar sesi | tanpa pustaka | GET tanpa CSRF → staf bisa dipaksa keluar lewat tautan | S | hanya POST + token CSRF; uji e2e diperbarui |
 | 9 | Opsional, bila kebutuhan muncul | SweetAlert2, flatpickr, SortableJS, ZipStream, Intervention/image 3.11.10, commerceguys/addressing, Tabler | lihat status 🟡 pada tabel | — | — |
 
