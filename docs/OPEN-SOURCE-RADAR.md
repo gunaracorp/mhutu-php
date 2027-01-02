@@ -7,7 +7,7 @@
 
 | Sudah selesai (ada di repo, teruji) | Baru direncanakan (belum dipasang) | Perlu diverifikasi |
 |---|---|---|
-| AdminLTE 4.10.6 dan Gentelella 4.2.2 (+ Bootstrap 5.3.9) terpasang sebagai **tema panel admin** v3.3.0: MIT, berkas dist di-vendor tanpa CDN, SHA-256 tercatat, diuji e2e pada 3 tema (lihat `docs/TEMA.md`) | **Selesai di 3.4.0:** langkah 1–2 (PHPStan & PHPUnit di CI) dan 8 (keluar sesi POST + CSRF). **3.5.0 (cabang fitur, belum digabung):** langkah 6 (tanggal Hijriah), 3 (kirim email — PHPMailer di-vendor) dan 4 (grafik dashboard — ECharts di-vendor). **3.6.0 (cabang fitur, belum digabung):** langkah 5 (tabel daftar & kotak pilih — DataTables + Tom Select di-vendor) dan 7 (PDF resmi — FPDF di-vendor). **Langkah 1–8 seluruhnya kini dikerjakan** (3.5.0 & 3.6.0 masih di cabang fitur, belum digabung); langkah 9 opsional belum | Lisensi yang tak terdeteksi GitHub (§2), ekstensi PHP di hosting sungguhan (`php -m`), dan seluruh angka di dokumen ini — semuanya berubah seiring waktu |
+| AdminLTE 4.10.6 dan Gentelella 4.2.2 (+ Bootstrap 5.3.9) terpasang sebagai **tema panel admin** v3.3.0: MIT, berkas dist di-vendor tanpa CDN, SHA-256 tercatat, diuji e2e pada 3 tema (lihat `docs/TEMA.md`) | **Selesai di 3.4.0:** langkah 1–2 (PHPStan & PHPUnit di CI) dan 8 (keluar sesi POST + CSRF). **3.5.0** (PR #2): langkah 6 (tanggal Hijriah), 3 (kirim email — PHPMailer di-vendor) dan 4 (grafik dashboard — ECharts di-vendor). **3.6.0** (PR #3): langkah 5 (tabel daftar & kotak pilih — DataTables + Tom Select di-vendor) dan 7 (PDF resmi — FPDF di-vendor). **Langkah 1–8 seluruhnya dikerjakan** (1, 2, 8 → 3.4.0; 3, 4, 6 → 3.5.0; 5, 7 → 3.6.0); langkah 9 opsional belum | Lisensi yang tak terdeteksi GitHub (§2), ekstensi PHP di hosting sungguhan (`php -m`), dan seluruh angka di dokumen ini — semuanya berubah seiring waktu |
 
 Dokumen terkait: [`docs/TEMA.md`](TEMA.md) (sistem tema), `CHANGELOG.md` 3.3.0, `docs/ROADMAP-14-BATCH.md`.
 
@@ -84,7 +84,7 @@ Satu berkas dist, dimuat hanya di halaman yang memerlukannya.
 
 | Repositori | ★ | Lisensi | Commit terakhir | Versi terbit terbaru | Status & pemanfaatan di MHUTU |
 |---|---:|---|---|---|---|
-| [apache/echarts](https://github.com/apache/echarts) | 68.183 | Apache-2.0 | 2026-12-31 | 6.1.0 (2026-05-19) | ✅ Terpasang (3.5.0, cabang) — dist resmi 6.1.0 di `assets/vendor/echarts` (hash tercatat, LICENSE + NOTICE disertakan); `assets/js/charts.js`; hanya dimuat di dashboard; warna ikut variabel CSS tema; SVG lama tetap sebagai fallback tanpa JS. |
+| [apache/echarts](https://github.com/apache/echarts) | 68.183 | Apache-2.0 | 2026-12-31 | 6.1.0 (2026-05-19) | ✅ Terpasang (3.5.0) — dist resmi 6.1.0 di `assets/vendor/echarts` (hash tercatat, LICENSE + NOTICE disertakan); `assets/js/charts.js`; hanya dimuat di dashboard; warna ikut variabel CSS tema; SVG lama tetap sebagai fallback tanpa JS. |
 | [chartjs/Chart.js](https://github.com/chartjs/Chart.js) | 67.934 | MIT | 2026-12-31 | 4.6.4 (2026-12-24) | 🟡 Bila perlu — Alternatif grafik ringan (`<canvas>`, ±200 KB). MHUTU memilih ECharts (3.5.0); Chart.js dicadangkan bila ukuran bundle ECharts jadi masalah. |
 | [iamkun/dayjs](https://github.com/iamkun/dayjs) | 48.609 | MIT | 2026-12-30 | 1.11.23 (2026-08-17) | 🟡 Bila perlu — Util tanggal JS 2 kB. MHUTU memformat tanggal di server (`tanggal_id()`). **Bukan** untuk Hijriah — paketnya tidak punya plugin Hijriah (§2, §9). |
 | [nolimits4web/swiper](https://github.com/nolimits4web/swiper) | 41.955 | MIT | 2026-12-30 | 14.6.0 (2026-12-30) | 🟡 Bila perlu — Karusel untuk storefront publik (paket unggulan). Tema storefront belum ada — simpan untuk nanti. |
@@ -109,7 +109,7 @@ bila versi terbaru menolak PHP 8.2.
 
 | Repositori | ★ | Lisensi | Commit terakhir | Versi terbit terbaru | Status & pemanfaatan di MHUTU |
 |---|---:|---|---|---|---|
-| [PHPMailer/PHPMailer](https://github.com/PHPMailer/PHPMailer) | 22.360 | LGPL-2.1-only | 2026-12-31 | v7.5.3 (2026-12-29) | ✅ Terpasang (3.5.0, cabang) — di-vendor di `app/lib/PHPMailer/` (berkas tak diubah, hash blob Git + SHA-256 tercatat, diperiksa CI); `app/mail.php`, mode SPOOL bawaan. Belum: lampiran PDF, email OTP. LGPL-2.1: dipakai sebagai pustaka terpisah tanpa mengubah berkasnya. |
+| [PHPMailer/PHPMailer](https://github.com/PHPMailer/PHPMailer) | 22.360 | LGPL-2.1-only | 2026-12-31 | v7.5.3 (2026-12-29) | ✅ Terpasang (3.5.0) — di-vendor di `app/lib/PHPMailer/` (berkas tak diubah, hash blob Git + SHA-256 tercatat, diperiksa CI); `app/mail.php`, mode SPOOL bawaan. Lampiran: PDF kwitansi dilampirkan otomatis sejak 3.6.0 (`app/pdf.php`); lampiran lain dan email OTP belum. LGPL-2.1: dipakai sebagai pustaka terpisah tanpa mengubah berkasnya. |
 | [erusev/parsedown](https://github.com/erusev/parsedown) | 15.047 | MIT | 2026-02-18 | 1.8.0 (2026-02-16) | 🟡 Bila perlu — Markdown → HTML. Belum ada konten Markdown di MHUTU; bila dipakai, keluaran wajib disanitasi. |
 | [intervention/image](https://github.com/intervention/image) | 14.389 | MIT | 2026-12-29 | 4.4.4 (2026-12-19) · utk PHP 8.2: 3.11.10 | 🟡 Bila perlu — Resize/foto jamaah & paspor. MHUTU kini hanya memindahkan berkas unggahan. ⚠ Versi terbaru butuh PHP 8.3 → untuk PHP 8.2 pakai 3.11.10; butuh GD atau Imagick. |
 | [defuse/php-encryption](https://github.com/defuse/php-encryption) | 3.874 | MIT | 2023-06-19 | v2.4.0 (2023-06-19) | 🟡 Bila perlu — Enkripsi kolom sensitif (mis. paspor; kini hanya disimpan `passportMasked`). Stabil, commit terakhir Jun 2023. Alternatif tanpa pustaka: ekstensi Sodium bawaan PHP (cek `php -m`). |
@@ -117,7 +117,7 @@ bila versi terbaru menolak PHP 8.2.
 | [brick/money](https://github.com/brick/money) | 1.947 | MIT | 2026-10-06 | 0.15.2 (2026-09-29) | 🟡 Bila perlu — Aritmetika uang multi-mata-uang (pesanan pemasok memakai `currency` + `rateToIdr`). MHUTU menyimpan uang sebagai bilangan bulat → opsional. |
 | [maennchen/ZipStream-PHP](https://github.com/maennchen/ZipStream-PHP) | 1.914 | MIT | 2026-12-30 | 3.2.2 (2026-04-11) | 🟡 Bila perlu — Streaming ZIP: unduh banyak dokumen jamaah sekaligus tanpa memboroskan memori. Butuh ekstensi `zlib` + `mbstring`. |
 | [commerceguys/addressing](https://github.com/commerceguys/addressing) | 973 | MIT | 2026-12-28 | v2.4.0 (2026-12-13) | 🟡 Bila perlu — Validasi & format alamat internasional (data CLDR). Skema MHUTU belum punya data wilayah. |
-| [setasign/FPDF](https://github.com/setasign/FPDF) | 786 | MIT¹ | 2026-05-31 | 1.9.0 (2026-05-31) | ✅ Terpasang (3.6.0, cabang) — Terpasang di `app/lib/fpdf` (1.9.0, 18 berkas, hash blob Git tag 1.9.0); `app/pdf.php`: faktur & kwitansi PDF ber-QR + lampiran email. GD dipakai (PNG QR); zlib tidak — kompresi aliran dimatikan. MIT menurut `composer.json`¹. |
+| [setasign/FPDF](https://github.com/setasign/FPDF) | 786 | MIT¹ | 2026-05-31 | 1.9.0 (2026-05-31) | ✅ Terpasang (3.6.0) — di `app/lib/fpdf` (1.9.0, 18 berkas, hash blob Git tag 1.9.0); `app/pdf.php`: faktur & kwitansi PDF ber-QR + lampiran email. GD dipakai (PNG QR); zlib tidak — kompresi aliran dimatikan. MIT menurut `composer.json`¹. |
 
 Ekstensi yang disyaratkan (`ctype`, `filter`, `hash`, `mbstring`, `zlib`, `openssl`, `gd`) lazim tersedia
 di hosting, tetapi **tidak dijamin** — periksa dengan `php -m` di hosting sungguhan, jangan berasumsi.
@@ -187,17 +187,17 @@ salah satunya menarik, mintalah izin penulis lebih dulu.
 
 | Temuan | Bukti |
 |---|---|
-| Pengiriman email — sebelumnya tak ada | Sebelum 3.5.0: tidak ada `mail()`, SMTP, atau pustaka email di `app/` dan `admin/`. Kini: `app/mail.php` + PHPMailer 7.5.3 di `app/lib/` (mode SPOOL bawaan — tanpa pengiriman nyata; 3.5.0, cabang fitur) |
-| Belum ada pembuat PDF | invoice dicetak lewat `admin/views/invoice-print.php` + CSS |
-| Grafik — dulu digambar manual | Sebelum 3.5.0: satu grafik batang SVG di `admin/views/dashboard.php` (14 hari, warna tetap, tanpa sumbu/legenda). Kini (3.5.0, cabang): ECharts untuk tren + donat status, SVG tetap sebagai fallback tanpa JS |
-| Tanggal Hijriah — sebelumnya tak ada | Sebelum 3.5.0: `tanggal_id()` hanya Masehi; "hijri"/"islamic" tidak muncul di repo. Kini: `hijri_hint()` + `assets/js/hijri.js` (3.5.0, cabang fitur) |
+| Pengiriman email — sebelumnya tak ada | Sebelum 3.5.0: tidak ada `mail()`, SMTP, atau pustaka email di `app/` dan `admin/`. Kini: `app/mail.php` + PHPMailer 7.5.3 di `app/lib/` (mode SPOOL bawaan — tanpa pengiriman nyata; 3.5.0) |
+| Pembuat PDF — sebelumnya tak ada | Sebelum 3.6.0: belum ada pustaka PDF — invoice dicetak lewat `admin/views/invoice-print.php` + CSS. Kini (3.6.0): FPDF 1.9.0 di `app/lib/fpdf` + `app/pdf.php` (faktur & kwitansi ber-QR, dilampirkan ke email kwitansi); cetak CSS tetap ada |
+| Grafik — dulu digambar manual | Sebelum 3.5.0: satu grafik batang SVG di `admin/views/dashboard.php` (14 hari, warna tetap, tanpa sumbu/legenda). Kini (3.5.0): ECharts untuk tren + donat status, SVG tetap sebagai fallback tanpa JS |
+| Tanggal Hijriah — sebelumnya tak ada | Sebelum 3.5.0: `tanggal_id()` hanya Masehi; "hijri"/"islamic" tidak muncul di repo. Kini: `hijri_hint()` + `assets/js/hijri.js` (3.5.0) |
 | Banyak tabel & pilihan | 63 `<table class="tbl…">`, 53 `<select>`, 13 input `type="date"`, 4 `confirm()` di `admin/views` |
 | Uang disimpan sebagai bilangan bulat | skema: kolom `amount` bertipe `I` |
 | QR, rantai audit, sistem tema sudah ada sendiri | `app/qrcode.php`, `audit()`, `app/theme.php` |
 | Tanpa Composer, PHPUnit, analisis statis | CI punya 3 job: lint PHP 8.2, e2e tema & 6 batch, validitas dokumen |
 | Keluar sesi: dulu lewat GET | Sebelum 3.4.0 `/admin/logout` menerima GET tanpa CSRF — kini hanya POST + token; GET menampilkan konfirmasi |
 
-**Rencana adopsi** — langkah 1, 2, dan 8 **selesai di 3.4.0**; langkah 3, 4, dan 6 **dikerjakan di 3.5.0** (cabang `feat/v3.5.0-hijri-email-grafik`, belum digabung ke `main`), langkah 5 dan 7 **dikerjakan di 3.6.0** (cabang `feat/v3.6.0-tabel-pdf`, di atas 3.5.0) — langkah 1–8 seluruhnya kini dikerjakan; langkah 9 opsional belum; urutan = nilai tertinggi dulu:
+**Rencana adopsi** — langkah 1, 2, dan 8 **selesai di 3.4.0**; langkah 3, 4, dan 6 **dikerjakan di 3.5.0** (PR #2), langkah 5 dan 7 **dikerjakan di 3.6.0** (PR #3) — langkah 1–8 seluruhnya dikerjakan; langkah 9 opsional belum; urutan = nilai tertinggi dulu:
 
 | # | Langkah | Sumber | Mengapa | Beban* | Dinyatakan selesai bila |
 |---|---|---|---|---|---|
@@ -213,7 +213,7 @@ salah satunya menarik, mintalah izin penulis lebih dulu.
 
 \* Beban S/M/L = perkiraan kasar (S: ±1 hari, M: beberapa hari, L: berminggu-minggu). Perkiraan, bukan janji.
 
-### Tanggal Hijriah tanpa pustaka (teruji → diterapkan di 3.5.0, cabang fitur)
+### Tanggal Hijriah tanpa pustaka (teruji → diterapkan di 3.5.0)
 
 Hasil identik di Node 24 dan HeadlessChrome 159 (ICU penuh): `2026-05-27` → **"10 Zulhijah 1447 H"**.
 
